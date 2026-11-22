@@ -1,0 +1,245 @@
+//
+//  RewardsSheets.swift
+//  Waffer
+//
+//  F04 – Screen 4.4 Voucher Code, the voucher wallet, and the Rewards quick actions
+//  (membership tiers, member code, promo code)
+//  Figma: Overlay/Voucher code · …, Overlay/Membership tiers, Voucher wallet
+//  Developer: Abbas Naser (202300580)
+//
+
+import SwiftUI
+
+// MARK: - 4.4 Voucher Code
+
+struct VoucherCodeSheet: View {
+    @Environment(OrderStore.self) private var orders
+    @Environment(\.dismiss) private var dismiss
+    let voucher: Voucher
+
+    @State private var isUsed = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            // 1 Voucher title
+            VStack(spacing: 4) {
+                Text(voucher.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
+                Text("\(voucher.businessName ?? "Any home business"). Show this code at pickup.")
+                    .font(.subheadline).foregroundStyle(WafferTheme.muted)
+            }
+            // 2 QR code
+            PickupQRCode(text: voucher.code)
+                .frame(width: 150, height: 150)
+                .padding(8)
+                .background(.white, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(WafferTheme.border))
+                .opacity(isUsed ? 0.3 : 1)
+                .overlay {
+                    if isUsed {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(WafferTheme.green)
+                    }
+                }
+            // 3 Code and validity
+            Text(voucher.code)
+                .font(.system(.title3, design: .monospaced).weight(.bold))
+                .kerning(2)
+                .accessibilityLabel("Code \(voucher.code.map(String.init).joined(separator: " "))")
+            Text(validityText).font(.caption).foregroundStyle(WafferTheme.muted)
+
+            HStack(spacing: 8) {
+                if isUsed {
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(WafferTheme.green)
+                    Text("Used · removed from your wallet").foregroundStyle(WafferTheme.green)
+                } else {
+                    ProgressView().controlSize(.small).tint(WafferTheme.red)
+                    Text("Waiting for the seller to scan…").foregroundStyle(WafferTheme.muted)
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+
+            // 4 Done
+            Button("Done") { dismiss() }
+                .buttonStyle(.wafferPrimary)
+                .padding(.top, 4)
+
+            #if DEBUG
+            if !isUsed {
+                Button("Demo: simulate seller scan") {
+                    orders.markVoucherUsed(id: voucher.id)
+                    withAnimation { isUsed = true }
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(WafferTheme.red)
+            }
+            #endif
+        }
+        .padding(20)
+        .presentationDetents([.height(560)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(WafferTheme.cream)
+        .sensoryFeedback(.success, trigger: isUsed)
+    }
+
+    private var validityText: String {
+        guard let expiresAt = voucher.expiresAt else { return "In your wallet · worth \(voucher.amount.bd)" }
+        let days = max(0, Calendar.current.dateComponents([.day], from: .now, to: expiresAt).day ?? 0)
+        return "Valid for \(days) more day\(days == 1 ? "" : "s") · in your wallet · worth \(voucher.amount.bd)"
+    }
+}
+
+// MARK: - Voucher wallet
+
+struct VoucherWalletView: View {
+    @Environment(OrderStore.self) private var orders
+    @State private var codeVoucher: Voucher?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                let vouchers = orders.walletVouchers()
+                if vouchers.isEmpty {
+                    ContentUnavailableView("Your wallet is empty", systemImage: "wallet.pass",
+                                           description: Text("Win vouchers in Play & Win or redeem your points."))
+                        .padding(.top, 60)
+                } else {
+                    Text("Use a voucher in Review Order when you place a pickup order, or show its code at the door.")
+                        .font(.caption).foregroundStyle(WafferTheme.muted)
+                    ForEach(vouchers) { voucher in
+                        WalletRow(voucher: voucher) { codeVoucher = voucher }
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .wafferScreen("Voucher wallet")
+        .sheet(item: $codeVoucher) { VoucherCodeSheet(voucher: $0) }
+    }
+}
+
+// MARK: - Membership tiers ("How it works")
+
+struct MembershipTiersSheet: View {
+    @Environment(RewardsStore.self) private var rewards
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Membership tiers").font(.title3.weight(.bold))
+            HStack(alignment: .top, spacing: 12) {
+                tierCard(.silver)
+                tierCard(.gold)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(rewards.points.formatted()) of \(MembershipTier.goldThreshold.formatted()) points to Gold")
+                    .font(.caption).foregroundStyle(WafferTheme.muted)
+                CapProgressBar(progress: rewards.progressToGold)
+            }
+            Text("Your tier is based on your points balance. Earn points on every pickup order (10 per BD 1), daily check-ins and promo codes.")
+                .font(.caption).foregroundStyle(WafferTheme.muted)
+            Button("Got it") { dismiss() }
+                .buttonStyle(.wafferPrimary)
+        }
+        .padding(20)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(WafferTheme.cream)
+    }
+
+    private func tierCard(_ tier: MembershipTier) -> some View {
+        let isCurrent = rewards.tier == tier
+        let unlocked = tier == .silver || rewards.tier == .gold
+        return VStack(alignment: .leading, spacing: 10) {
+            Pill(text: "\(tier.rawValue) tier",
+                 foreground: tier == .silver ? WafferTheme.red : WafferTheme.gold,
+                 background: tier == .silver ? WafferTheme.redSoft : WafferTheme.goldSoft)
+            ForEach(tier.benefits, id: \.self) { benefit in
+                Label {
+                    Text(benefit).font(.caption)
+                } icon: {
+                    Image(systemName: unlocked ? "checkmark" : "lock")
+                        .foregroundStyle(unlocked ? WafferTheme.green : WafferTheme.muted)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(.white, in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(isCurrent ? WafferTheme.red : WafferTheme.border,
+                                                           lineWidth: isCurrent ? 1.5 : 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(isCurrent ? "Your tier" : "")
+    }
+}
+
+// MARK: - Member code
+
+struct MemberCodeSheet: View {
+    @Environment(RewardsStore.self) private var rewards
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Your member code").font(.title3.weight(.bold))
+            Text("Show it at any home business to collect points on purchases made outside the app.")
+                .font(.subheadline).foregroundStyle(WafferTheme.muted).multilineTextAlignment(.center)
+            PickupQRCode(text: "WAFFER-MEMBER-\(rewards.memberNumber)")
+                .frame(width: 170, height: 170)
+                .padding(8)
+                .background(.white, in: .rect(cornerRadius: 12))
+            Text("WFR-M-\(rewards.memberNumber)").font(.system(.title3, design: .monospaced).weight(.bold))
+            Button("Done") { dismiss() }.buttonStyle(.wafferPrimary)
+        }
+        .padding(20)
+        .presentationDetents([.medium])
+        .presentationBackground(WafferTheme.cream)
+    }
+}
+
+// MARK: - Promo code
+
+struct PromoCodeSheet: View {
+    @Environment(RewardsStore.self) private var rewards
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var code = ""
+    @State private var result: RewardsStore.PromoResult?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Promo code").font(.title3.weight(.bold))
+            Text("Enter a code from a Waffer campaign or a home business to get bonus points.")
+                .font(.subheadline).foregroundStyle(WafferTheme.muted)
+            TextField("e.g. WAFFER50", text: $code)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .padding(.horizontal, 14)
+                .frame(height: 50)
+                .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(isError ? WafferTheme.red : WafferTheme.border))
+                .onChange(of: code) { result = nil }
+            switch result {
+            case .added(let points):
+                Label("+\(points) points added to your balance.", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.green)
+            case .alreadyUsed:
+                ErrorText("You've already used this code.")
+            case .invalid:
+                ErrorText("That code isn't valid. Check it and try again.")
+            case nil:
+                EmptyView()
+            }
+            if case .added = result {
+                Button("Done") { dismiss() }.buttonStyle(.wafferPrimary)
+            } else {
+                Button("Apply code") { result = rewards.applyPromoCode(code) }
+                    .buttonStyle(.wafferPrimary)
+                    .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(20)
+        .presentationDetents([.height(340)])
+        .presentationBackground(WafferTheme.cream)
+    }
+
+    private var isError: Bool { result == .alreadyUsed || result == .invalid }
+}
