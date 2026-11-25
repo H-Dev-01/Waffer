@@ -1,0 +1,209 @@
+//
+//  OrderStatusView.swift
+//  Waffer
+//
+//  F03 – Screens 3.5 Order Status and 3.6 Order Rejected
+//  Figma: OrderStatus_Husain_202303186, OrderRejected_Husain_202303186
+//  Developer: Husain Jaafar (202303186)
+//
+
+import SwiftUI
+
+struct OrderStatusView: View {
+    @Environment(OrderStore.self) private var store
+    @Environment(AppRouter.self) private var router
+    @Environment(\.dismiss) private var dismiss
+
+    let orderID: UUID
+
+    @State private var confirmingCancel = false
+
+    var body: some View {
+        Group {
+            if let order = store.order(id: orderID) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        StatusTimeline(status: order.status)
+                        switch order.status {
+                        case .rejected, .cancelled:
+                            rejectedContent(order)
+                        default:
+                            activeContent(order)
+                        }
+                    }
+                    .padding(16)
+                }
+                .wafferScreen("Order #\(order.number)", trailing: demoMenu(order))
+                .confirmationDialog("Cancel this order?", isPresented: $confirmingCancel, titleVisibility: .visible) {
+                    Button("Cancel order", role: .destructive) { store.cancel(orderID: order.id) }
+                    Button("Keep order", role: .cancel) {}
+                } message: {
+                    Text("Nothing has been charged. Any voucher you used goes back to your wallet.")
+                }
+            } else {
+                ContentUnavailableView("Order not found", systemImage: "bag")
+                    .wafferScreen("Order")
+            }
+        }
+    }
+
+    // MARK: 3.5 Order Status
+
+    @ViewBuilder
+    private func activeContent(_ order: PickupOrder) -> some View {
+        // 3 Pickup code (QR + 4 digits)
+        HStack(spacing: 16) {
+            PickupQRCode(text: "WAFFER:\(order.number):\(order.pickupCode)")
+                .frame(width: 92, height: 92)
+                .padding(4)
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(WafferTheme.border))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Pickup code").font(.subheadline).foregroundStyle(WafferTheme.muted)
+                Text(order.pickupCode)
+                    .font(.system(size: 36, weight: .heavy, design: .rounded))
+                    .kerning(3)
+                Text("The seller enters this code to hand over your order.")
+                    .font(.caption).foregroundStyle(WafferTheme.muted)
+            }
+        }
+        .wafferCard()
+
+        // 4–5 Pickup details and directions
+        VStack(spacing: 10) {
+            DetailRow(label: "From", value: order.business.name)
+            DetailRow(label: "When", value: order.friendlyPickupTime)
+            DetailRow(label: "Pay at pickup", value: order.price.total.bd)
+            Divider()
+            Button { Directions.open(to: order.business) } label: {
+                Label("Get directions", systemImage: "location")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(WafferTheme.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .wafferCard()
+
+        Text(order.status.explanation)
+            .font(.subheadline)
+            .foregroundStyle(WafferTheme.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+        // 6 Cancel note
+        if order.canCancel {
+            Button("Cancel order") { confirmingCancel = true }
+                .buttonStyle(.wafferSecondary)
+            note("You can cancel until the seller accepts your order.")
+        } else if order.status != .collected {
+            note("The seller has accepted your order, so it can no longer be cancelled.")
+        }
+    }
+
+    // MARK: 3.6 Order Rejected
+
+    @ViewBuilder
+    private func rejectedContent(_ order: PickupOrder) -> some View {
+        // 2 Rejection banner
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.circle").foregroundStyle(WafferTheme.red)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(order.status == .cancelled ? "You cancelled this order"
+                                                : "Rejected by \(order.business.name)")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(WafferTheme.red)
+                Text(bannerMessage(order))
+                    .font(.subheadline)
+                    .foregroundStyle(WafferTheme.ink)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WafferTheme.redSoft, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+
+        // 3 Order details
+        VStack(spacing: 10) {
+            DetailRow(label: "Item", value: "\(order.offer.itemName) × \(order.quantity)")
+            DetailRow(label: "Pickup", value: order.friendlyPickupTime)
+            DetailRow(label: "Status", value: order.status.rawValue, valueColor: WafferTheme.red)
+        }
+        .wafferCard()
+
+        // 4–5 Actions
+        Button("Find similar offers") { router.popToRoot() }
+            .buttonStyle(.wafferPrimary)
+        Button("Back to my orders") { backToMyOrders() }
+            .buttonStyle(.wafferSecondary)
+    }
+
+    private func bannerMessage(_ order: PickupOrder) -> String {
+        let reason = order.rejectionReason.map { "Reason: \($0) " } ?? ""
+        let charge = order.voucher != nil
+            ? "Your voucher is back in your wallet and nothing was charged."
+            : "Nothing was charged."
+        return reason + charge
+    }
+
+    private func backToMyOrders() {
+        if router.path.dropLast().last == .myOrders {
+            dismiss()
+        } else {
+            router.reset(to: [.myOrders])
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.circle")
+            Text(text)
+        }
+        .font(.caption)
+        .foregroundStyle(WafferTheme.muted)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
+    }
+
+    // MARK: Demo controls
+
+    /// Until F09 (merchant order queue) is merged, this menu lets the tester
+    /// play the seller's part: accept, mark ready, collect or reject.
+    private func demoMenu(_ order: PickupOrder) -> AnyView? {
+        #if DEBUG
+        guard order.status.isActive else { return nil }
+        return AnyView(
+            Menu {
+                Section("Simulate seller (until F09 is merged)") {
+                    if order.status == .placed {
+                        Button("Accept") { store.updateStatus(orderID: order.id, to: .accepted) }
+                        Button("Reject – sold out", role: .destructive) {
+                            store.reject(orderID: order.id, reason: "\(order.offer.itemName) is sold out for today.")
+                        }
+                    }
+                    if order.status == .accepted {
+                        Button("Mark ready") { store.updateStatus(orderID: order.id, to: .ready) }
+                    }
+                    if order.status == .ready {
+                        Button("Mark collected") { store.updateStatus(orderID: order.id, to: .collected) }
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .accessibilityLabel("Simulate seller")
+        )
+        #else
+        return nil
+        #endif
+    }
+}
+
+#Preview {
+    let store = OrderStore()
+    let order = try! store.placeOrder(offer: SampleData.machboos, quantity: 1,
+                                      slot: store.slots(for: SampleData.ummAli)[0],
+                                      voucher: SampleData.vouchers.first)
+    return NavigationStack {
+        OrderStatusView(orderID: order.id)
+    }
+    .environment(store)
+    .environment(AppRouter())
+}
