@@ -41,10 +41,38 @@ jobs:
             | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
-      - name: Upload build log
+      # Unsigned build for a real iPhone; sign it with your own Apple ID
+      # (e.g. Sideloadly or AltStore) to install it on a device.
+      - name: Build unsigned .ipa for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Waffer.xcodeproj \
+            -target Waffer \
+            -sdk iphoneos \
+            -configuration Release \
+            SYMROOT="$PWD/device-build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" device.log
+          mkdir -p ipa/Payload
+          cp -R device-build/Release-iphoneos/Waffer.app ipa/Payload/
+          (cd ipa && zip -qry ../Waffer-unsigned.ipa Payload)
+          ls -lh Waffer-unsigned.ipa
+
+      - name: Upload unsigned .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Waffer-unsigned-ipa
+          path: Waffer-unsigned.ipa
+          retention-days: 14
+
+      - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
-          path: build.log
+          name: build-logs
+          path: |
+            build.log
+            device.log
           if-no-files-found: ignore
