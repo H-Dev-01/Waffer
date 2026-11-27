@@ -12,6 +12,8 @@ struct WafferApp: App {
     @State private var savedOffersStore = SavedOffersStore()
     @State private var discoveryStore = DiscoveryStore()     // F01 / F06
     @State private var locationService = LocationService()   // F06
+    @State private var reelStore = ReelStore()                // F02
+    @State private var moderationStore = ModerationStore()    // F07
 
     var body: some Scene {
         WindowGroup {
@@ -21,6 +23,8 @@ struct WafferApp: App {
                 .environment(savedOffersStore)
                 .environment(discoveryStore)
                 .environment(locationService)
+                .environment(reelStore)
+                .environment(moderationStore)
                 .onAppear {
                     // F08: keep expiry reminders in step with the saved list.
                     savedOffersStore.onChange = { items in

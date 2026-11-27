@@ -25,6 +25,8 @@ enum AppRoute: Hashable {
     // F06 – Nearby-Deals Map and List
     case locationPermission          // 6.1
     case nearbyMap                   // 6.2
+    // F02 – Deals Reels
+    case savedReels
     // F08 – Saved Offers and Expiry Visibility
     case savedOffers
     case notificationSettings

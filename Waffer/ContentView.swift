@@ -6,8 +6,8 @@
 //  one navigation stack per tab. Every screen that can be pushed is registered
 //  once in `wafferDestinations()`, so any tab can open any screen.
 //
-//  Reels (F02 – Hasan Abbas), Rewards (F04 – Abbas Naser) and Profile (S.5)
-//  are placeholders until those features are merged.
+//  Rewards (F04 – Abbas Naser) and Profile (S.5) are placeholders until
+//  those features are merged. The admin console (F07) is AdminRootView.
 //
 
 import SwiftUI
@@ -25,9 +25,7 @@ struct ContentView: View {
             }
             Tab("Reels", systemImage: "play.circle", value: AppTab.reels) {
                 NavigationStack(path: $router.reelsPath) {
-                    ComingSoonView(title: "Reels", symbol: "play.rectangle",
-                                   message: "Short videos from home businesses arrive with F02.")
-                        .wafferDestinations()
+                    ReelsView().wafferDestinations()      // F02
                 }
             }
             Tab("Rewards", systemImage: "star", value: AppTab.rewards) {
@@ -61,6 +59,8 @@ extension View {
             case .orderPlaced(let id): OrderPlacedView(orderID: id)
             case .myOrders: MyOrdersView()
             case .orderStatus(let id): OrderStatusView(orderID: id)
+            // F02
+            case .savedReels: SavedReelsView()
             // F06
             case .locationPermission: LocationPermissionView()
             case .nearbyMap: NearbyMapView()
@@ -99,6 +99,7 @@ private struct ProfileView: View {
             Section("Activity") {
                 NavigationLink(value: AppRoute.myOrders) { Label("My orders", systemImage: "bag") }
                 NavigationLink(value: AppRoute.savedOffers) { Label("Saved offers", systemImage: "bookmark") }
+                NavigationLink(value: AppRoute.savedReels) { Label("Saved reels", systemImage: "play.square.stack") }
                 NavigationLink(value: AppRoute.notificationSettings) { Label("Notifications", systemImage: "bell") }
             }
             Section("Favourite businesses") {
@@ -128,4 +129,6 @@ private struct ProfileView: View {
         .environment(LocationService())
         .environment(OrderStore())
         .environment(SavedOffersStore())
+        .environment(ReelStore())
+        .environment(ModerationStore())
 }
