@@ -99,6 +99,12 @@ final class DiscoveryStore {
             .sorted { distance(to: $0.business, from: reference) < distance(to: $1.business, from: reference) }
     }
 
+    /// Hides an offer from customers after a report (F07). It stays in the seller's list.
+    func hide(offerID: UUID) {
+        guard let index = offers.firstIndex(where: { $0.id == offerID }) else { return }
+        offers[index].isApproved = false
+    }
+
     // MARK: Search (1.3 – 1.5)
 
     func search(_ query: String, filters: DealFilters, from reference: CLLocation, now: Date = .now) -> SearchResults {
