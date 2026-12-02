@@ -83,9 +83,12 @@ struct ReviewOrderView: View {
                     }
                 }
                 .font(.subheadline)
+                .lineLimit(1)
+                .fixedSize()   // keep "BD 10.200" on one line next to the stepper
             }
             Spacer(minLength: 0)
             QuantityStepper(value: $quantity, range: 1...maxQuantity)
+                .fixedSize()
         }
         .wafferCard()
     }
