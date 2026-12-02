@@ -7,12 +7,30 @@
 //  once in `wafferDestinations()`, so any tab can open any screen.
 //
 //  Rewards (F04 – Abbas Naser) and Profile (S.5) are placeholders until
-//  those features are merged. The admin console (F07) is AdminRootView.
+//  those features are merged. The admin console (F07) is AdminRootView; the
+//  seller side of the app (F05, F09, F10) is in MerchantShell.swift.
 //
 
 import SwiftUI
 
 struct ContentView: View {
+    @AppStorage("app.mode") private var mode: AppMode = .customer
+
+    var body: some View {
+        Group {
+            switch mode {
+            case .customer: CustomerRootView()
+            case .merchant: MerchantRootView()   // F05 / F09 / F10 – see MerchantShell.swift
+            case .admin: AdminRootView()         // F07 – Waffer staff
+            }
+        }
+        .transition(.opacity)
+        .animation(.default, value: mode)
+    }
+}
+
+/// The customer app's tab bar.
+struct CustomerRootView: View {
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -89,6 +107,7 @@ private struct ComingSoonView: View {
 private struct ProfileView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @AppStorage("profile.firstName") private var firstName = ""
+    @AppStorage("app.mode") private var mode: AppMode = .customer
 
     var body: some View {
         List {
@@ -101,6 +120,24 @@ private struct ProfileView: View {
                 NavigationLink(value: AppRoute.savedOffers) { Label("Saved offers", systemImage: "bookmark") }
                 NavigationLink(value: AppRoute.savedReels) { Label("Saved reels", systemImage: "play.square.stack") }
                 NavigationLink(value: AppRoute.notificationSettings) { Label("Notifications", systemImage: "bell") }
+            }
+            Section("Selling on Waffer") {
+                Button {
+                    withAnimation { mode = .merchant }
+                } label: {
+                    Label("Switch to seller account", systemImage: "storefront")
+                }
+            }
+            Section {
+                Button {
+                    withAnimation { mode = .admin }
+                } label: {
+                    Label("Admin console", systemImage: "checkmark.shield")
+                }
+            } header: {
+                Text("Waffer staff")
+            } footer: {
+                Text("For the Waffer moderation team. Requires staff sign-in once accounts are connected.")
             }
             Section("Favourite businesses") {
                 let favourites = discovery.businesses.filter { discovery.isFavourite($0) }
@@ -125,6 +162,9 @@ private struct ProfileView: View {
 #Preview {
     ContentView()
         .environment(AppRouter())
+        .environment(MerchantRouter())
+        .environment(MerchantOfferStore())
+        .environment(CampaignStore())
         .environment(DiscoveryStore())
         .environment(LocationService())
         .environment(OrderStore())
