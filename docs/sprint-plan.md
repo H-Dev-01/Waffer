@@ -28,8 +28,8 @@ Five one-week sprints from **21 November to 25 December 2026**. Every card is an
 | AUTH Accounts: sign-in, onboarding and profile settings | Hussain Mohammed | Husain Jaafar | Abbas Naser |
 | F11 Basket and checkout (Figma prototype) | Hussain Mohammed | Mohamed Aswad | Husain Jaafar |
 | F12 Business account sign-up and admin applications (Figma prototype) | Hussain Mohammed | Hasan Abbas | Ali Khalifa |
-| F13 Merchant posts and insights (Figma prototype) | Hussain Mohammed | Ali Khalifa | Mohamed Aswad |
-| RTL Arabic language and right-to-left layout (Figma prototype) | Hussain Mohammed | Abbas Naser | Hasan Abbas |
+| F13 Merchant posts and insights (Figma prototype) | Mohamed Aswad | Ali Khalifa | Hussain Mohammed |
+| RTL Arabic language and right-to-left layout (Figma prototype) | Abbas Naser | Hussain Mohammed | Hasan Abbas |
 
 ## Sprint 1: 2026-11-21 → 2026-11-27 (9 cards, 29 pt)
 
@@ -101,7 +101,7 @@ Goal: Advanced and end-to-end: order status, handover, Play & Win, campaigns, ne
 | #36 `F07-4` | Resolve a report: dismiss, warn the seller or hide content | M | Hasan Abbas | Abbas Naser | Mohamed Aswad | #25 |
 | #37 `F08-3` | Expiry reminders settings and notifications | M | Husain Jaafar | Mohamed Aswad | Hasan Abbas | #17, #21 |
 | #38 `F10-3` | Campaign summary: plays, rewards issued and used; pause or end | M | Mohamed Aswad | Hasan Abbas | Husain Jaafar | #34, #35 |
-| #71 `F13-1` | Merchant Posts tab: list, delete with confirmation | M | Hussain Mohammed | Ali Khalifa | Mohamed Aswad | #7 |
+| #71 `F13-1` | Merchant Posts tab: list, delete with confirmation | M | Mohamed Aswad | Ali Khalifa | Hussain Mohammed | #7 |
 | #39 `QA-F05` | Test F05: Merchant Offer and Promotional-Media Management | M | Ali Khalifa | Mohamed Aswad | Abbas Naser | #23 |
 | #65 `AUTH-4` | Staff sign-in for the Admin console | S | Hussain Mohammed | Husain Jaafar | Abbas Naser | #62, #9 |
 | #40 `F02-5` | Saved reels in Profile | S | Hasan Abbas | Husain Jaafar | Ali Khalifa | #18 |
@@ -115,7 +115,7 @@ Goal: Testing, fixes, accessibility, report and demo.
 |---|---|---|---|---|---|---|
 | #69 `F12-1` | Business account sign-up: account type, details, verify and status | L | Hussain Mohammed | Hasan Abbas | Ali Khalifa | #62 |
 | #53 `REL-1` | End-to-end integration and regression pass | L | Husain Jaafar | Ali Khalifa | Mohamed Aswad | #29, #44, #45, #46, #39, #47, #48, #52, #49, #50 |
-| #73 `RTL-1` | Arabic language and right-to-left layout | L | Hussain Mohammed | Abbas Naser | Hasan Abbas | #64 |
+| #73 `RTL-1` | Arabic language and right-to-left layout | L | Abbas Naser | Hussain Mohammed | Hasan Abbas | #64 |
 | #42 `F06-3` | Business cards carousel synced with the map | M | Ali Khalifa | Hussain Mohammed | Hasan Abbas | #31 |
 | #43 `F09-4` | Handover: pickup code, Collected, points and voucher used | M | Abbas Naser | Ali Khalifa | Hussain Mohammed | #32, #21 |
 | #70 `F12-2` | Admin: review business applications (approve or decline with a reason) | M | Hussain Mohammed | Hasan Abbas | Ali Khalifa | #69, #9 |
@@ -129,7 +129,7 @@ Goal: Testing, fixes, accessibility, report and demo.
 | #51 `REL-2` | Accessibility and dark mode pass | M | Hussain Mohammed | Hasan Abbas | Husain Jaafar | #33, #42, #35, #64 |
 | #54 `REL-3` | Implementation and testing report | M | Mohamed Aswad | Abbas Naser | Hussain Mohammed | #53 |
 | #55 `REL-4` | Demo video and presentation | M | Hasan Abbas | Abbas Naser | Ali Khalifa | #53 |
-| #72 `F13-2` | Reel and photo insights | S | Hussain Mohammed | Ali Khalifa | Mohamed Aswad | #71, #6 |
+| #72 `F13-2` | Reel and photo insights | S | Mohamed Aswad | Ali Khalifa | Hussain Mohammed | #71, #6 |
 | #52 `QA-F08` | Test F08: Saved Offers and Expiry Visibility | S | Mohamed Aswad | Husain Jaafar | Hasan Abbas | #30, #37 |
 
 ## Points per member and sprint
@@ -139,13 +139,13 @@ Goal: Testing, fixes, accessibility, report and demo.
 | Husain Jaafar | 8 | 8 | 5 | 10 | 8 | 39 |
 | Ali Khalifa | 8 | 8 | 5 | 11 | 6 | 38 |
 | Hasan Abbas | 7 | 8 | 12 | 5 | 6 | 38 |
-| Abbas Naser | 3 | 5 | 6 | 10 | 9 | 33 |
-| Mohamed Aswad | 3 | 5 | 9 | 8 | 8 | 33 |
-| Hussain Mohammed | 0 | 0 | 11 | 15 | 21 | 47 |
+| Abbas Naser | 3 | 5 | 6 | 10 | 14 | 38 |
+| Mohamed Aswad | 3 | 5 | 9 | 11 | 10 | 38 |
+| Hussain Mohammed | 0 | 0 | 11 | 12 | 14 | 37 |
 
 ## Notes
 
 - **F07 is developed by Hasan Abbas** (decided 2 Dec, matching the design document's workload paragraph and Hasan's existing work). F06 is still tested by Hussain Mohammed, as in the feature table.
 - **AUTH cards** (sign-in, onboarding, profile and account settings, staff sign-in) were added on 2 Dec. They aren't one of the design document's ten features, but the app needs them. Developer: Hussain Mohammed; tester: Husain Jaafar; reviewer: Abbas Naser.
-- **Figma-only screens** (F11 basket and checkout, F12 business account and applications, F13 merchant posts, RTL Arabic layout) were added on 2 Dec and given to Hussain Mohammed. They are in the final Figma prototype but not in the design document's ten features.
+- **Figma-only screens** (F11 basket and checkout, F12 business account and applications, F13 merchant posts, RTL Arabic layout) were added on 2 Dec: F11 and F12 to Hussain Mohammed, F13 to Mohamed Aswad and RTL to Abbas Naser. They are in the final Figma prototype but not in the design document's ten features.
 - Owner of a card = the person it is assigned to on GitHub (the developer, or the tester for `Test` cards).
