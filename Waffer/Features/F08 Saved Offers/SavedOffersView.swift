@@ -156,7 +156,7 @@ struct SavedOffersView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(expired ? WafferTheme.beige.opacity(0.6) : .white,
+            .background(expired ? WafferTheme.beige.opacity(0.6) : WafferTheme.card,
                         in: .rect(cornerRadius: WafferTheme.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         }
@@ -208,10 +208,10 @@ struct SavedOffersView: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(WafferTheme.orange)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(WafferTheme.white)
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(WafferTheme.ink, in: .rect(cornerRadius: 14))
+            .background(WafferTheme.night, in: .rect(cornerRadius: WafferTheme.buttonRadius))
             .padding(16)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
@@ -220,23 +220,11 @@ struct SavedOffersView: View {
     // MARK: 8.2 Empty state
 
     private var emptyState: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "bookmark")
-                .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(WafferTheme.red)
-                .frame(width: 72, height: 72)
-                .background(WafferTheme.redSoft, in: .circle)
-            Text("No saved offers yet").font(.wafferHeadline(24))
-            Text("Tap Save on any offer or reel. We'll keep them here, sorted by when they end.")
-                .font(.subheadline)
-                .foregroundStyle(WafferTheme.muted)
-                .multilineTextAlignment(.center)
-            Button("Browse offers") { router.popToRoot() }
-                .buttonStyle(.wafferPrimary)
-                .padding(.top, 4)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        WafferEmptyState(symbol: "bookmark",
+                         title: "No saved offers yet",
+                         message: "Tap Save on any offer or reel. We'll keep them here, sorted by when they end.",
+                         actionTitle: "Browse offers") { router.popToRoot() }
+            .frame(maxHeight: .infinity)
     }
 }
 

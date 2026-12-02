@@ -32,8 +32,8 @@ struct MyOrdersView: View {
                 switch tab {
                 case .active:
                     if store.activeOrders.isEmpty {
-                        emptyState("No active orders",
-                                   message: "Orders you place for pickup will show here until you collect them.")
+                        WafferEmptyState(symbol: "bag", title: "No active orders",
+                                         message: "Orders you place for pickup will show here until you collect them.")
                     } else {
                         orderList(store.activeOrders)
                     }
@@ -46,7 +46,8 @@ struct MyOrdersView: View {
                     }
                 case .past:
                     if store.pastOrders.isEmpty {
-                        emptyState("No past orders", message: "Collected and rejected orders will show here.")
+                        WafferEmptyState(symbol: "clock.arrow.circlepath", title: "No past orders",
+                                         message: "Collected and rejected orders will show here.")
                     } else {
                         orderList(store.pastOrders)
                     }
@@ -68,18 +69,8 @@ struct MyOrdersView: View {
                 if index < orders.count - 1 { Divider() }
             }
         }
-        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
-    }
-
-    private func emptyState(_ title: String, message: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: "bag").font(.largeTitle).foregroundStyle(WafferTheme.red)
-            Text(title).font(.headline)
-            Text(message).font(.subheadline).foregroundStyle(WafferTheme.muted).multilineTextAlignment(.center)
-        }
-        .padding(.vertical, 24)
-        .frame(maxWidth: .infinity)
     }
 }
 
