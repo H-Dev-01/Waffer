@@ -25,7 +25,7 @@ Five one-week sprints from **21 November to 25 December 2026**. Every card is an
 | F08 Saved Offers and Expiry Visibility | Husain Jaafar | Mohamed Aswad | Hasan Abbas |
 | F09 Merchant Pickup Order Queue and Status Updates | Abbas Naser | Ali Khalifa | Hussain Mohammed |
 | F10 Merchant Reward Campaign and Eligibility Settings | Mohamed Aswad | Hasan Abbas | Husain Jaafar |
-| AUTH Accounts: sign-in, onboarding and profile settings | Husain Jaafar | Hussain Mohammed | Abbas Naser |
+| AUTH Accounts: sign-in, onboarding and profile settings | Hussain Mohammed | Husain Jaafar | Abbas Naser |
 
 ## Sprint 1: 2026-11-21 → 2026-11-27 (9 cards, 29 pt)
 
@@ -64,8 +64,8 @@ Goal: Connected flows: submit and approve offers, place orders, order queue, rep
 
 | Card | Task | Size | Developer / owner | Tester | Reviewer | Blocked by |
 |---|---|---|---|---|---|---|
-| #62 `AUTH-1` | Sign in, create account, verify and forgot password | L | Husain Jaafar | Hussain Mohammed | Abbas Naser | #2, #4 |
-| #63 `AUTH-2` | Onboarding: interests, area and notifications | M | Husain Jaafar | Hussain Mohammed | Abbas Naser | #62 |
+| #62 `AUTH-1` | Sign in, create account, verify and forgot password | L | Hussain Mohammed | Husain Jaafar | Abbas Naser | #2, #4 |
+| #63 `AUTH-2` | Onboarding: interests, area and notifications | M | Hussain Mohammed | Husain Jaafar | Abbas Naser | #62 |
 | #18 `F02-3` | Like, comment, save and share a reel | M | Hasan Abbas | Husain Jaafar | Ali Khalifa | #6 |
 | #19 `F02-4` | Offer chip to business page and report a reel | M | Hasan Abbas | Husain Jaafar | Ali Khalifa | #6, #14 |
 | #20 `F03-2` | Place order: order number and 4-digit pickup code | M | Husain Jaafar | Abbas Naser | Hussain Mohammed | #15 |
@@ -87,7 +87,7 @@ Goal: Advanced and end-to-end: order status, handover, Play & Win, campaigns, ne
 | Card | Task | Size | Developer / owner | Tester | Reviewer | Blocked by |
 |---|---|---|---|---|---|---|
 | #31 `F06-2` | Nearby map: pins with offer badges, user position and category filter | XL | Ali Khalifa | Hussain Mohammed | Hasan Abbas | #24, #14, #8 |
-| #64 `AUTH-3` | Profile and account settings, including Appearance | L | Husain Jaafar | Hussain Mohammed | Abbas Naser | #62 |
+| #64 `AUTH-3` | Profile and account settings, including Appearance | L | Hussain Mohammed | Husain Jaafar | Abbas Naser | #62 |
 | #33 `F03-3` | My Orders and status tracking | L | Husain Jaafar | Abbas Naser | Hussain Mohammed | #20, #32 |
 | #35 `F04-3` | Play & Win: campaigns, rules, spin wheel and result | L | Abbas Naser | Mohamed Aswad | Husain Jaafar | #21, #34 |
 | #32 `F09-3` | Order detail: accept or reject with a reason, mark Ready | L | Abbas Naser | Ali Khalifa | Hussain Mohammed | #26 |
@@ -96,7 +96,7 @@ Goal: Advanced and end-to-end: order status, handover, Play & Win, campaigns, ne
 | #37 `F08-3` | Expiry reminders settings and notifications | M | Husain Jaafar | Mohamed Aswad | Hasan Abbas | #17, #21 |
 | #38 `F10-3` | Campaign summary: plays, rewards issued and used; pause or end | M | Mohamed Aswad | Hasan Abbas | Husain Jaafar | #34, #35 |
 | #39 `QA-F05` | Test F05: Merchant Offer and Promotional-Media Management | M | Ali Khalifa | Mohamed Aswad | Abbas Naser | #23 |
-| #65 `AUTH-4` | Staff sign-in for the Admin console | S | Husain Jaafar | Hussain Mohammed | Abbas Naser | #62, #9 |
+| #65 `AUTH-4` | Staff sign-in for the Admin console | S | Hussain Mohammed | Husain Jaafar | Abbas Naser | #62, #9 |
 | #40 `F02-5` | Saved reels in Profile | S | Hasan Abbas | Husain Jaafar | Ali Khalifa | #18 |
 | #41 `F03-4` | Apply a voucher from the wallet in Review Order | S | Husain Jaafar | Abbas Naser | Hussain Mohammed | #15, #21 |
 
@@ -125,15 +125,15 @@ Goal: Testing, fixes, accessibility, report and demo.
 
 | Member | S1 | S2 | S3 | S4 | S5 | Total |
 |---|---|---|---|---|---|---|
-| Husain Jaafar | 8 | 8 | 13 | 17 | 8 | 54 |
+| Husain Jaafar | 8 | 8 | 5 | 10 | 8 | 39 |
 | Ali Khalifa | 8 | 8 | 5 | 11 | 6 | 38 |
 | Hasan Abbas | 7 | 8 | 12 | 5 | 6 | 38 |
 | Abbas Naser | 3 | 5 | 6 | 10 | 9 | 33 |
 | Mohamed Aswad | 3 | 5 | 9 | 8 | 8 | 33 |
-| Hussain Mohammed | 0 | 0 | 0 | 0 | 6 | 6 |
+| Hussain Mohammed | 0 | 0 | 8 | 7 | 6 | 21 |
 
 ## Notes
 
 - **F07 is developed by Hasan Abbas** (decided 2 Dec, matching the design document's workload paragraph and Hasan's existing work). F06 is still tested by Hussain Mohammed, as in the feature table.
-- **AUTH cards** (sign-in, onboarding, profile and account settings, staff sign-in) were added on 2 Dec. They aren't one of the design document's ten features, but the app needs them. Developer: Husain Jaafar; tester: Hussain Mohammed; reviewer: Abbas Naser.
+- **AUTH cards** (sign-in, onboarding, profile and account settings, staff sign-in) were added on 2 Dec. They aren't one of the design document's ten features, but the app needs them. Developer: Hussain Mohammed; tester: Husain Jaafar; reviewer: Abbas Naser.
 - Owner of a card = the person it is assigned to on GitHub (the developer, or the tester for `Test` cards).

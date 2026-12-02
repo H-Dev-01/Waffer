@@ -8,12 +8,12 @@ IT8108 Mobile Programming group project.
 
 | Member | GitHub | Develops | Tests |
 |---|---|---|---|
-| Husain Jaafar (lead) | @H-Dev-01 | F03, F08, AUTH (sign-in, onboarding, profile) | F02 |
+| Husain Jaafar (lead) | @H-Dev-01 | F03, F08 | F02, AUTH |
 | Ali Khalifa | @AliKhalifa05 | F01, F06 | F05, F09 |
 | Hasan Abbas | @HassanAbbas5766 | F02, F07 | F01, F10 |
 | Abbas Naser | @Abbas-prog-dev | F04, F09 | F03, F07 |
 | Mohamed Aswad | @MohdAswad | F05, F10 | F04, F08 |
-| Hussain Mohammed | @hussainmrq | REL-2 accessibility and dark mode pass | F06, AUTH |
+| Hussain Mohammed | @hussainmrq | AUTH (sign-in, onboarding, profile), REL-2 | F06 |
 
 Reviewers, sizes, sprints and dependencies for every card are in [docs/sprint-plan.md](docs/sprint-plan.md).
 
