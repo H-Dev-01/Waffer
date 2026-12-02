@@ -1,0 +1,353 @@
+//
+//  ReviewOrderView.swift
+//  Waffer
+//
+//  F03 – Customer Pickup Order Placement and Status
+//  Screens 3.1 Review Order and 3.2 Time Slot Unavailable
+//  Figma: PickupReview_Husain_202303186, Overlay/Slot unavailable_Husain_202303186
+//  Developer: Husain Jaafar (202303186)
+//
+
+import SwiftUI
+import MapKit
+
+struct ReviewOrderView: View {
+    @Environment(OrderStore.self) private var store
+    @Environment(AppRouter.self) private var router
+
+    let offer: Offer
+
+    @State private var quantity = 1
+    @State private var slots: [PickupSlot] = []
+    @State private var selectedSlot: PickupSlot?
+    @State private var selectedVoucher: Voucher?
+    @State private var showingVoucherPicker = false
+    @State private var unavailableSlot: PickupSlot?   // drives screen 3.2
+    @State private var errorMessage: String?
+
+    private let maxQuantity = 10
+
+    private var price: PriceSummary {
+        PriceSummary(offer: offer, quantity: quantity, voucher: selectedVoucher)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                itemCard
+                pickupTimeSection
+                pickupLocationSection
+                voucherSection
+                priceSummary
+                placeOrderButton
+            }
+            .padding(16)
+        }
+        .wafferScreen("Review order")
+        .onAppear(perform: loadSlots)
+        .alert("That time just filled up",
+               isPresented: Binding(get: { unavailableSlot != nil },
+                                    set: { if !$0 { unavailableSlot = nil } }),
+               presenting: unavailableSlot) { _ in
+            Button("OK", role: .cancel) { loadSlots() }
+        } message: { slot in
+            Text("\(slot.label) is no longer available at \(offer.business.name). Choose another pickup time to place your order.")
+        }
+        .alert("Couldn't place order",
+               isPresented: Binding(get: { errorMessage != nil },
+                                    set: { if !$0 { errorMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .sheet(isPresented: $showingVoucherPicker) {
+            VoucherPickerView(vouchers: store.vouchers, selected: $selectedVoucher)
+                .presentationDetents([.medium])
+        }
+    }
+
+    // MARK: 1–2 Item and quantity stepper
+
+    private var itemCard: some View {
+        HStack(spacing: 12) {
+            OfferThumbnail(symbol: offer.symbol, size: 64)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(offer.itemName).font(.headline)
+                Text("\(offer.business.name) · \(offer.discountPercent)% off")
+                    .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                HStack(spacing: 6) {
+                    Text(offer.offerPrice.bd).fontWeight(.bold).foregroundStyle(WafferTheme.red)
+                    if offer.discountPercent > 0 {
+                        Text(offer.originalPrice.bd).strikethrough()
+                            .font(.caption).foregroundStyle(WafferTheme.muted)
+                    }
+                }
+                .font(.subheadline)
+            }
+            Spacer(minLength: 0)
+            QuantityStepper(value: $quantity, range: 1...maxQuantity)
+        }
+        .wafferCard()
+    }
+
+    // MARK: 3–4 Pickup time slots
+
+    private var pickupTimeSection: some View {
+        VStack(spacing: 10) {
+            Text("Pickup time · Today").sectionLabel()
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(slots) { slot in
+                        SlotChip(slot: slot, isSelected: slot == selectedSlot) {
+                            if slot.isFull {
+                                unavailableSlot = slot
+                            } else {
+                                selectedSlot = slot
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: 5 Pickup location
+
+    private var pickupLocationSection: some View {
+        VStack(spacing: 10) {
+            Text("Pickup from").sectionLabel()
+            HStack(spacing: 12) {
+                Image(systemName: "mappin.circle")
+                    .font(.title2)
+                    .foregroundStyle(WafferTheme.red)
+                    .frame(width: 44, height: 44)
+                    .background(WafferTheme.redSoft, in: .rect(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(offer.business.name).font(.subheadline.weight(.semibold))
+                    Text(offer.business.address).font(.caption).foregroundStyle(WafferTheme.muted)
+                }
+                Spacer(minLength: 0)
+                Button("Directions") { Directions.open(to: offer.business) }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(WafferTheme.red)
+            }
+            .wafferCard()
+        }
+    }
+
+    // MARK: 6 Voucher
+
+    private var voucherSection: some View {
+        VStack(spacing: 10) {
+            Text("Voucher").sectionLabel()
+            Button { showingVoucherPicker = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "gift").foregroundStyle(WafferTheme.gold)
+                    Text(voucherTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(store.vouchers.isEmpty && selectedVoucher == nil
+                                         ? WafferTheme.muted : WafferTheme.ink)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(WafferTheme.muted)
+                }
+                .wafferCard()
+            }
+            .buttonStyle(.plain)
+            .disabled(store.vouchers.isEmpty && selectedVoucher == nil)
+        }
+    }
+
+    private var voucherTitle: String {
+        if let selectedVoucher { return "\(selectedVoucher.title) · from your wallet" }
+        return store.vouchers.isEmpty ? "No vouchers in your wallet" : "Add a voucher from your wallet"
+    }
+
+    // MARK: 7 Price summary
+
+    private var priceSummary: some View {
+        VStack(spacing: 10) {
+            DetailRow(label: "Subtotal", value: price.subtotal.bd)
+            if price.offerDiscount > 0 {
+                DetailRow(label: "Today's offer (\(offer.discountPercent)% off)",
+                          value: "− " + price.offerDiscount.bd, valueColor: WafferTheme.green)
+            }
+            DetailRow(label: "Voucher",
+                      value: selectedVoucher == nil ? "None" : "− " + price.voucherDiscount.bd,
+                      valueColor: selectedVoucher == nil ? WafferTheme.muted : WafferTheme.green)
+            Divider()
+            DetailRow(label: "Pay at pickup", value: price.total.bd, bold: true)
+        }
+        .wafferCard()
+    }
+
+    // MARK: 8 Place pickup order
+
+    private var placeOrderButton: some View {
+        VStack(spacing: 12) {
+            Button("Place pickup order", action: placeOrder)
+                .buttonStyle(.wafferPrimary)
+                .disabled(selectedSlot == nil)
+            Text(selectedSlot == nil
+                 ? "Choose a pickup time to continue."
+                 : "No card needed. Pay at the door when you collect. You can cancel until the seller accepts.")
+                .font(.caption)
+                .foregroundStyle(WafferTheme.muted)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    // MARK: Actions
+
+    private func loadSlots() {
+        slots = store.slots(for: offer.business)
+        if let selected = selectedSlot, slots.first(where: { $0 == selected })?.isFull != false {
+            selectedSlot = nil
+        }
+        if selectedSlot == nil { selectedSlot = slots.first { !$0.isFull } }
+    }
+
+    private func placeOrder() {
+        guard let slot = selectedSlot else { return }
+        do {
+            let order = try store.placeOrder(offer: offer, quantity: quantity,
+                                             slot: slot, voucher: selectedVoucher)
+            router.reset(to: [.orderPlaced(order.id)])
+        } catch PlaceOrderError.slotFull {
+            unavailableSlot = slot
+        } catch {
+            errorMessage = (error as? LocalizedError)?.recoverySuggestion ?? error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Components
+
+private struct SlotChip: View {
+    let slot: PickupSlot
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(slot.isFull ? "\(slot.label) · Full" : slot.label)
+                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? .white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(isSelected ? WafferTheme.red : slot.isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
+                            in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(slot.isFull ? "\(slot.label), full" : slot.label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+struct QuantityStepper: View {
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+
+    var body: some View {
+        HStack(spacing: 14) {
+            stepButton("minus", enabled: value > range.lowerBound) { value -= 1 }
+            Text("\(value)").font(.headline).monospacedDigit().frame(minWidth: 16)
+            stepButton("plus", enabled: value < range.upperBound) { value += 1 }
+        }
+        .padding(5)
+        .background(WafferTheme.beige, in: .capsule)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Quantity")
+        .accessibilityValue("\(value)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: if value < range.upperBound { value += 1 }
+            case .decrement: if value > range.lowerBound { value -= 1 }
+            @unknown default: break
+            }
+        }
+    }
+
+    private func stepButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.caption.weight(.bold))
+                .frame(width: 28, height: 28)
+                .background(.white, in: .circle)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+    }
+}
+
+private struct VoucherPickerView: View {
+    @Environment(\.dismiss) private var dismiss
+    let vouchers: [Voucher]
+    @Binding var selected: Voucher?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button {
+                        selected = nil
+                        dismiss()
+                    } label: {
+                        row(title: "Don't use a voucher", isSelected: selected == nil)
+                    }
+                }
+                Section("Your wallet") {
+                    // Keep the chosen voucher in the list even though it's already "in use".
+                    ForEach(allVouchers) { voucher in
+                        Button {
+                            selected = voucher
+                            dismiss()
+                        } label: {
+                            row(title: voucher.title, isSelected: selected == voucher)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Choose a voucher")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+            }
+        }
+        .tint(WafferTheme.red)
+    }
+
+    private var allVouchers: [Voucher] {
+        guard let selected, !vouchers.contains(selected) else { return vouchers }
+        return [selected] + vouchers
+    }
+
+    private func row(title: String, isSelected: Bool) -> some View {
+        HStack {
+            Text(title).foregroundStyle(WafferTheme.ink)
+            Spacer()
+            if isSelected { Image(systemName: "checkmark").foregroundStyle(WafferTheme.red) }
+        }
+    }
+}
+
+/// Opens Apple Maps with walking/driving directions to a business.
+enum Directions {
+    static func open(to business: Business) {
+        let coordinate = CLLocationCoordinate2D(latitude: business.latitude, longitude: business.longitude)
+        let item = MKMapItem(location: CLLocation(latitude: coordinate.latitude,
+                                                  longitude: coordinate.longitude),
+                             address: nil)
+        item.name = business.name
+        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving])
+    }
+}
+
+#Preview {
+    NavigationStack {
+        ReviewOrderView(offer: SampleData.machboos)
+    }
+    .environment(OrderStore())
+    .environment(AppRouter())
+}

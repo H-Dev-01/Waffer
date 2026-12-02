@@ -1,0 +1,116 @@
+//
+//  OrderComponents.swift
+//  Waffer
+//
+//  F03 – shared pieces used by Order Placed, My Orders and Order Status:
+//  status badge, four-step timeline and pickup QR code.
+//  Developer: Husain Jaafar (202303186)
+//
+
+import SwiftUI
+import CoreImage.CIFilterBuiltins
+
+struct StatusBadge: View {
+    let status: OrderStatus
+
+    var body: some View {
+        Pill(text: status.rawValue, foreground: status.badgeForeground, background: status.badgeBackground)
+            .accessibilityLabel("Status: \(status.rawValue)")
+    }
+}
+
+/// Placed → Accepted → Ready → Collected (screen 3.5, element 2).
+/// A rejected or cancelled order stops at Placed (screen 3.6, element 1).
+struct StatusTimeline: View {
+    let status: OrderStatus
+
+    private var reachedIndex: Int {
+        switch status {
+        case .placed, .rejected, .cancelled: 0
+        case .accepted: 1
+        case .ready: 2
+        case .collected: 3
+        }
+    }
+
+    var body: some View {
+        let steps = OrderStatus.timeline
+        VStack(spacing: 8) {
+            HStack(spacing: 0) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, _ in
+                    circle(done: index <= reachedIndex)
+                    if index < steps.count - 1 {
+                        Rectangle()
+                            .fill(index < reachedIndex ? WafferTheme.red : WafferTheme.border)
+                            .frame(height: 2)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            HStack {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    Text(step.rawValue)
+                        .font(.caption.weight(index == reachedIndex ? .bold : .regular))
+                        .foregroundStyle(index == reachedIndex ? WafferTheme.ink : WafferTheme.muted)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .wafferCard()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Order progress: \(status.rawValue)")
+        .animation(.easeInOut, value: status)
+    }
+
+    private func circle(done: Bool) -> some View {
+        ZStack {
+            Circle()
+                .fill(done ? WafferTheme.red : .white)
+                .overlay(Circle().stroke(done ? WafferTheme.red : WafferTheme.muted.opacity(0.5), lineWidth: 1.5))
+            if done {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: 24, height: 24)
+    }
+}
+
+/// QR code for the pickup code, generated on device with Core Image.
+struct PickupQRCode: View {
+    let text: String
+
+    var body: some View {
+        if let image = Self.makeImage(text) {
+            Image(uiImage: image)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .accessibilityLabel("Pickup QR code")
+        } else {
+            Image(systemName: "qrcode").resizable().scaledToFit()
+        }
+    }
+
+    private static func makeImage(_ text: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage,
+              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+}
+
+extension PickupOrder {
+    /// "Today, 6:30 PM" / "Tomorrow, 10:00 AM" / "Mon 17 Nov, 1:00 PM".
+    var friendlyPickupTime: String {
+        let time = pickupTime.formatted(date: .omitted, time: .shortened)
+        let calendar = Calendar.current
+        if calendar.isDateInToday(pickupTime) { return "Today, \(time)" }
+        if calendar.isDateInTomorrow(pickupTime) { return "Tomorrow, \(time)" }
+        if calendar.isDateInYesterday(pickupTime) { return "Yesterday, \(time)" }
+        return pickupTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + ", \(time)"
+    }
+}
