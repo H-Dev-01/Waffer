@@ -13,7 +13,7 @@ IT8108 Mobile Programming group project.
 | Hasan Abbas | @HassanAbbas5766 | F02, F07 | F01, F10 |
 | Abbas Naser | @Abbas-prog-dev | F04, F09 | F03, F07 |
 | Mohamed Aswad | @MohdAswad | F05, F10 | F04, F08 |
-| Hussain Mohammed | @hussainmrq | AUTH (sign-in, onboarding, profile), REL-2 | F06 |
+| Hussain Mohammed | @hussainmrq | AUTH, F11 basket, F12 business account, F13 posts, Arabic RTL, REL-2 | F06 |
 
 Reviewers, sizes, sprints and dependencies for every card are in [docs/sprint-plan.md](docs/sprint-plan.md).
 
