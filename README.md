@@ -1,0 +1,42 @@
+# Waffer
+
+Waffer is an iOS app (SwiftUI) for finding local deals, watching deal reels, ordering for pickup and earning rewards. Customers, merchants and administrators each have their own part of the app.
+
+IT8108 Mobile Programming group project.
+
+## Team
+
+| Member | GitHub | Develops | Tests |
+|---|---|---|---|
+| Husain Jaafar (lead) | @H-Dev-01 | F03, F08 | F02 |
+| Ali Khalifa | @AliKhalifa05 | F01, F06 | F05, F09 |
+| Hasan Abbas | @HassanAbbas5766 | F02 | F01, F10 |
+| Abbas Naser | @Abbas-prog-dev | F04, F09 | F03, F07 |
+| Mohamed Aswad | @MohdAswad | F05, F10 | F04, F08 |
+| Hussain Mohammed | @hussainmrq | F07 | F06 |
+
+Reviewers, sizes, sprints and dependencies for every card are in [docs/sprint-plan.md](docs/sprint-plan.md).
+
+## Planning
+
+- **Board:** [Waffer project](https://github.com/users/H-Dev-01/projects/11) (private to the team). Columns: Todo → In Progress → In Review → Testing → Done.
+- **Sprints:** five one-week milestones, 21 Nov – 25 Dec 2026.
+- **Cards:** every task is an issue with its requirements, acceptance criteria, test guide and *Blocked by* links. Start a card only when the cards blocking it are done.
+
+## How to work on a card
+
+1. Move the card to **In Progress** and pull the latest `main`.
+2. Create a branch from `main`:
+   `feature/<your-name>-<card>`, for example `feature/ali-F01-1`.
+3. Put your code in `Waffer/Features/<Fxx Feature Name>/`. Change shared files (`Waffer/Shared/`, `ContentView.swift`, `WafferApp.swift`) only when needed, and say why in the PR.
+4. Commit in small steps with clear messages, then push the branch.
+5. Open a pull request into `main`. The template asks for the card number (`Closes #12`), screenshots, a test guide and the checklist.
+6. The reviewer on the card reviews and approves; the card moves to **Testing**.
+7. The tester follows the test guide and records results on the feature's test card.
+8. The PR is merged and the card moves to **Done**.
+
+Never push directly to `main`.
+
+## Running the app
+
+Open `Waffer.xcodeproj` in Xcode, choose an iPhone simulator and press **Run** (⌘R).
