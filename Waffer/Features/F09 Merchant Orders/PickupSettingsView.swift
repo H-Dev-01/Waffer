@@ -130,6 +130,7 @@ struct PickupSettingsView: View {
                 .padding(16)
             }
         }
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .wafferScreen("Pickup settings")
         .onAppear(perform: load)
         .sheet(item: $editingHours) { hours in

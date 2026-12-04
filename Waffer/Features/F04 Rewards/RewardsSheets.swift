@@ -76,6 +76,7 @@ struct VoucherCodeSheet: View {
         .padding(20)
         .presentationDetents([.height(560)])
         .presentationDragIndicator(.visible)
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .presentationBackground(WafferTheme.cream)
         .sensoryFeedback(.success, trigger: isUsed)
     }
@@ -111,6 +112,7 @@ struct VoucherWalletView: View {
             }
             .padding(16)
         }
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .wafferScreen("Voucher wallet")
         .sheet(item: $codeVoucher) { VoucherCodeSheet(voucher: $0) }
     }
@@ -142,6 +144,7 @@ struct MembershipTiersSheet: View {
         .padding(20)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .presentationBackground(WafferTheme.cream)
     }
 
@@ -191,6 +194,7 @@ struct MemberCodeSheet: View {
         }
         .padding(20)
         .presentationDetents([.medium])
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .presentationBackground(WafferTheme.cream)
     }
 }
@@ -238,6 +242,7 @@ struct PromoCodeSheet: View {
         }
         .padding(20)
         .presentationDetents([.height(340)])
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .presentationBackground(WafferTheme.cream)
     }
 
@@ -298,6 +303,7 @@ struct InviteSheet: View {
         .padding(20)
         .presentationDetents([.height(330)])
         .presentationDragIndicator(.visible)
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .presentationBackground(WafferTheme.cream)
         .sensoryFeedback(.success, trigger: copied)
     }

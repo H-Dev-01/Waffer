@@ -47,6 +47,7 @@ struct MerchantOrderDetailView: View {
                     .padding(16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
                 .wafferScreen("Order #\(order.number)")
                 .sheet(isPresented: $showingReject) {
                     RejectReasonSheet(order: order) { reason in
@@ -56,7 +57,7 @@ struct MerchantOrderDetailView: View {
                 }
                 .animation(.default, value: order.status)
             } else {
-                ContentUnavailableView("Order not found", systemImage: "bag").wafferScreen("Order")
+                ContentUnavailableView("Order not found", systemImage: "bag").foregroundStyle(WafferTheme.ink).wafferScreen("Order")
             }
         }
     }
@@ -280,6 +281,7 @@ struct RejectReasonSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .presentationBackground(WafferTheme.cream)
     }
 }

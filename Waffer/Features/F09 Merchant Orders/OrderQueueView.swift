@@ -88,6 +88,7 @@ struct OrderQueueView: View {
                 .padding(16)
             }
         }
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .background(WafferTheme.cream.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .animation(.snappy, value: tab)

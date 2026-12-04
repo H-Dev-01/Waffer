@@ -50,6 +50,7 @@ struct PlayAndWinView: View {
             }
             .padding(16)
         }
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .wafferScreen("Play & win", trailing: AnyView(
             Button("Wallet") { router.push(.voucherWallet) }        // 2
                 .fontWeight(.semibold)

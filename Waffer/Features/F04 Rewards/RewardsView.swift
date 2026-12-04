@@ -61,6 +61,7 @@ struct RewardsView: View {
             }
             .padding(16)
         }
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .background(WafferTheme.cream.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { item in

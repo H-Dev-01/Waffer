@@ -72,6 +72,7 @@ struct GameView: View {
                     }
                     .padding(16)
                 }
+                .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
                 .wafferScreen(campaign.gameType == .spinWheel ? "Spin & win" : "Scratch & win")
                 .navigationBarBackButtonHidden(isPlaying)
                 // 4.9 No Win
@@ -93,7 +94,7 @@ struct GameView: View {
                     if revealed, let outcome = scratchOutcome { finish(outcome, campaign: campaign) }
                 }
             } else {
-                ContentUnavailableView("Game not found", systemImage: "gift").wafferScreen("Play & win")
+                ContentUnavailableView("Game not found", systemImage: "gift").foregroundStyle(WafferTheme.ink).wafferScreen("Play & win")
             }
         }
     }
@@ -342,6 +343,7 @@ struct WinResultView: View {
             }
             .padding(16)
         }
+        .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .background(WafferTheme.cream.ignoresSafeArea())
         .sensoryFeedback(.success, trigger: voucher.id)
     }
