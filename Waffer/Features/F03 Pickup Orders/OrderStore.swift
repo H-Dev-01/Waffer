@@ -83,11 +83,27 @@ final class OrderStore {
     }
 
     /// Four slots, 30 minutes apart, from the next whole hour. Normally read from the
-    /// seller's pickup settings (F09 – screen 9.5). The times only change when the hour
-    /// changes, so a slot picked at 6:55 is still recognised at 7:01 (review fix).
+    /// seller's pickup settings (F09 – screen 9.5). The list moves forward when the hour
+    /// changes: at 6:55 it is 7:00–8:30, at 7:01 it is 8:00–9:30. `bookableSlot(_:for:now:)`
+    /// therefore also accepts a slot from the previous hour's list while it is still ahead.
     static func upcomingSlotTimes(now: Date = .now, calendar: Calendar = .current) -> [Date] {
         let start = calendar.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(3600)
         return (0..<4).map { start.addingTimeInterval(Double($0) * 30 * 60) }
+    }
+
+    /// The slot as it stands now, or nil when it can no longer be booked: its time has
+    /// passed, it falls at or after the offer's end, or it isn't in the current list or
+    /// the previous hour's list. A slot picked at 6:55 for 7:30 is still bookable at 7:01,
+    /// even though the list has moved on to 8:00–9:30 (re-review fix).
+    func bookableSlot(_ slot: PickupSlot, for offer: Offer, now: Date = .now) -> PickupSlot? {
+        guard slot.time > now, slot.time < offer.endsAt else { return nil }
+        let matches = [now, now.addingTimeInterval(-3600)].compactMap { window in
+            slots(for: offer, now: window).first { $0.time == slot.time }
+        }
+        guard var match = matches.first else { return nil }
+        // Full in either list means full: a slot doesn't free up because the hour changed.
+        match.isFull = matches.contains { $0.isFull }
+        return match
     }
 
     // MARK: Actions
@@ -101,8 +117,7 @@ final class OrderStore {
         guard !offer.isExpired(at: now) else { throw PlaceOrderError.offerExpired }
         // Re-check the slot at the moment of placing. A slot that is no longer offered
         // (its time passed, or it falls after the offer ends) is expired, not full.
-        guard slot.time > now, slot.time < offer.endsAt,
-              let current = slots(for: offer, now: now).first(where: { $0.time == slot.time }) else {
+        guard let current = bookableSlot(slot, for: offer, now: now) else {
             throw PlaceOrderError.slotExpired
         }
         guard !current.isFull else { throw PlaceOrderError.slotFull }

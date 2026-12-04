@@ -107,7 +107,8 @@ struct ReviewOrderView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(slots) { slot in
-                        SlotChip(slot: slot, isSelected: slot == selectedSlot) {
+                        SlotChip(slot: slot, isSelected: slot == selectedSlot,
+                                 dayTag: dayTag(for: slot)) {
                             if slot.isFull {
                                 unavailableSlot = slot
                             } else {
@@ -118,6 +119,14 @@ struct ReviewOrderView: View {
                 }
             }
         }
+    }
+
+    /// "Tomorrow" on a chip whose slot falls on a later day than the section label, e.g. the
+    /// 12:00 AM and 12:30 AM slots offered between 10 and 11 PM (re-review nit).
+    private func dayTag(for slot: PickupSlot) -> String? {
+        guard let first = slots.first?.time,
+              !Calendar.current.isDate(slot.time, inSameDayAs: first) else { return nil }
+        return Calendar.current.isDateInTomorrow(slot.time) ? "Tomorrow" : slot.time.formatted(.dateTime.weekday(.abbreviated))
     }
 
     /// "Today", or "Tomorrow" late in the evening when the next slots fall after midnight.
@@ -249,11 +258,20 @@ struct ReviewOrderView: View {
 private struct SlotChip: View {
     let slot: PickupSlot
     let isSelected: Bool
+    /// "Tomorrow" when the slot falls after midnight; nil for the same day as the section.
+    var dayTag: String?
     let action: () -> Void
+
+    private var title: String {
+        var parts = [slot.label]
+        if let dayTag { parts.append(dayTag) }
+        if slot.isFull { parts.append("Full") }
+        return parts.joined(separator: " · ")
+    }
 
     var body: some View {
         Button(action: action) {
-            Text(slot.isFull ? "\(slot.label) · Full" : slot.label)
+            Text(title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? WafferTheme.white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
                 .padding(.horizontal, 14)
@@ -262,7 +280,7 @@ private struct SlotChip: View {
                             in: .capsule)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(slot.isFull ? "\(slot.label), full" : slot.label)
+        .accessibilityLabel(title.replacingOccurrences(of: " · ", with: ", "))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
