@@ -97,7 +97,13 @@ struct ReviewOrderView: View {
 
     private var pickupTimeSection: some View {
         VStack(spacing: 10) {
-            Text("Pickup time · Today").sectionLabel()
+            Text("Pickup time · \(slotDayLabel)").sectionLabel()
+            if slots.isEmpty {
+                Text("No pickup times are left before this offer ends.")
+                    .font(.subheadline)
+                    .foregroundStyle(WafferTheme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(slots) { slot in
@@ -112,6 +118,14 @@ struct ReviewOrderView: View {
                 }
             }
         }
+    }
+
+    /// "Today", or "Tomorrow" late in the evening when the next slots fall after midnight.
+    private var slotDayLabel: String {
+        guard let first = slots.first?.time else { return "Today" }
+        if Calendar.current.isDateInToday(first) { return "Today" }
+        if Calendar.current.isDateInTomorrow(first) { return "Tomorrow" }
+        return first.formatted(.dateTime.weekday(.wide))
     }
 
     // MARK: 5 Pickup location
@@ -203,7 +217,7 @@ struct ReviewOrderView: View {
     // MARK: Actions
 
     private func loadSlots() {
-        slots = store.slots(for: offer.business)
+        slots = store.slots(for: offer)
         if let selected = selectedSlot, slots.first(where: { $0 == selected })?.isFull != false {
             selectedSlot = nil
         }
@@ -218,6 +232,12 @@ struct ReviewOrderView: View {
             router.reset(to: [.orderPlaced(order.id)])
         } catch PlaceOrderError.slotFull {
             unavailableSlot = slot
+        } catch PlaceOrderError.slotExpired {
+            loadSlots()
+            errorMessage = PlaceOrderError.slotExpired.recoverySuggestion
+        } catch PlaceOrderError.voucherUnavailable {
+            selectedVoucher = nil
+            errorMessage = PlaceOrderError.voucherUnavailable.recoverySuggestion
         } catch {
             errorMessage = (error as? LocalizedError)?.recoverySuggestion ?? error.localizedDescription
         }

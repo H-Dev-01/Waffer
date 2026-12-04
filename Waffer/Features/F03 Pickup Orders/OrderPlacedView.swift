@@ -15,6 +15,10 @@ struct OrderPlacedView: View {
 
     let orderID: UUID
 
+    /// Flipped once when the screen appears, so the success haptic fires
+    /// (`orderID` never changes, so it can't be the trigger – review fix).
+    @State private var celebrate = false
+
     var body: some View {
         ScrollView {
             if let order = store.order(id: orderID) {
@@ -41,7 +45,8 @@ struct OrderPlacedView: View {
         .background(WafferTheme.cream.ignoresSafeArea())
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
-        .sensoryFeedback(.success, trigger: orderID)
+        .sensoryFeedback(.success, trigger: celebrate)
+        .onAppear { celebrate = true }
     }
 
     // 1–2 Success icon, title and message
