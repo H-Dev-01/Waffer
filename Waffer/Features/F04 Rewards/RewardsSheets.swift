@@ -83,7 +83,10 @@ struct VoucherCodeSheet: View {
 
     private var validityText: String {
         guard let expiresAt = voucher.expiresAt else { return "In your wallet · worth \(voucher.amount.bd)" }
-        let days = max(0, Calendar.current.dateComponents([.day], from: .now, to: expiresAt).day ?? 0)
+        // Whole calendar days, so a voucher redeemed just now shows 30, not 29.
+        let calendar = Calendar.current
+        let days = max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: .now),
+                                                  to: calendar.startOfDay(for: expiresAt)).day ?? 0)
         return "Valid for \(days) more day\(days == 1 ? "" : "s") · in your wallet · worth \(voucher.amount.bd)"
     }
 }
