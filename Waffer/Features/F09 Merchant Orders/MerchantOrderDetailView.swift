@@ -14,6 +14,8 @@ import SwiftUI
 
 struct MerchantOrderDetailView: View {
     @Environment(OrderStore.self) private var orders
+    @Environment(RewardsStore.self) private var rewards
+    @Environment(CampaignStore.self) private var campaigns
 
     let orderID: UUID
 
@@ -182,6 +184,11 @@ struct MerchantOrderDetailView: View {
         }
         codeFocused = false
         orders.updateStatus(orderID: order.id, to: .collected)
+        // 9.4: the customer earns points, and a voucher from a campaign counts as used (10.3).
+        rewards.addPoints(order.price.points, reason: "Pickup \(order.number) · \(order.business.name)")
+        if let campaignID = order.voucher?.campaignID {
+            campaigns.recordRewardUsed(campaignID: campaignID)
+        }
         code = ""
         announce("Collected · \(order.price.points) points added for \(order.customerName)")
     }

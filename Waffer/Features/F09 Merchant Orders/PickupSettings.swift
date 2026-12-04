@@ -96,7 +96,8 @@ struct PickupSettings: Hashable {
 final class PickupSettingsStore {
     private(set) var settingsByBusiness: [UUID: PickupSettings] = [:]
 
-    /// Called after Save, e.g. to move the business pin on the customer map.
+    /// Called after Save or the accepting switch, so customers see the change
+    /// (business pin on the map 6.2, "Not taking orders" on the business page 1.6).
     var onSave: ((Business, PickupSettings) -> Void)?
 
     /// The demo seller account starts with the settings shown in Figma.
@@ -117,5 +118,6 @@ final class PickupSettingsStore {
         var settings = settingsByBusiness[business.id] ?? .defaults(for: business)
         settings.isAcceptingOrders = accepting
         settingsByBusiness[business.id] = settings
+        onSave?(business, settings)
     }
 }
