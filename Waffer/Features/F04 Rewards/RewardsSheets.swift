@@ -243,3 +243,62 @@ struct PromoCodeSheet: View {
 
     private var isError: Bool { result == .alreadyUsed || result == .invalid }
 }
+
+// MARK: - Invite (Figma: Overlay/Invite)
+
+struct InviteSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let code: String
+    @State private var copied = false
+
+    private var message: String {
+        "Join me on Waffer – homemade food and gifts from Bahraini home businesses. Use my code \(code) and we both get 100 points."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "gift")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(WafferTheme.gold)
+                    .frame(width: 48, height: 48)
+                    .background(WafferTheme.goldSoft, in: .circle)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Give 100, get 100").font(.title3.weight(.bold))
+                    Text("When a friend joins with your code and redeems a deal, you both get 100 points.")
+                        .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                }
+            }
+            HStack {
+                Text(code)
+                    .font(.system(.title3, design: .monospaced).weight(.bold))
+                    .kerning(2)
+                    .textSelection(.enabled)
+                Spacer()
+                Button(copied ? "Copied" : "Copy") {
+                    UIPasteboard.general.string = code
+                    withAnimation { copied = true }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(WafferTheme.red)
+                .accessibilityLabel(copied ? "Code copied" : "Copy invite code")
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 54)
+            .overlay(RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(WafferTheme.border, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+            ShareLink(item: message) {
+                Text("Invite friends").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.wafferPrimary)
+            Button("Close") { dismiss() }
+                .buttonStyle(.wafferSecondary)
+        }
+        .padding(20)
+        .presentationDetents([.height(330)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(WafferTheme.cream)
+        .sensoryFeedback(.success, trigger: copied)
+    }
+}

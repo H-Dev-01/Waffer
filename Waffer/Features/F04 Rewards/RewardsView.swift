@@ -26,7 +26,7 @@ struct RewardsView: View {
     @State private var sheet: QuickSheet?
     @State private var checkInMessage: String?
 
-    enum QuickSheet: String, Identifiable { case tiers, memberCode, promoCode; var id: String { rawValue } }
+    enum QuickSheet: String, Identifiable { case tiers, memberCode, promoCode, invite; var id: String { rawValue } }
 
     var body: some View {
         ScrollView {
@@ -53,7 +53,11 @@ struct RewardsView: View {
                 playAndWinCard                                                      // 5
                 redeemSection                                                       // 4.2
                 walletSection
+                waysToEarnSection
                 activitySection
+                Text("Points have no cash value and can't be exchanged for money. Vouchers are funded by Waffer or the home business.")
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
             }
             .padding(16)
         }
@@ -64,6 +68,7 @@ struct RewardsView: View {
             case .tiers: MembershipTiersSheet()
             case .memberCode: MemberCodeSheet()
             case .promoCode: PromoCodeSheet()
+            case .invite: InviteSheet(code: inviteCode)
             }
         }
         .sheet(item: $codeVoucher) { VoucherCodeSheet(voucher: $0) }
@@ -91,10 +96,7 @@ struct RewardsView: View {
         HStack(spacing: 10) {
             quickAction("qrcode", "Member code") { sheet = .memberCode }
             quickAction("tag", "Promo code") { sheet = .promoCode }
-            ShareLink(item: "Join me on Waffer – homemade food and gifts from Bahraini home businesses. Use my member code \(rewards.memberNumber) when you sign up.") {
-                quickActionLabel("gift", "Invite")
-            }
-            .buttonStyle(.plain)
+            quickAction("gift", "Invite") { sheet = .invite }
             quickAction("questionmark.circle", "How it works") { sheet = .tiers }
         }
     }
@@ -300,6 +302,50 @@ struct RewardsView: View {
                 WalletRow(voucher: voucher) { codeVoucher = voucher }
             }
         }
+    }
+
+    // MARK: Ways to earn (Figma: Rewards › Ways to earn)
+
+    private var waysToEarnSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Ways to earn").sectionLabel()
+            VStack(spacing: 0) {
+                let ways: [(symbol: String, title: String, detail: String, points: Int)] = [
+                    ("calendar", "Daily check-in", "Every day", RewardsStore.checkInPoints),
+                    ("bag", "Order with an offer", "From any Waffer home business", 50),
+                    ("person.2", "Invite a friend", "When they redeem their first deal", 100),
+                    ("flame", "7-day streak bonus", "Check in 7 days in a row", RewardsStore.streakBonus),
+                ]
+                ForEach(Array(ways.enumerated()), id: \.offset) { index, way in
+                    HStack(spacing: 12) {
+                        Image(systemName: way.symbol)
+                            .foregroundStyle(WafferTheme.gold)
+                            .frame(width: 36, height: 36)
+                            .background(WafferTheme.goldSoft, in: .circle)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(way.title).font(.subheadline.weight(.semibold))
+                            Text(way.detail).font(.caption).foregroundStyle(WafferTheme.muted)
+                        }
+                        Spacer()
+                        Text("+\(way.points)")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(WafferTheme.green)
+                    }
+                    .padding(12)
+                    .accessibilityElement(children: .combine)
+                    if index < ways.count - 1 { Divider() }
+                }
+            }
+            .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
+        }
+    }
+
+    /// "AHMED100": the first name and the 100 points both friends get (Figma: Overlay/Invite).
+    private var inviteCode: String {
+        let name = firstName.split(separator: " ").first.map { String($0).uppercased() } ?? ""
+        return name.isEmpty ? "WFR\(rewards.memberNumber.suffix(4))" : "\(name)100"
     }
 
     // MARK: Recent activity
