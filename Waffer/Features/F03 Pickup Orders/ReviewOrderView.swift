@@ -14,6 +14,8 @@ import MapKit
 struct ReviewOrderView: View {
     @Environment(OrderStore.self) private var store
     @Environment(AppRouter.self) private var router
+    /// The customer's first name from the profile, shown to the seller (F09).
+    @AppStorage("profile.firstName") private var firstName = ""
 
     let offer: Offer
 
@@ -27,8 +29,26 @@ struct ReviewOrderView: View {
 
     private let maxQuantity = 10
 
+    /// `preselectedVoucher` comes from F04's "Use in a pickup order" (screen 4.8).
+    init(offer: Offer, preselectedVoucher: Voucher? = nil) {
+        self.offer = offer
+        _selectedVoucher = State(initialValue: preselectedVoucher)
+    }
+
+    /// The order's price after the offer's discount, before any voucher.
+    private func orderAmount(quantity: Int) -> Double {
+        let base = PriceSummary(offer: offer, quantity: quantity, voucher: nil)
+        return base.subtotal - base.offerDiscount
+    }
+
+    /// Why the chosen voucher can't be used on this order, if it can't.
+    private var voucherIssue: VoucherIssue? {
+        selectedVoucher?.issue(for: offer, orderAmount: orderAmount(quantity: quantity))
+    }
+
+    /// The voucher only counts in the price when it applies to this order.
     private var price: PriceSummary {
-        PriceSummary(offer: offer, quantity: quantity, voucher: selectedVoucher)
+        PriceSummary(offer: offer, quantity: quantity, voucher: voucherIssue == nil ? selectedVoucher : nil)
     }
 
     var body: some View {
@@ -61,7 +81,9 @@ struct ReviewOrderView: View {
             Text(errorMessage ?? "")
         }
         .sheet(isPresented: $showingVoucherPicker) {
-            VoucherPickerView(vouchers: store.vouchers, selected: $selectedVoucher)
+            VoucherPickerView(vouchers: store.usableVouchers(), selected: $selectedVoucher) { voucher in
+                voucher.issue(for: offer, orderAmount: orderAmount(quantity: quantity))
+            }
                 .presentationDetents([.medium])
         }
     }
@@ -99,7 +121,7 @@ struct ReviewOrderView: View {
         VStack(spacing: 10) {
             Text("Pickup time · \(slotDayLabel)").sectionLabel()
             if slots.isEmpty {
-                Text("No pickup times are left before this offer ends.")
+                Text("No pickup times are available right now. Please try again later.")
                     .font(.subheadline)
                     .foregroundStyle(WafferTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -171,7 +193,7 @@ struct ReviewOrderView: View {
                     Image(systemName: "gift").foregroundStyle(WafferTheme.gold)
                     Text(voucherTitle)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(store.vouchers.isEmpty && selectedVoucher == nil
+                        .foregroundStyle(walletIsEmpty && selectedVoucher == nil
                                          ? WafferTheme.muted : WafferTheme.ink)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
@@ -180,13 +202,21 @@ struct ReviewOrderView: View {
                 .wafferCard()
             }
             .buttonStyle(.plain)
-            .disabled(store.vouchers.isEmpty && selectedVoucher == nil)
+            .disabled(walletIsEmpty && selectedVoucher == nil)
+            if let voucherIssue {
+                Label(voucherIssue.message, systemImage: "exclamationmark.circle")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(WafferTheme.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
+    private var walletIsEmpty: Bool { store.usableVouchers().isEmpty }
+
     private var voucherTitle: String {
         if let selectedVoucher { return "\(selectedVoucher.title) · from your wallet" }
-        return store.vouchers.isEmpty ? "No vouchers in your wallet" : "Add a voucher from your wallet"
+        return walletIsEmpty ? "No vouchers in your wallet" : "Add a voucher from your wallet"
     }
 
     // MARK: 7 Price summary
@@ -199,8 +229,8 @@ struct ReviewOrderView: View {
                           value: "− " + price.offerDiscount.bd, valueColor: WafferTheme.green)
             }
             DetailRow(label: "Voucher",
-                      value: selectedVoucher == nil ? "None" : "− " + price.voucherDiscount.bd,
-                      valueColor: selectedVoucher == nil ? WafferTheme.muted : WafferTheme.green)
+                      value: selectedVoucher == nil ? "None" : voucherIssue != nil ? "Not applied" : "− " + price.voucherDiscount.bd,
+                      valueColor: selectedVoucher == nil || voucherIssue != nil ? WafferTheme.muted : WafferTheme.green)
             Divider()
             DetailRow(label: "Pay at pickup", value: price.total.bd, bold: true)
         }
@@ -237,7 +267,8 @@ struct ReviewOrderView: View {
         guard let slot = selectedSlot else { return }
         do {
             let order = try store.placeOrder(offer: offer, quantity: quantity,
-                                             slot: slot, voucher: selectedVoucher)
+                                             slot: slot, voucher: selectedVoucher,
+                                             customerName: firstName)
             router.reset(to: [.orderPlaced(order.id)])
         } catch PlaceOrderError.slotFull {
             unavailableSlot = slot
@@ -247,6 +278,10 @@ struct ReviewOrderView: View {
         } catch PlaceOrderError.voucherUnavailable {
             selectedVoucher = nil
             errorMessage = PlaceOrderError.voucherUnavailable.recoverySuggestion
+        } catch let error as PlaceOrderError {
+            // Includes a voucher that doesn't apply: it stays chosen so the customer can
+            // change the quantity or remove it.
+            errorMessage = error.recoverySuggestion
         } catch {
             errorMessage = (error as? LocalizedError)?.recoverySuggestion ?? error.localizedDescription
         }
@@ -326,6 +361,8 @@ private struct VoucherPickerView: View {
     @Environment(\.dismiss) private var dismiss
     let vouchers: [Voucher]
     @Binding var selected: Voucher?
+    /// Why a voucher doesn't apply to this order; such vouchers are shown but can't be picked.
+    let issue: (Voucher) -> VoucherIssue?
 
     var body: some View {
         NavigationStack {
@@ -342,12 +379,15 @@ private struct VoucherPickerView: View {
                 Section("Your wallet") {
                     // Keep the chosen voucher in the list even though it's already "in use".
                     ForEach(allVouchers) { voucher in
+                        let problem = issue(voucher)
                         Button {
                             selected = voucher
                             dismiss()
                         } label: {
-                            row(title: voucher.title, isSelected: selected == voucher)
+                            row(title: voucher.title, detail: problem?.message ?? details(voucher),
+                                isSelected: selected == voucher, isWarning: problem != nil)
                         }
+                        .disabled(problem != nil && selected != voucher)
                         .listRowBackground(WafferTheme.card)
                     }
                 }
@@ -368,9 +408,24 @@ private struct VoucherPickerView: View {
         return [selected] + vouchers
     }
 
-    private func row(title: String, isSelected: Bool) -> some View {
+    /// "Lugaimat · until 12 Dec", or nil for a voucher with no limits.
+    private func details(_ voucher: Voucher) -> String? {
+        let parts = [voucher.businessName,
+                     voucher.expiresAt.map { "until \($0.formatted(.dateTime.day().month(.abbreviated)))" }]
+            .compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func row(title: String, detail: String? = nil, isSelected: Bool,
+                     isWarning: Bool = false) -> some View {
         HStack {
-            Text(title).foregroundStyle(WafferTheme.ink)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(isWarning && !isSelected ? WafferTheme.muted : WafferTheme.ink)
+                if let detail {
+                    Text(detail).font(.caption)
+                        .foregroundStyle(isWarning ? WafferTheme.red : WafferTheme.muted)
+                }
+            }
             Spacer()
             if isSelected { Image(systemName: "checkmark").foregroundStyle(WafferTheme.red) }
         }
@@ -394,5 +449,19 @@ enum Directions {
         ReviewOrderView(offer: SampleData.machboos)
     }
     .environment(OrderStore())
+    .environment(AppRouter())
+}
+
+#Preview("With a voucher from F04") {
+    let voucher = Voucher(title: "10% off at \(SampleData.machboos.business.name)", amount: 0.600,
+                          businessID: SampleData.machboos.business.id,
+                          businessName: SampleData.machboos.business.name,
+                          expiresAt: .now.addingTimeInterval(7 * 86_400), minimumOrder: 2.000)
+    let store = OrderStore()
+    store.addVoucher(voucher)
+    return NavigationStack {
+        ReviewOrderView(offer: SampleData.machboos, preselectedVoucher: voucher)
+    }
+    .environment(store)
     .environment(AppRouter())
 }

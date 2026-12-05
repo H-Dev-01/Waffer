@@ -57,10 +57,13 @@ enum SampleData {
 
     static let offers: [Offer] = [machboos, lugaimatBox, bakhoor, mathrooba, henna]
 
-    /// Vouchers the customer has won in the mini-game (F04 – Abbas Naser).
+    /// Vouchers the customer has won in the mini-game (F04 – Abbas Naser). The second one
+    /// has a minimum order, so the "For orders of …" message can be tested in Review Order.
     static let vouchers: [Voucher] = [
-        Voucher(title: "BD 1.000 off any pickup order", amount: 1.000),
-        Voucher(title: "BD 0.500 off your next order", amount: 0.500),
+        Voucher(title: "BD 1.000 off any pickup order", amount: 1.000, code: "WFR-DEMO01",
+                expiresAt: .now.addingTimeInterval(30 * 86_400)),
+        Voucher(title: "BD 0.500 off orders over BD 5", amount: 0.500, code: "WFR-DEMO02",
+                minimumOrder: 5.000),
     ]
 
     /// Pickup slots for today, normally read from the seller's pickup settings (F09 – screen 9.5).

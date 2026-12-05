@@ -46,6 +46,8 @@ struct ContentView: View {
                 switch route {
                 case .offerDetail(let offer): OfferDetailPlaceholderView(offer: offer)
                 case .reviewOrder(let offer): ReviewOrderView(offer: offer)
+                case .reviewOrderWithVoucher(let offer, let voucher):
+                    ReviewOrderView(offer: offer, preselectedVoucher: voucher)
                 case .orderPlaced(let id): OrderPlacedView(orderID: id)
                 case .myOrders: MyOrdersView()
                 case .orderStatus(let id): OrderStatusView(orderID: id)

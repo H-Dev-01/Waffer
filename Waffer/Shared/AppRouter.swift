@@ -13,6 +13,8 @@ enum AppRoute: Hashable {
     case offerDetail(Offer)
     // F03 – Customer Pickup Order Placement and Status
     case reviewOrder(Offer)
+    /// Review Order with a wallet voucher already chosen (F04 screen 4.8, "Use in a pickup order").
+    case reviewOrderWithVoucher(Offer, Voucher)
     case orderPlaced(UUID)
     case myOrders
     case orderStatus(UUID)
