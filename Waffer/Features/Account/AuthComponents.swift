@@ -1,0 +1,249 @@
+//
+//  AuthComponents.swift
+//  Waffer
+//
+//  Shared pieces for the sign-in, sign-up and settings forms: labelled fields
+//  with inline errors, the password show/hide eye, the Bahrain mobile field,
+//  password rules, the terms checkbox and screen headers.
+//  Developer: Hussain Mohammed (202402183)
+//
+
+import SwiftUI
+
+/// Serif title with an optional subtitle ("Welcome back").
+struct AuthHeader: View {
+    let title: String
+    var subtitle: String?
+    var icon: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.title2)
+                    .foregroundStyle(WafferTheme.red)
+                    .frame(width: 64, height: 64)
+                    .background(WafferTheme.redSoft, in: .circle)
+                    .padding(.bottom, 6)
+                    .accessibilityHidden(true)
+            }
+            Text(title).font(.wafferHeadline(30)).foregroundStyle(WafferTheme.ink)
+            if let subtitle {
+                Text(subtitle).font(.subheadline).foregroundStyle(WafferTheme.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A labelled text or password field with the prototype's beige style and a red error state.
+struct AuthField: View {
+    let label: String
+    let placeholder: String
+    @Binding var text: String
+    var isSecure = false
+    var error: String?
+    var keyboard: UIKeyboardType = .default
+    var contentType: UITextContentType?
+    var autocapitalize: TextInputAutocapitalization = .sentences
+
+    @State private var revealed = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+            HStack {
+                Group {
+                    if isSecure && !revealed {
+                        SecureField(placeholder, text: $text)
+                    } else {
+                        TextField(placeholder, text: $text)
+                            .keyboardType(keyboard)
+                            .textInputAutocapitalization(autocapitalize)
+                    }
+                }
+                .textContentType(contentType)
+                .autocorrectionDisabled()
+                .focused($focused)
+
+                if isSecure {
+                    Button { revealed.toggle() } label: {
+                        Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(WafferTheme.muted)
+                    }
+                    .accessibilityLabel(revealed ? "Hide password" : "Show password")
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 52)
+            .background(focused ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12)
+                .stroke(error != nil || focused ? WafferTheme.red : WafferTheme.border,
+                        lineWidth: error != nil || focused ? 1.5 : 1))
+            .onTapGesture { focused = true }
+
+            if let error { ErrorText(error) }
+        }
+    }
+}
+
+/// "+973  3312 4821" – Bahrain mobile number field. Stores 8 digits.
+struct MobileField: View {
+    var label = "Mobile number"
+    @Binding var digits: String
+    var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+            HStack(spacing: 10) {
+                Text("+973").foregroundStyle(WafferTheme.muted)
+                TextField("3312 4821", text: Binding(
+                    get: { digits.count > 4 ? "\(digits.prefix(4)) \(digits.dropFirst(4))" : digits },
+                    set: { digits = AccountValidation.digits($0) }))
+                    .keyboardType(.numberPad)
+                    .textContentType(.telephoneNumber)
+                    .focused($focused)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 52)
+            .background(focused ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12)
+                .stroke(error != nil || focused ? WafferTheme.red : WafferTheme.border,
+                        lineWidth: error != nil || focused ? 1.5 : 1))
+            if let error { ErrorText(error) }
+        }
+    }
+}
+
+/// "○ At least 8 characters  ○ Includes a number"
+struct PasswordRules: View {
+    let password: String
+
+    var body: some View {
+        let checks = AccountValidation.passwordChecks(password)
+        VStack(alignment: .leading, spacing: 4) {
+            rule("At least 8 characters", met: checks.length)
+            rule("Includes a number", met: checks.number)
+        }
+    }
+
+    private func rule(_ text: String, met: Bool) -> some View {
+        Label {
+            Text(text).font(.caption).foregroundStyle(met ? WafferTheme.green : WafferTheme.muted)
+        } icon: {
+            Image(systemName: met ? "checkmark.circle.fill" : "circle")
+                .font(.caption)
+                .foregroundStyle(met ? WafferTheme.green : WafferTheme.muted)
+        }
+        .accessibilityLabel("\(text), \(met ? "met" : "not met")")
+    }
+}
+
+/// "☐ I agree to Waffer's Terms and Privacy Policy"
+struct TermsCheckbox: View {
+    @Binding var accepted: Bool
+    var error: Bool = false
+    @State private var showingTerms = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Button { accepted.toggle() } label: {
+                Image(systemName: accepted ? "checkmark.square.fill" : "square")
+                    .font(.title3)
+                    .foregroundStyle(accepted ? WafferTheme.red : (error ? WafferTheme.red : WafferTheme.muted))
+            }
+            .accessibilityLabel("Agree to the Terms and Privacy Policy")
+            .accessibilityAddTraits(accepted ? .isSelected : [])
+            HStack(spacing: 3) {
+                Text("I agree to Waffer's").foregroundStyle(WafferTheme.muted)
+                Button("Terms and Privacy Policy") { showingTerms = true }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(WafferTheme.red)
+            }
+            .font(.subheadline)
+        }
+        .sheet(isPresented: $showingTerms) { TermsSheet() }
+    }
+}
+
+struct TermsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    section("Using Waffer", "Waffer connects you with home businesses in Bahrain. Offers, prices and pickup times are set by each business.")
+                    section("Your account", "Keep your password private. You can edit or delete your account at any time in Profile → Account management.")
+                    section("Your data", "We use your name and mobile number so businesses can confirm your pickups. Your location is used only while the app is open and is never shared with sellers. You can download your data from Profile → Privacy.")
+                    section("Points and vouchers", "Points and vouchers have no cash value. Vouchers are valid until the date shown and can be used once.")
+                }
+                .padding(20)
+            }
+            .navigationTitle("Terms and Privacy Policy")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .tint(WafferTheme.red)
+    }
+
+    private func section(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(text).font(.subheadline).foregroundStyle(WafferTheme.muted)
+        }
+    }
+}
+
+/// "—— or continue with ——"
+struct OrDivider: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(WafferTheme.border).frame(height: 1)
+            Text(text).font(.caption).foregroundStyle(WafferTheme.muted).fixedSize()
+            Rectangle().fill(WafferTheme.border).frame(height: 1)
+        }
+    }
+}
+
+/// Black Apple button and outlined Google button from the prototype.
+struct ProviderButton: View {
+    let provider: SignInProvider
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if provider == .apple {
+                    Image(systemName: "apple.logo")
+                } else {
+                    Text("G").font(.headline.weight(.bold)).foregroundStyle(Color(hex: 0x4285F4))
+                }
+                Text(title).font(.body.weight(.semibold))
+            }
+            .foregroundStyle(provider == .apple ? Color.white : WafferTheme.ink)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(provider == .apple ? Color.black : WafferTheme.card, in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(provider == .apple ? .clear : WafferTheme.border))
+        }
+    }
+}
+
+/// Grey info row ("ⓘ Demo account: …").
+struct InfoNote: View {
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: "info.circle")
+            .font(.caption)
+            .foregroundStyle(WafferTheme.muted)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(WafferTheme.beige, in: .rect(cornerRadius: 10))
+    }
+}

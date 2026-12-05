@@ -1,0 +1,633 @@
+//
+//  AuthFlowView.swift
+//  Waffer
+//
+//  Welcome, Sign in, Create account, Verify, Forgot password, Check email,
+//  Set a new password and Finish setting up (Apple / Google).
+//  Figma: Welcome, Sign in, Create account, Verify, Forgot password, Check email,
+//         Finish sign-up · Google, Finish sign-up · Apple
+//  Developer: Hussain Mohammed (202402183)
+//
+
+import SwiftUI
+
+enum AuthRoute: Hashable {
+    case signIn
+    case createAccount
+    case verify
+    case forgotPassword(String)       // prefilled email
+    case checkEmail(String)
+    case resetPassword(String)
+    case finishSignUp(PendingSignUp)
+    // F12 – Business account
+    case businessSignIn
+    case businessOwner
+    case businessDetails
+    case businessPlan
+    case businessVerify
+}
+
+/// Everything before the customer is signed in.
+struct AuthFlowView: View {
+    @State private var path: [AuthRoute] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            WelcomeView(path: $path)
+                .navigationDestination(for: AuthRoute.self) { route in
+                    switch route {
+                    case .signIn: SignInView(path: $path)
+                    case .createAccount: CreateAccountView(path: $path)
+                    case .verify: VerifyView(path: $path)
+                    case .forgotPassword(let email): ForgotPasswordView(path: $path, email: email)
+                    case .checkEmail(let email): CheckEmailView(path: $path, email: email)
+                    case .resetPassword(let email): ResetPasswordView(path: $path, email: email)
+                    case .finishSignUp(let pending): FinishSignUpView(path: $path, pending: pending)
+                    case .businessSignIn: BusinessSignInView(path: $path)
+                    case .businessOwner: BusinessOwnerStepView(path: $path)
+                    case .businessDetails: BusinessDetailsStepView(path: $path)
+                    case .businessPlan: ChoosePlanStepView(path: $path)
+                    case .businessVerify: VerifyBusinessStepView(path: $path)
+                    }
+                }
+        }
+        .tint(WafferTheme.red)
+    }
+}
+
+// MARK: - Welcome
+
+struct WelcomeView: View {
+    @Environment(BusinessAccountStore.self) private var business
+    @Binding var path: [AuthRoute]
+    @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
+    @State private var showingAccountType = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                LinearGradient(colors: [Color(hex: 0xCE1126), Color(hex: 0x9E0D1E)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .top)
+                Button {
+                    withAnimation { language = language == .english ? .arabic : .english }
+                } label: {
+                    Label(language == .english ? "العربية" : "English", systemImage: "globe")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(.white.opacity(0.18), in: .capsule)
+                }
+                .padding(16)
+                .accessibilityLabel("Language")
+
+                VStack(spacing: 14) {
+                    Spacer(minLength: 30)
+                    Text("W")
+                        .font(.system(size: 52, weight: .bold, design: .serif))
+                        .foregroundStyle(WafferTheme.red)
+                        .frame(width: 96, height: 96)
+                        .background(Color.white, in: .rect(cornerRadius: 26))
+                        .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+                        .accessibilityHidden(true)
+                    Text("Waffer").font(.system(size: 40, weight: .bold, design: .serif)).foregroundStyle(.white)
+                    Label("Home businesses of Bahrain", systemImage: "house")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(WafferTheme.red)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.white, in: .capsule)
+                    Text("Homemade food, sweets, bakhoor and crafts from the home businesses around you.")
+                        .font(.body)
+                        .foregroundStyle(.white.opacity(0.95))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 30)
+                    HStack(spacing: 8) {
+                        ForEach(["Home kitchens", "Handmade", "Points"], id: \.self) { tag in
+                            Text(LocalizedStringKey(tag))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .overlay(Capsule().stroke(.white.opacity(0.5)))
+                        }
+                    }
+                    Spacer(minLength: 30)
+                }
+                .frame(maxWidth: .infinity)
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Get started").font(.title3.weight(.bold))
+                Text("Create an account to order from home businesses near you, collect points and redeem vouchers.")
+                    .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                Button("Create account") { showingAccountType = true }
+                    .buttonStyle(.wafferPrimary)
+                Button("I already have an account") { path.append(.signIn) }
+                    .buttonStyle(.wafferSecondary)
+                Text("By continuing you agree to our **Terms and Privacy Policy**")
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(20)
+            .background(WafferTheme.cream)
+        }
+        .background(WafferTheme.cream.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showingAccountType) {
+            AccountTypeSheet(onPersonal: { path.append(.createAccount) },
+                             onBusiness: {
+                                 business.startNewApplication()
+                                 path.append(.businessOwner)
+                             },
+                             onSignIn: { path.append(.signIn) })
+        }
+    }
+}
+
+// MARK: - Sign in
+
+struct SignInView: View {
+    @Environment(AccountStore.self) private var account
+    @Binding var path: [AuthRoute]
+
+    @State private var email = ""
+    @State private var password = ""
+    @State private var error: String?
+    @State private var isWorking = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                AuthHeader(title: "Welcome back",
+                           subtitle: "Sign in to keep supporting home businesses and earning points.")
+                AuthField(label: "Email", placeholder: "ahmed@example.com", text: $email,
+                          keyboard: .emailAddress, contentType: .username, autocapitalize: .never)
+                AuthField(label: "Password", placeholder: "Enter your password", text: $password,
+                          isSecure: true, error: error, contentType: .password)
+                HStack {
+                    Spacer()
+                    Button("Forgot password?") { path.append(.forgotPassword(email)) }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(WafferTheme.red)
+                }
+                Button(isWorking ? "Signing in…" : "Sign in", action: signIn)
+                    .buttonStyle(.wafferPrimary)
+                    .disabled(email.isEmpty || password.isEmpty || isWorking)
+                #if DEBUG
+                InfoNote(text: "Demo account: ahmed@example.com · waffer123")
+                #endif
+
+                OrDivider(text: "or continue with")
+                ProviderButton(provider: .apple, title: "Continue with Apple") { social(.apple) }
+                ProviderButton(provider: .google, title: "Continue with Google") { social(.google) }
+
+                VStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Text("Own a home business?").foregroundStyle(WafferTheme.muted)
+                        Button("Business sign in") { path.append(.businessSignIn) }.fontWeight(.semibold)
+                    }
+                    HStack(spacing: 4) {
+                        Text("New to Waffer?").foregroundStyle(WafferTheme.muted)
+                        Button("Create account") { path = [.createAccount] }.fontWeight(.semibold)
+                    }
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+            }
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .wafferScreen("")
+        .onChange(of: email) { error = nil }
+        .onChange(of: password) { error = nil }
+    }
+
+    private func signIn() {
+        guard AccountValidation.isValidEmail(email) else {
+            error = "Enter a valid email address."
+            return
+        }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try account.signIn(email: email, password: password)
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription
+        }
+    }
+
+    private func social(_ provider: SignInProvider) {
+        let identity = DemoIdentity.identity(for: provider)
+        if let pending = account.continueWithProvider(provider, name: identity.name, email: identity.email) {
+            path.append(.finishSignUp(pending))
+        }
+    }
+}
+
+/// Until Sign in with Apple and Google Sign-In are configured for the app's team
+/// and backend, these sample identities stand in for what the provider returns.
+enum DemoIdentity {
+    static func identity(for provider: SignInProvider) -> (name: String, email: String) {
+        switch provider {
+        case .google: ("Ahmed Yusuf", "ahmed.yusuf@gmail.com")
+        case .apple: ("Ahmed Yusuf", "x7k2m9qp@privaterelay.appleid.com")
+        case .email: ("", "")
+        }
+    }
+}
+
+// MARK: - Create account
+
+struct CreateAccountView: View {
+    @Environment(AccountStore.self) private var account
+    @Binding var path: [AuthRoute]
+
+    @State private var fullName = ""
+    @State private var mobile = ""
+    @State private var email = ""
+    @State private var password = ""
+    @State private var acceptedTerms = false
+    @State private var submitted = false
+    @State private var serverError: String?
+
+    private var errors: [String: String] {
+        var errors: [String: String] = [:]
+        if !AccountValidation.isValidName(fullName) { errors["name"] = "Enter your full name." }
+        if !AccountValidation.isValidMobile(mobile) { errors["mobile"] = "Enter an 8-digit Bahraini mobile number starting with 3 or 6." }
+        if !AccountValidation.isValidEmail(email) { errors["email"] = "Enter a valid email address." }
+        if !AccountValidation.isValidPassword(password) { errors["password"] = "Use at least 8 characters, including a number." }
+        return errors
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                AuthHeader(title: "Create your account", subtitle: "It takes less than a minute.")
+                AuthField(label: "Full name", placeholder: "Your full name", text: $fullName,
+                          error: submitted ? errors["name"] : nil, contentType: .name, autocapitalize: .words)
+                MobileField(digits: $mobile, error: submitted ? errors["mobile"] : nil)
+                AuthField(label: "Email", placeholder: "name@example.com", text: $email,
+                          error: submitted ? (errors["email"] ?? serverError) : serverError,
+                          keyboard: .emailAddress, contentType: .emailAddress, autocapitalize: .never)
+                VStack(alignment: .leading, spacing: 8) {
+                    AuthField(label: "Password", placeholder: "Create a password", text: $password, isSecure: true,
+                              error: submitted ? errors["password"] : nil, contentType: .newPassword)
+                    PasswordRules(password: password)
+                }
+                TermsCheckbox(accepted: $acceptedTerms, error: submitted && !acceptedTerms)
+                if submitted && !acceptedTerms {
+                    ErrorText("Please agree to the Terms and Privacy Policy.")
+                }
+
+                Button("Create account", action: create)
+                    .buttonStyle(.wafferPrimary)
+
+                OrDivider(text: "or sign up with")
+                ProviderButton(provider: .apple, title: "Sign up with Apple") { social(.apple) }
+                ProviderButton(provider: .google, title: "Sign up with Google") { social(.google) }
+
+                HStack(spacing: 4) {
+                    Text("Already have an account?").foregroundStyle(WafferTheme.muted)
+                    Button("Sign in") { path = [.signIn] }.fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+            }
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .wafferScreen("")
+        .onChange(of: email) { serverError = nil }
+        .onChange(of: mobile) { serverError = nil }
+    }
+
+    private func create() {
+        submitted = true
+        guard errors.isEmpty, acceptedTerms else { return }
+        do {
+            try account.startSignUp(PendingSignUp(fullName: fullName, email: email, mobile: mobile,
+                                                  password: password, provider: .email))
+            path.append(.verify)
+        } catch {
+            serverError = (error as? LocalizedError)?.errorDescription
+        }
+    }
+
+    private func social(_ provider: SignInProvider) {
+        let identity = DemoIdentity.identity(for: provider)
+        if let pending = account.continueWithProvider(provider, name: identity.name, email: identity.email) {
+            path.append(.finishSignUp(pending))
+        }
+    }
+}
+
+// MARK: - Verify
+
+struct VerifyView: View {
+    @Environment(AccountStore.self) private var account
+    @Binding var path: [AuthRoute]
+
+    @State private var code = ""
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                AuthHeader(title: "Verify your number",
+                           subtitle: "Enter the 6-digit code we sent to \(AccountValidation.formatMobile(account.pendingSignUp?.mobile ?? "")).",
+                           icon: "message")
+
+                // Six code boxes over one hidden text field (supports SMS autofill).
+                ZStack {
+                    TextField("", text: $code)
+                        .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
+                        .focused($focused)
+                        .opacity(0.02)
+                        .onChange(of: code) { _, value in
+                            let digits = String(value.filter(\.isNumber).prefix(6))
+                            if digits != value { code = digits }
+                            error = nil
+                            if digits.count == 6 { verify() }
+                        }
+                    HStack(spacing: 8) {
+                        ForEach(0..<6, id: \.self) { index in
+                            let characters = Array(code)
+                            Text(index < characters.count ? String(characters[index]) : "")
+                                .font(.title2.weight(.semibold).monospacedDigit())
+                                .frame(maxWidth: .infinity, minHeight: 54)
+                                .background(index == characters.count && focused ? WafferTheme.card : WafferTheme.beige,
+                                            in: .rect(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12)
+                                    .stroke(error != nil ? WafferTheme.red
+                                            : (index == characters.count && focused ? WafferTheme.red : WafferTheme.border),
+                                            lineWidth: 1.5))
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+                .contentShape(.rect)
+                .onTapGesture { focused = true }
+                .accessibilityElement()
+                .accessibilityLabel("Verification code")
+                .accessibilityValue(code.isEmpty ? "Empty" : code.map(String.init).joined(separator: " "))
+
+                if let error { ErrorText(error) }
+
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let wait = account.secondsUntilResend(now: context.date)
+                    HStack {
+                        Spacer()
+                        if wait > 0 {
+                            Text("Resend code in \(wait)s").font(.subheadline).foregroundStyle(WafferTheme.muted)
+                        } else {
+                            Button("Resend code") {
+                                account.sendCode()
+                                code = ""
+                            }
+                            .font(.subheadline.weight(.semibold))
+                        }
+                        Spacer()
+                    }
+                }
+
+                Button("Verify and continue", action: verify)
+                    .buttonStyle(.wafferPrimary)
+                    .disabled(code.count != 6)
+
+                HStack(spacing: 4) {
+                    Text("Wrong number?").foregroundStyle(WafferTheme.muted)
+                    Button("Change it") { path.removeLast() }.fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+
+                #if DEBUG
+                if let code = account.verificationCode {
+                    InfoNote(text: "Demo: the code is also sent as a notification. Code: \(code)")
+                }
+                #endif
+            }
+            .padding(20)
+        }
+        .wafferScreen("")
+        .onAppear { focused = true }
+    }
+
+    private func verify() {
+        do {
+            try account.verify(code: code)
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription
+        }
+    }
+}
+
+// MARK: - Forgot password / Check email / Reset
+
+struct ForgotPasswordView: View {
+    @Environment(AccountStore.self) private var account
+    @Binding var path: [AuthRoute]
+    @State var email: String
+    /// Set when opened from Account Management (already signed in): closes the sheet.
+    var finishPasswordReset: (() -> Void)?
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                AuthHeader(title: "Reset your password",
+                           subtitle: "Enter the email you use for Waffer and we'll send you a link to reset your password.",
+                           icon: "lock")
+                AuthField(label: "Email", placeholder: "name@example.com", text: $email, error: error,
+                          keyboard: .emailAddress, contentType: .emailAddress, autocapitalize: .never)
+                Button("Send reset link") {
+                    guard AccountValidation.isValidEmail(email) else { error = "Enter a valid email address."; return }
+                    do {
+                        try account.requestPasswordReset(email: email)
+                        path.append(.checkEmail(email))
+                    } catch {
+                        self.error = (error as? LocalizedError)?.errorDescription
+                    }
+                }
+                .buttonStyle(.wafferPrimary)
+                .disabled(email.isEmpty)
+                Button("Back to sign in") { backToSignIn() }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(20)
+        }
+        .wafferScreen("")
+        .onChange(of: email) { error = nil }
+    }
+
+    private func backToSignIn() {
+        if let finishPasswordReset { finishPasswordReset() } else { path = [.signIn] }
+    }
+}
+
+struct CheckEmailView: View {
+    @Binding var path: [AuthRoute]
+    let email: String
+    var finishPasswordReset: (() -> Void)?
+    @State private var sentAt = Date.now
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                AuthHeader(title: "Check your email",
+                           subtitle: "We sent a reset link to \(email). It expires in 30 minutes.",
+                           icon: "envelope")
+                // Until emails are sent by a backend, the link opens the reset step directly.
+                Button("Open reset link") { path.append(.resetPassword(email)) }
+                    .buttonStyle(.wafferPrimary)
+                Button(finishPasswordReset == nil ? "Back to sign in" : "Done") {
+                    if let finishPasswordReset { finishPasswordReset() } else { path = [.signIn] }
+                }
+                .buttonStyle(.wafferSecondary)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let wait = max(0, 60 - Int(context.date.timeIntervalSince(sentAt)))
+                    HStack(spacing: 4) {
+                        Text("Didn't get it? Check spam, or")
+                        if wait > 0 {
+                            Text("resend in \(wait)s.")
+                        } else {
+                            Button("resend it") { sentAt = .now }.fontWeight(.semibold)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(20)
+        }
+        .wafferScreen("")
+    }
+}
+
+struct ResetPasswordView: View {
+    @Environment(AccountStore.self) private var account
+    @Binding var path: [AuthRoute]
+    let email: String
+    var finishPasswordReset: (() -> Void)?
+
+    @State private var password = ""
+    @State private var confirm = ""
+    @State private var submitted = false
+    @State private var done = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                AuthHeader(title: "Set a new password", subtitle: "For \(email).", icon: "key")
+                VStack(alignment: .leading, spacing: 8) {
+                    AuthField(label: "New password", placeholder: "Create a password", text: $password, isSecure: true,
+                              error: submitted && !AccountValidation.isValidPassword(password) ? "Use at least 8 characters, including a number." : nil,
+                              contentType: .newPassword)
+                    PasswordRules(password: password)
+                }
+                AuthField(label: "Confirm new password", placeholder: "Type it again", text: $confirm, isSecure: true,
+                          error: submitted && confirm != password ? "The passwords don't match." : nil,
+                          contentType: .newPassword)
+                if done {
+                    Label(finishPasswordReset == nil ? "Password updated. Sign in with your new password."
+                                                     : "Password updated.", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.green)
+                    Button(finishPasswordReset == nil ? "Back to sign in" : "Done") {
+                        if let finishPasswordReset { finishPasswordReset() } else { path = [.signIn] }
+                    }
+                    .buttonStyle(.wafferPrimary)
+                } else {
+                    Button("Update password") {
+                        submitted = true
+                        guard AccountValidation.isValidPassword(password), confirm == password else { return }
+                        account.resetPassword(email: email, newPassword: password)
+                        withAnimation { done = true }
+                    }
+                    .buttonStyle(.wafferPrimary)
+                }
+            }
+            .padding(20)
+        }
+        .wafferScreen("")
+    }
+}
+
+// MARK: - Finish setting up (Apple / Google)
+
+struct FinishSignUpView: View {
+    @Environment(AccountStore.self) private var account
+    @Binding var path: [AuthRoute]
+    let pending: PendingSignUp
+
+    @State private var fullName = ""
+    @State private var mobile = ""
+    @State private var acceptedTerms = false
+    @State private var submitted = false
+    @State private var serverError: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                AuthHeader(title: "Finish setting up",
+                           subtitle: "Your \(pending.provider.title) account is connected. Add your mobile number so home businesses can confirm your pickups.")
+                HStack(spacing: 12) {
+                    Image(systemName: pending.provider == .apple ? "apple.logo" : "g.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(pending.provider == .apple ? WafferTheme.ink : Color(hex: 0x4285F4))
+                        .frame(width: 40, height: 40)
+                        .background(WafferTheme.beige, in: .circle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Connected with \(pending.provider.title)").font(.subheadline.weight(.semibold))
+                        Text(pending.email).font(.caption).foregroundStyle(WafferTheme.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(WafferTheme.green)
+                }
+                .wafferCard(padding: 12)
+
+                AuthField(label: "Full name", placeholder: "Your full name", text: $fullName,
+                          error: submitted && !AccountValidation.isValidName(fullName) ? "Enter your full name." : nil,
+                          contentType: .name, autocapitalize: .words)
+                MobileField(digits: $mobile,
+                            error: submitted && !AccountValidation.isValidMobile(mobile)
+                                ? "Enter an 8-digit Bahraini mobile number starting with 3 or 6." : serverError)
+                InfoNote(text: "We'll text you a 6-digit code to verify this number. Sellers never see it.")
+                TermsCheckbox(accepted: $acceptedTerms, error: submitted && !acceptedTerms)
+
+                Button("Continue") {
+                    submitted = true
+                    guard AccountValidation.isValidName(fullName), AccountValidation.isValidMobile(mobile),
+                          acceptedTerms else { return }
+                    var signUp = pending
+                    signUp.fullName = fullName
+                    signUp.mobile = mobile
+                    do {
+                        try account.startSignUp(signUp)
+                        path.append(.verify)
+                    } catch {
+                        serverError = (error as? LocalizedError)?.errorDescription
+                    }
+                }
+                .buttonStyle(.wafferPrimary)
+
+                HStack(spacing: 4) {
+                    Text("Not you?").foregroundStyle(WafferTheme.muted)
+                    Button("Use another account") { path = [.signIn] }.fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+            }
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .wafferScreen("")
+        .onAppear { if fullName.isEmpty { fullName = pending.fullName } }
+        .onChange(of: mobile) { serverError = nil }
+    }
+}
