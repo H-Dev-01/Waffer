@@ -19,6 +19,7 @@ struct NearbyMapView: View {
     @State private var category: BusinessCategory?
     @State private var camera: MapCameraPosition = .automatic
     @State private var focusedID: UUID?          // the business card in view
+    @State private var keepCamera = false        // true while the app (not a swipe) changes the card
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
 
@@ -63,17 +64,22 @@ struct NearbyMapView: View {
         .onAppear {
             location.refresh()
             centre(on: discovery.referenceLocation(user: location.location).coordinate, animated: false)
-            focusedID = businesses.first?.id
+            selectFirstCard()   // selects the nearest card without zooming in
         }
         .onChange(of: discovery.selectedArea) { _, area in
             centre(on: area.coordinate)
-            focusedID = businesses.first?.id
+            selectFirstCard()
         }
         .onChange(of: category) { _, _ in
-            focusedID = businesses.first?.id
+            selectFirstCard()
             showAll()
         }
         .onChange(of: focusedID) { _, id in
+            // The app changed the card (filter, area): keep the camera where it is.
+            if keepCamera {
+                keepCamera = false
+                return
+            }
             // Swiping the cards moves the map to that business.
             guard let business = businesses.first(where: { $0.id == id }) else { return }
             centre(on: business.coordinate, span: 0.05)
@@ -157,10 +163,15 @@ struct NearbyMapView: View {
         .contentMargins(.horizontal, 24, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $focusedID)
+        // A ScrollView takes all the height it is offered. Without this the card strip
+        // filled the screen, the map itself was 0 points tall, and every camera change
+        // fell back to showing the whole world.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, 8)
         .overlay {
             if businesses.isEmpty {
-                Text("No \(category?.rawValue.lowercased() ?? "") businesses in this area yet")
+                // The list covers all of Bahrain, so the message doesn't mention the area.
+                Text(category.map { "No \($0.rawValue.lowercased()) businesses yet" } ?? "No businesses yet")
                     .font(.subheadline.weight(.semibold))
                     .padding()
                     .background(.white, in: .capsule)
@@ -169,6 +180,15 @@ struct NearbyMapView: View {
     }
 
     // MARK: Camera
+
+    /// Selects the nearest business card without moving the map. Only a swipe by
+    /// the user should zoom in on a business.
+    private func selectFirstCard() {
+        let first = businesses.first?.id
+        guard first != focusedID else { return }
+        keepCamera = true
+        focusedID = first
+    }
 
     private func centre(on coordinate: CLLocationCoordinate2D, span: Double = 0.12, animated: Bool = true) {
         let region = MKCoordinateRegion(center: coordinate,
@@ -180,8 +200,23 @@ struct NearbyMapView: View {
         }
     }
 
+    /// Moves the map so every pin of the current filter is in view.
+    /// With one business it shows the streets around it (at least 0.05°).
     private func showAll() {
-        withAnimation(.easeInOut(duration: 0.6)) { camera = .automatic }
+        let coordinates = businesses.map(\.coordinate)
+        guard let first = coordinates.first else { return }
+        var minLat = first.latitude, maxLat = first.latitude
+        var minLon = first.longitude, maxLon = first.longitude
+        for c in coordinates {
+            minLat = min(minLat, c.latitude); maxLat = max(maxLat, c.latitude)
+            minLon = min(minLon, c.longitude); maxLon = max(maxLon, c.longitude)
+        }
+        // Extra room so pins aren't hidden under the top bar or the cards.
+        let region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2),
+            span: MKCoordinateSpan(latitudeDelta: max((maxLat - minLat) * 1.8, 0.05),
+                                   longitudeDelta: max((maxLon - minLon) * 1.8, 0.05)))
+        withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) }
     }
 
     private func locateMe() {
