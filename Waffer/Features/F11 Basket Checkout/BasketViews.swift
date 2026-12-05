@@ -1,0 +1,314 @@
+//
+//  BasketViews.swift
+//  Waffer
+//
+//  F11 – Add to basket, Basket bar, Basket and Basket empty
+//  Figma: Overlay/Add to basket · Machboos tray / Mathrooba pot / Mahashi,
+//         BusinessBasket, Basket, BasketEmpty
+//  Developer: Hussain Mohammed (202402183)
+//
+
+import SwiftUI
+
+// MARK: - Add to basket (overlay on the business page)
+
+struct AddToBasketSheet: View {
+    @Environment(BasketStore.self) private var basket
+    @Environment(DiscoveryStore.self) private var discovery
+    @Environment(\.dismiss) private var dismiss
+
+    let item: MenuItem
+    @State private var quantity = 1
+    @State private var confirmingReplace = false
+
+    private var offer: Offer? { discovery.currentOffer(for: item.business) }
+
+    private var unitPrice: Double {
+        guard let offer, offer.itemName.localizedCaseInsensitiveCompare(item.name) == .orderedSame else { return item.price }
+        return item.price * Double(100 - offer.discountPercent) / 100
+    }
+
+    private var hasOffer: Bool { unitPrice < item.price }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ArtworkView(symbol: item.symbol, cornerRadius: 16)
+                .frame(height: 200)
+            HStack(alignment: .firstTextBaseline) {
+                Text(item.name).font(.title3.weight(.bold))
+                Spacer()
+                Text(unitPrice.bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
+            }
+            Text(description)
+                .font(.subheadline)
+                .foregroundStyle(WafferTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                QuantityStepper(value: $quantity, range: 1...BasketStore.maxQuantity)
+                    .padding(.horizontal, 8)
+                    .frame(height: 50)
+                    .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
+                Button("Add to basket · \((unitPrice * Double(quantity)).bd)", action: add)
+                    .buttonStyle(.wafferPrimary)
+            }
+        }
+        .padding(20)
+        .presentationDetents([.height(480)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(WafferTheme.cream)
+        .alert("Start a new basket?", isPresented: $confirmingReplace) {
+            Button("Start new basket", role: .destructive) { commit() }
+            Button("Keep current basket", role: .cancel) {}
+        } message: {
+            Text("Your basket has items from \(basket.business?.name ?? "another home business"). A basket can only hold items from one home business.")
+        }
+    }
+
+    private var description: String {
+        var text = "Made at home by \(item.business.name). \(item.details)"
+        if hasOffer, let offer { text += " Today's \(offer.discountPercent)% off is already applied." }
+        return text
+    }
+
+    private func add() {
+        if basket.wouldReplaceBasket(with: item) {
+            confirmingReplace = true
+        } else {
+            commit()
+        }
+    }
+
+    private func commit() {
+        basket.add(item, quantity: quantity, offer: offer)
+        dismiss()
+    }
+}
+
+// MARK: - Basket bar (business page)
+
+/// "View basket · BD 14.300 · 4" at the bottom of the business page.
+struct BasketBar: View {
+    @Environment(BasketStore.self) private var basket
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "basket")
+                Text("View basket").fontWeight(.semibold)
+                Spacer()
+                Text(basket.total.bd).fontWeight(.bold)
+                Text("\(basket.itemCount)")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(WafferTheme.red)
+                    .frame(minWidth: 24, minHeight: 24)
+                    .background(Color.white, in: .circle)
+                    .contentTransition(.numericText())
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(WafferTheme.red, in: .rect(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("View basket, \(basket.itemCount) items, \(basket.total.bd)")
+    }
+}
+
+// MARK: - Basket
+
+struct BasketView: View {
+    @Environment(BasketStore.self) private var basket
+    @Environment(AppRouter.self) private var router
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmingClear = false
+
+    var body: some View {
+        Group {
+            if let business = basket.business {
+                filled(business)
+            } else {
+                empty
+            }
+        }
+        .wafferScreen("Basket", trailing: basket.isEmpty ? nil : AnyView(
+            Button("Clear") { confirmingClear = true }
+                .fontWeight(.semibold)
+                .foregroundStyle(WafferTheme.red)))
+        .confirmationDialog("Clear your basket?", isPresented: $confirmingClear, titleVisibility: .visible) {
+            Button("Clear basket", role: .destructive) { withAnimation { basket.clear() } }
+        }
+    }
+
+    private func filled(_ business: Business) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // Business
+                HStack(spacing: 12) {
+                    ArtworkView(symbol: business.symbol, cornerRadius: 22, symbolScale: 0.45)
+                        .frame(width: 44, height: 44)
+                        .clipShape(.circle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(business.name).font(.subheadline.weight(.semibold))
+                        Text("Home business · \(business.area.name)").font(.caption).foregroundStyle(WafferTheme.muted)
+                    }
+                    Spacer()
+                    Button("View menu") { router.push(.business(business)) }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(WafferTheme.red)
+                }
+                .wafferCard(padding: 12)
+
+                Text("Your order · \(basket.itemCount) \(basket.itemCount == 1 ? "item" : "items")").sectionLabel()
+
+                VStack(spacing: 0) {
+                    ForEach(basket.lines) { line in
+                        BasketLineRow(line: line)
+                        Divider()
+                    }
+                    Button { router.push(.business(business)) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "plus")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(WafferTheme.red)
+                                .frame(width: 28, height: 28)
+                                .background(WafferTheme.redSoft, in: .circle)
+                            Text("Add more items").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.red)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.ink)
+                        }
+                        .padding(14)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
+
+                BasketTotals(subtotal: basket.subtotal, itemCount: basket.itemCount,
+                             offerPercent: basket.offer?.discountPercent, offerDiscount: basket.offerDiscount,
+                             fee: nil, totalLabel: "Total", total: basket.total)
+
+                Text("Choose pickup or delivery and how to pay on the next step.")
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(16)
+            .animation(.default, value: basket.lines)
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button("Go to checkout · \(basket.total.bd)") { router.push(.checkout) }
+                .buttonStyle(.wafferPrimary)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+                .background(.bar)
+        }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Image(systemName: "basket")
+                .font(.title2)
+                .foregroundStyle(WafferTheme.red)
+                .frame(width: 64, height: 64)
+                .background(WafferTheme.redSoft, in: .circle)
+            Text("Your basket is empty").font(.title3.weight(.bold))
+            Text("Add dishes, sweets or crafts from any home business and they'll wait for you here.")
+                .font(.subheadline)
+                .foregroundStyle(WafferTheme.muted)
+                .multilineTextAlignment(.center)
+            Button("Browse home businesses") { router.popToRoot() }
+                .buttonStyle(.wafferPrimary)
+                .padding(.top, 6)
+            Spacer()
+            Spacer()
+        }
+        .padding(24)
+    }
+}
+
+private struct BasketLineRow: View {
+    @Environment(BasketStore.self) private var basket
+    let line: BasketLine
+
+    var body: some View {
+        let item = line.item
+        let unit = basket.unitPrice(item)
+        HStack(alignment: .top, spacing: 12) {
+            ArtworkView(symbol: item.symbol, cornerRadius: 10)
+                .frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).font(.subheadline.weight(.semibold))
+                Text(basket.offerApplies(to: item) || line.quantity == 1 ? shortDetails(item) : "\(item.price.bd) each")
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text((unit * Double(line.quantity)).bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
+                    if unit < item.price {
+                        Text((item.price * Double(line.quantity)).bd)
+                            .font(.caption)
+                            .strikethrough()
+                            .foregroundStyle(WafferTheme.muted)
+                    }
+                }
+            }
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 8) {
+                QuantityStepper(value: Binding(get: { line.quantity },
+                                               set: { basket.setQuantity($0, for: item) }),
+                                range: 1...BasketStore.maxQuantity)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(WafferTheme.beige, in: .capsule)
+                Button {
+                    withAnimation { basket.remove(item) }
+                } label: {
+                    Label("Remove", systemImage: "trash.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(WafferTheme.red)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(item.name)")
+            }
+        }
+        .padding(12)
+    }
+
+    private func shortDetails(_ item: MenuItem) -> String {
+        item.details.split(separator: ".").first.map(String.init) ?? item.details
+    }
+}
+
+/// Subtotal, today's offer, fee and total (Basket and Checkout).
+struct BasketTotals: View {
+    let subtotal: Double
+    let itemCount: Int
+    let offerPercent: Int?
+    let offerDiscount: Double
+    /// Pickup ("Free") or delivery fee; nil hides the row.
+    let fee: (label: String, amount: Double)?
+    let totalLabel: String
+    let total: Double
+
+    var body: some View {
+        VStack(spacing: 8) {
+            DetailRow(label: "Subtotal (\(itemCount) \(itemCount == 1 ? "item" : "items"))", value: subtotal.bd)
+            if offerDiscount > 0 {
+                DetailRow(label: "Today's offer (\(offerPercent ?? 0)% off)", value: "− " + offerDiscount.bd,
+                          valueColor: WafferTheme.green)
+            }
+            if let fee {
+                DetailRow(label: fee.label, value: fee.amount == 0 ? "Free" : fee.amount.bd,
+                          valueColor: fee.amount == 0 ? WafferTheme.green : WafferTheme.ink)
+            }
+            Divider()
+            DetailRow(label: totalLabel, value: total.bd, bold: true)
+        }
+        .font(.subheadline)
+        .wafferCard()
+    }
+}
