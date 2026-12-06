@@ -14,6 +14,7 @@ import MapKit
 struct ReviewOrderView: View {
     @Environment(OrderStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let offer: Offer
 
@@ -68,14 +69,50 @@ struct ReviewOrderView: View {
 
     // MARK: 1–2 Item and quantity stepper
 
+    /// At accessibility text sizes a row is stacked into a column, so the screen never
+    /// grows wider than the phone (SETUP-2 retest, AX3).
+    private var isLargeText: Bool { typeSize.isAccessibilitySize }
+
+    private var rowLayout: AnyLayout {
+        isLargeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(spacing: 12))
+    }
+
     private var itemCard: some View {
-        HStack(spacing: 12) {
+        rowLayout {
             OfferThumbnail(symbol: offer.symbol, size: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text(offer.itemName).font(.headline)
                 Text("\(offer.business.name) · \(offer.discountPercent)% off")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
-                HStack(spacing: 6) {
+                priceLine
+            }
+            if !isLargeText { Spacer(minLength: 0) }
+            QuantityStepper(value: $quantity, range: 1...maxQuantity)
+                .fixedSize()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .wafferCard()
+    }
+
+    /// The offer price and the crossed-out original price. Next to the stepper the line
+    /// keeps its size so "BD 10.200" never breaks; when stacked, the two prices may wrap.
+    @ViewBuilder
+    private var priceLine: some View {
+        let prices = HStack(spacing: 6) {
+            Text(offer.offerPrice.bd).fontWeight(.bold).foregroundStyle(WafferTheme.red)
+            if offer.discountPercent > 0 {
+                Text(offer.originalPrice.bd).strikethrough()
+                    .font(.caption).foregroundStyle(WafferTheme.muted)
+            }
+        }
+        .font(.subheadline)
+        .lineLimit(1)
+
+        if isLargeText {
+            ViewThatFits(in: .horizontal) {
+                prices
+                VStack(alignment: .leading, spacing: 2) {
                     Text(offer.offerPrice.bd).fontWeight(.bold).foregroundStyle(WafferTheme.red)
                     if offer.discountPercent > 0 {
                         Text(offer.originalPrice.bd).strikethrough()
@@ -83,14 +120,10 @@ struct ReviewOrderView: View {
                     }
                 }
                 .font(.subheadline)
-                .lineLimit(1)
-                .fixedSize()   // keep "BD 10.200" on one line next to the stepper
             }
-            Spacer(minLength: 0)
-            QuantityStepper(value: $quantity, range: 1...maxQuantity)
-                .fixedSize()
+        } else {
+            prices.fixedSize()
         }
-        .wafferCard()
     }
 
     // MARK: 3–4 Pickup time slots
@@ -119,7 +152,7 @@ struct ReviewOrderView: View {
     private var pickupLocationSection: some View {
         VStack(spacing: 10) {
             Text("Pickup from").sectionLabel()
-            HStack(spacing: 12) {
+            rowLayout {
                 Image(systemName: "mappin.circle")
                     .font(.title2)
                     .foregroundStyle(WafferTheme.red)
@@ -129,11 +162,12 @@ struct ReviewOrderView: View {
                     Text(offer.business.name).font(.subheadline.weight(.semibold))
                     Text(offer.business.address).font(.caption).foregroundStyle(WafferTheme.muted)
                 }
-                Spacer(minLength: 0)
+                if !isLargeText { Spacer(minLength: 0) }
                 Button("Directions") { Directions.open(to: offer.business) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(WafferTheme.red)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .wafferCard()
         }
     }
@@ -357,4 +391,13 @@ enum Directions {
     }
     .environment(OrderStore())
     .environment(AppRouter())
+}
+
+#Preview("Accessibility text (AX3)") {
+    NavigationStack {
+        ReviewOrderView(offer: SampleData.machboos)
+    }
+    .environment(OrderStore())
+    .environment(AppRouter())
+    .dynamicTypeSize(.accessibility3)
 }
