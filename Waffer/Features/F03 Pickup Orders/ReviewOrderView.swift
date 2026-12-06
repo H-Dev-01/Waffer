@@ -15,7 +15,7 @@ struct ReviewOrderView: View {
     @Environment(OrderStore.self) private var store
     @Environment(AppRouter.self) private var router
     /// The customer's first name from the profile, shown to the seller (F09).
-    @AppStorage("profile.firstName") private var firstName = ""
+    @AppStorage(ProfileKeys.firstName) private var firstName = ""
 
     let offer: Offer
 
@@ -64,7 +64,10 @@ struct ReviewOrderView: View {
             .padding(16)
         }
         .wafferScreen("Review order")
-        .onAppear(perform: loadSlots)
+        .onAppear {
+            loadSlots()
+            useWalletCopyOfVoucher()
+        }
         .alert("That time just filled up",
                isPresented: Binding(get: { unavailableSlot != nil },
                                     set: { if !$0 { unavailableSlot = nil } }),
@@ -121,7 +124,7 @@ struct ReviewOrderView: View {
         VStack(spacing: 10) {
             Text("Pickup time · \(slotDayLabel)").sectionLabel()
             if slots.isEmpty {
-                Text("No pickup times are available right now. Please try again later.")
+                Text(noSlotsMessage)
                     .font(.subheadline)
                     .foregroundStyle(WafferTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -255,6 +258,27 @@ struct ReviewOrderView: View {
 
     // MARK: Actions
 
+    /// Why the slot list is empty: the offer ends before the business's next pickup
+    /// time, or the business has no pickup times right now.
+    private var noSlotsMessage: String {
+        store.slots(for: offer.business).isEmpty
+            ? "No pickup times are available right now. Please try again later."
+            : "No pickup times are left before this offer ends."
+    }
+
+    /// A voucher handed in by F04 ("Use in a pickup order") is replaced by the wallet's own
+    /// copy, so the screen shows exactly what `placeOrder` will charge. If it's no longer in
+    /// the wallet, it's removed and the customer is told why (#76 review).
+    private func useWalletCopyOfVoucher() {
+        guard let chosen = selectedVoucher else { return }
+        if let walletCopy = store.vouchers.first(where: { $0.id == chosen.id }) {
+            selectedVoucher = walletCopy
+        } else {
+            selectedVoucher = nil
+            errorMessage = PlaceOrderError.voucherUnavailable.recoverySuggestion
+        }
+    }
+
     private func loadSlots() {
         slots = store.slots(for: offer)
         if let selected = selectedSlot, slots.first(where: { $0 == selected })?.isFull != false {
@@ -385,9 +409,9 @@ private struct VoucherPickerView: View {
                             dismiss()
                         } label: {
                             row(title: voucher.title, detail: problem?.message ?? details(voucher),
-                                isSelected: selected == voucher, isWarning: problem != nil)
+                                isSelected: selected?.id == voucher.id, isWarning: problem != nil)
                         }
-                        .disabled(problem != nil && selected != voucher)
+                        .disabled(problem != nil && selected?.id != voucher.id)
                         .listRowBackground(WafferTheme.card)
                     }
                 }
@@ -404,7 +428,8 @@ private struct VoucherPickerView: View {
     }
 
     private var allVouchers: [Voucher] {
-        guard let selected, !vouchers.contains(selected) else { return vouchers }
+        // Vouchers are matched by id: two copies of one voucher are the same voucher.
+        guard let selected, !vouchers.contains(where: { $0.id == selected.id }) else { return vouchers }
         return [selected] + vouchers
     }
 

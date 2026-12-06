@@ -132,6 +132,9 @@ struct Voucher: Identifiable, Hashable {
         return "WFR-" + String((0..<6).map { _ in characters.randomElement()! })
     }
 
+    /// BD as whole fils (1 BD = 1,000 fils).
+    private static func fils(_ amount: Double) -> Int { Int((amount * 1000).rounded()) }
+
     func isExpired(at now: Date = .now) -> Bool { expiresAt.map { $0 <= now } ?? false }
 
     /// Why the voucher can't be used on this order, or nil when it can.
@@ -141,13 +144,16 @@ struct Voucher: Identifiable, Hashable {
         if let businessID, businessID != offer.business.id {
             return .otherBusiness(businessName ?? "another business")
         }
-        if orderAmount < minimumOrder { return .belowMinimum(minimumOrder) }
+        // Compared in whole fils, so BD 5.000 made of several prices still counts as 5.000.
+        if Self.fils(orderAmount) < Self.fils(minimumOrder) { return .belowMinimum(minimumOrder) }
         return nil
     }
 }
 
 /// The reason a wallet voucher doesn't apply to an order (screen 3.1, element 6).
-enum VoucherIssue: Hashable {
+/// `nonisolated` so its Equatable conformance and `message` can be used anywhere, including
+/// `PlaceOrderError.recoverySuggestion` (Swift 6 warning seen in Abbas's #76 test build).
+nonisolated enum VoucherIssue: Hashable {
     case expired
     case otherBusiness(String)
     case belowMinimum(Double)
@@ -156,7 +162,9 @@ enum VoucherIssue: Hashable {
         switch self {
         case .expired: "This voucher has expired."
         case .otherBusiness(let name): "Only for orders from \(name)."
-        case .belowMinimum(let amount): "For orders of \(amount.bd) or more."
+        // Same format as `Double.bd` ("BD 5.000"), written out because `bd` is main-actor.
+        case .belowMinimum(let amount):
+            "For orders of BD \(amount.formatted(.number.precision(.fractionLength(3)))) or more."
         }
     }
 }
@@ -202,7 +210,6 @@ struct PickupOrder: Identifiable, Hashable {
     var business: Business { offer.business }
     var itemLine: String { "\(quantity) × \(offer.itemName)" }
     var pickupTimeText: String { pickupTime.formatted(date: .abbreviated, time: .shortened) }
-
 
     /// Cancelling is only possible before the seller accepts (screen 3.5, element 6).
     var canCancel: Bool { status == .placed }

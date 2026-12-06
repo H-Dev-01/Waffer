@@ -98,10 +98,12 @@ final class OrderStore {
 
     func slots(for business: Business, now: Date = .now) -> [PickupSlot] {
         if let schedule = pickupSchedule?(business, now) {
-            // The seller's own times: a slot is full once it has as many orders as the seller allows.
+            // The seller's own times: a slot is full once it has as many orders as the seller
+            // allows. Collected orders still count; only rejected or cancelled ones free a place.
             return schedule.times.map { time in
                 let booked = orders.filter {
-                    $0.business.id == business.id && $0.pickupTime == time && $0.status.isActive
+                    $0.business.id == business.id && $0.pickupTime == time
+                        && $0.status != .rejected && $0.status != .cancelled
                 }.count
                 let isFull = booked >= schedule.maxOrdersPerSlot || fullSlots[business.id]?.contains(time) == true
                 return PickupSlot(time: time, isFull: isFull)

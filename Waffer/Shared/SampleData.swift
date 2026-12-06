@@ -62,7 +62,7 @@ enum SampleData {
     static let vouchers: [Voucher] = [
         Voucher(title: "BD 1.000 off any pickup order", amount: 1.000, code: "WFR-DEMO01",
                 expiresAt: .now.addingTimeInterval(30 * 86_400)),
-        Voucher(title: "BD 0.500 off orders over BD 5", amount: 0.500, code: "WFR-DEMO02",
+        Voucher(title: "BD 0.500 off orders of BD 5 or more", amount: 0.500, code: "WFR-DEMO02",
                 minimumOrder: 5.000),
     ]
 
