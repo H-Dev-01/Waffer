@@ -110,6 +110,14 @@ final class AccountStore {
     private(set) var verificationCode: String?
     private(set) var codeExpiresAt: Date?
     private(set) var codeSentAt: Date?
+    /// Wrong codes since the last one was sent; after `maxCodeAttempts` the code is locked until Resend.
+    private(set) var failedCodeAttempts = 0
+    static let maxCodeAttempts = 5
+
+    /// The Forgot password step in progress: the email the reset code was sent for,
+    /// and whether that code has been entered correctly.
+    private(set) var passwordResetEmail: String?
+    private(set) var passwordResetVerified = false
 
     /// Called after sign-in or sign-out so other stores can follow (name, area, interests).
     var onUserChange: ((UserAccount?) -> Void)?
@@ -118,18 +126,21 @@ final class AccountStore {
     private enum Keys {
         static let accounts = "account.accounts"
         static let current = "account.currentUserID"
+        /// Read by F03 to show the customer's first name to the seller.
+        static let firstName = "profile.firstName"
     }
 
     enum AccountError: LocalizedError, Equatable {
-        case wrongCredentials, emailTaken, mobileTaken, wrongCode, codeExpired, wrongPassword, unknownEmail
+        case wrongCredentials, emailTaken, mobileTaken, wrongCode, codeExpired, tooManyAttempts, wrongPassword, unknownEmail
 
         var errorDescription: String? {
             switch self {
-            case .wrongCredentials: "Email or password is incorrect."
+            case .wrongCredentials: "Email, mobile or password is incorrect."
             case .emailTaken: "An account with this email already exists. Sign in instead."
             case .mobileTaken: "This mobile number is already used by another account."
             case .wrongCode: "That code isn't right. Check the message and try again."
             case .codeExpired: "That code has expired. Tap Resend code for a new one."
+            case .tooManyAttempts: "Too many wrong codes. Tap Resend code for a new one."
             case .wrongPassword: "Your current password isn't right."
             case .unknownEmail: "We couldn't find an account with that email."
             }
@@ -146,15 +157,21 @@ final class AccountStore {
         }
         let currentID = defaults.string(forKey: Keys.current).flatMap(UUID.init(uuidString:))
         currentUser = accounts.first { $0.id == currentID }
+        saveFirstName()
     }
 
     var isSignedIn: Bool { currentUser != nil }
 
     // MARK: Sign in
 
-    func signIn(email: String, password: String) throws {
-        let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
-        guard let account = accounts.first(where: { $0.email.lowercased() == normalised }),
+    /// Signs in with an email address or a Bahrain mobile number.
+    func signIn(emailOrMobile: String, password: String) throws {
+        let normalised = emailOrMobile.trimmingCharacters(in: .whitespaces).lowercased()
+        let mobile = AccountValidation.digits(normalised)
+        let match: (UserAccount) -> Bool = AccountValidation.isValidEmail(normalised)
+            ? { $0.email.lowercased() == normalised }
+            : { AccountValidation.isValidMobile(mobile) && $0.mobile == mobile }
+        guard let account = accounts.first(where: match),
               let hash = account.passwordHash,
               Self.hash(password, salt: account.salt) == hash else { throw AccountError.wrongCredentials }
         setCurrent(account)
@@ -167,7 +184,9 @@ final class AccountStore {
     // MARK: Sign up + verification
 
     func startSignUp(_ signUp: PendingSignUp) throws {
-        let email = signUp.email.lowercased()
+        var signUp = signUp
+        signUp.email = signUp.email.trimmingCharacters(in: .whitespaces).lowercased()
+        let email = signUp.email
         guard !accounts.contains(where: { $0.email.lowercased() == email }) else { throw AccountError.emailTaken }
         guard !accounts.contains(where: { $0.mobile == signUp.mobile }) else { throw AccountError.mobileTaken }
         pendingSignUp = signUp
@@ -181,6 +200,7 @@ final class AccountStore {
         verificationCode = code
         codeSentAt = now
         codeExpiresAt = now.addingTimeInterval(10 * 60)
+        failedCodeAttempts = 0
         VerificationMessenger.deliver(code: code)
     }
 
@@ -191,9 +211,8 @@ final class AccountStore {
 
     /// Checks the code and creates the account (screen Verify).
     func verify(code: String, now: Date = .now) throws {
-        guard let pendingSignUp, let verificationCode, let codeExpiresAt else { throw AccountError.wrongCode }
-        guard now < codeExpiresAt else { throw AccountError.codeExpired }
-        guard code == verificationCode else { throw AccountError.wrongCode }
+        guard let pendingSignUp else { throw AccountError.wrongCode }
+        try checkCode(code, now: now)
 
         let salt = UUID().uuidString
         let account = UserAccount(
@@ -215,16 +234,43 @@ final class AccountStore {
         verificationCode = nil
     }
 
+    /// Shared by Verify and Forgot password: expiry first, then the attempt limit, then the code.
+    private func checkCode(_ code: String, now: Date) throws {
+        guard let verificationCode, let codeExpiresAt else { throw AccountError.wrongCode }
+        guard now < codeExpiresAt else { throw AccountError.codeExpired }
+        guard failedCodeAttempts < Self.maxCodeAttempts else { throw AccountError.tooManyAttempts }
+        guard code == verificationCode else {
+            failedCodeAttempts += 1
+            throw failedCodeAttempts >= Self.maxCodeAttempts ? AccountError.tooManyAttempts : AccountError.wrongCode
+        }
+    }
+
     // MARK: Forgot password
 
-    /// Checks the email exists. A real backend would email a reset link here.
+    /// Checks the email exists and sends a reset code. It is delivered as a local
+    /// notification until a backend sends real emails (see VerificationMessenger).
     func requestPasswordReset(email: String) throws {
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
         guard accounts.contains(where: { $0.email.lowercased() == normalised }) else { throw AccountError.unknownEmail }
+        passwordResetEmail = normalised
+        passwordResetVerified = false
+        sendCode()
     }
 
+    /// Check email: the reset code proves the person owns the email before a new password is set.
+    func verifyPasswordReset(code: String, now: Date = .now) throws {
+        guard passwordResetEmail != nil else { throw AccountError.wrongCode }
+        try checkCode(code, now: now)
+        verificationCode = nil
+        passwordResetVerified = true
+    }
+
+    /// Only works after `verifyPasswordReset` succeeded for the same email.
     func resetPassword(email: String, newPassword: String) {
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
+        guard passwordResetVerified, passwordResetEmail == normalised else { return }
+        passwordResetEmail = nil
+        passwordResetVerified = false
         update(where: { $0.email.lowercased() == normalised }, change: { account in
             account.salt = UUID().uuidString
             account.passwordHash = Self.hash(newPassword, salt: account.salt)
@@ -313,7 +359,15 @@ final class AccountStore {
     private func setCurrent(_ account: UserAccount?) {
         currentUser = account
         defaults.set(account?.id.uuidString, forKey: Keys.current)
+        saveFirstName()
         onUserChange?(account)
+    }
+
+    /// Keeps `profile.firstName` in step with the signed-in account, so F03 orders
+    /// reach the seller with the customer's real name.
+    private func saveFirstName() {
+        if let currentUser { defaults.set(currentUser.firstName, forKey: Keys.firstName) }
+        else { defaults.removeObject(forKey: Keys.firstName) }
     }
 
     private func updateCurrent(_ change: (inout UserAccount) -> Void) {
@@ -327,6 +381,7 @@ final class AccountStore {
         save()
         if accounts[index].id == currentUser?.id {
             currentUser = accounts[index]
+            saveFirstName()
             onUserChange?(accounts[index])
         }
     }

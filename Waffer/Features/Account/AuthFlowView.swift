@@ -162,13 +162,15 @@ struct SignInView: View {
             VStack(alignment: .leading, spacing: 18) {
                 AuthHeader(title: "Welcome back",
                            subtitle: "Sign in to keep supporting home businesses and earning points.")
-                AuthField(label: "Email", placeholder: "ahmed@example.com", text: $email,
+                AuthField(label: "Email or mobile", placeholder: "ahmed@example.com or 3312 4821", text: $email,
                           keyboard: .emailAddress, contentType: .username, autocapitalize: .never)
                 AuthField(label: "Password", placeholder: "Enter your password", text: $password,
                           isSecure: true, error: error, contentType: .password)
                 HStack {
                     Spacer()
-                    Button("Forgot password?") { path.append(.forgotPassword(email)) }
+                    Button("Forgot password?") {
+                        path.append(.forgotPassword(AccountValidation.isValidEmail(email) ? email : ""))
+                    }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(WafferTheme.red)
                 }
@@ -205,14 +207,15 @@ struct SignInView: View {
     }
 
     private func signIn() {
-        guard AccountValidation.isValidEmail(email) else {
-            error = "Enter a valid email address."
+        guard AccountValidation.isValidEmail(email)
+                || AccountValidation.isValidMobile(AccountValidation.digits(email)) else {
+            error = "Enter a valid email address or Bahrain mobile number."
             return
         }
         isWorking = true
         defer { isWorking = false }
         do {
-            try account.signIn(email: email, password: password)
+            try account.signIn(emailOrMobile: email, password: password)
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription
         }
@@ -440,11 +443,11 @@ struct ForgotPasswordView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 AuthHeader(title: "Reset your password",
-                           subtitle: "Enter the email you use for Waffer and we'll send you a link to reset your password.",
+                           subtitle: "Enter the email you use for Waffer and we'll send you a code to reset your password.",
                            icon: "lock")
                 AuthField(label: "Email", placeholder: "name@example.com", text: $email, error: error,
                           keyboard: .emailAddress, contentType: .emailAddress, autocapitalize: .never)
-                Button("Send reset link") {
+                Button("Send reset code") {
                     guard AccountValidation.isValidEmail(email) else { error = "Enter a valid email address."; return }
                     do {
                         try account.requestPasswordReset(email: email)
@@ -471,38 +474,64 @@ struct ForgotPasswordView: View {
 }
 
 struct CheckEmailView: View {
+    @Environment(AccountStore.self) private var account
     @Binding var path: [AuthRoute]
     let email: String
     var finishPasswordReset: (() -> Void)?
-    @State private var sentAt = Date.now
+
+    @State private var code = ""
+    @State private var error: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 AuthHeader(title: "Check your email",
-                           subtitle: "We sent a reset link to \(email). It expires in 30 minutes.",
+                           subtitle: "We sent a 6-digit code to \(email). Enter it to set a new password. It expires in 10 minutes.",
                            icon: "envelope")
-                // Until emails are sent by a backend, the link opens the reset step directly.
-                Button("Open reset link") { path.append(.resetPassword(email)) }
-                    .buttonStyle(.wafferPrimary)
+                AuthField(label: "Reset code", placeholder: "6-digit code", text: $code, error: error,
+                          keyboard: .numberPad, contentType: .oneTimeCode)
+                    .onChange(of: code) { _, value in
+                        let digits = String(value.filter(\.isNumber).prefix(6))
+                        if digits != value { code = digits }
+                        error = nil
+                    }
+                Button("Continue") {
+                    do {
+                        try account.verifyPasswordReset(code: code)
+                        path.append(.resetPassword(email))
+                    } catch {
+                        self.error = (error as? LocalizedError)?.errorDescription
+                    }
+                }
+                .buttonStyle(.wafferPrimary)
+                .disabled(code.count != 6)
                 Button(finishPasswordReset == nil ? "Back to sign in" : "Done") {
                     if let finishPasswordReset { finishPasswordReset() } else { path = [.signIn] }
                 }
                 .buttonStyle(.wafferSecondary)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let wait = max(0, 60 - Int(context.date.timeIntervalSince(sentAt)))
+                    let wait = account.secondsUntilResend(now: context.date)
                     HStack(spacing: 4) {
                         Text("Didn't get it? Check spam, or")
                         if wait > 0 {
                             Text("resend in \(wait)s.")
                         } else {
-                            Button("resend it") { sentAt = .now }.fontWeight(.semibold)
+                            Button("resend it") {
+                                account.sendCode()
+                                code = ""
+                            }
+                            .fontWeight(.semibold)
                         }
                     }
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
                     .frame(maxWidth: .infinity)
                 }
+                #if DEBUG
+                if let code = account.verificationCode {
+                    InfoNote(text: "Demo: the code is also sent as a notification. Code: \(code)")
+                }
+                #endif
             }
             .padding(20)
         }

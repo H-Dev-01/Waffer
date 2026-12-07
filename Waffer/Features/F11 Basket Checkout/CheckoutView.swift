@@ -50,7 +50,8 @@ struct CheckoutView: View {
         .sheet(isPresented: $showingBenefitPay) {
             BenefitPaySheet(amount: totalToPay, businessName: business?.name ?? "",
                             orderLine: "#\(orderNumberPreview) · \(basket.itemCount) items",
-                            pickupLine: whenText, onApproved: { place(paid: true) })
+                            pickupLine: whenText, isStillAvailable: selectedSlotIsAvailable,
+                            onApproved: { place(paid: true) }, onUnavailable: slotNoLongerAvailable)
         }
         .alert("Couldn't place your order", isPresented: Binding(get: { errorMessage != nil },
                                                                 set: { if !$0 { errorMessage = nil } })) {
@@ -105,7 +106,8 @@ struct CheckoutView: View {
                             .foregroundStyle(WafferTheme.red)
                     }
 
-                    Text("Pickup time · today").sectionLabel()
+                    Text(slots.allSatisfy { Calendar.current.isDateInToday($0.time) } ? "Pickup time · today" : "Pickup time")
+                        .sectionLabel()
                     if slots.isEmpty {
                         Text("\(business.name) isn't taking pickup orders right now.")
                             .font(.subheadline).foregroundStyle(WafferTheme.muted)
@@ -235,7 +237,7 @@ struct CheckoutView: View {
     private var whenText: String {
         if fulfilment == .delivery { return "Delivery, today" }
         guard let selectedSlot else { return "" }
-        return "Today, \(selectedSlot.label)"
+        return "\(Calendar.current.isDateInToday(selectedSlot.time) ? "Today" : "Tomorrow"), \(selectedSlot.label)"
     }
 
     // MARK: Actions
@@ -249,12 +251,29 @@ struct CheckoutView: View {
     }
 
     private func checkout() {
+        // Check the pickup time before any payment starts (BenefitPay checks again before approving).
+        guard selectedSlotIsAvailable() else {
+            slotNoLongerAvailable()
+            return
+        }
         if payment == .benefitPay {
             orderNumberPreview = orders.previewNextOrderNumber
             showingBenefitPay = true
         } else {
             place(paid: false)
         }
+    }
+
+    /// The same check the order makes: the chosen pickup time still exists, isn't full and hasn't passed.
+    private func selectedSlotIsAvailable() -> Bool {
+        guard fulfilment == .pickup else { return true }
+        guard let business, let selectedSlot else { return false }
+        guard let current = orders.slots(for: business).first(where: { $0.time == selectedSlot.time }) else { return false }
+        return !current.isFull && current.time > .now
+    }
+
+    private func slotNoLongerAvailable() {
+        errorMessage = "That pickup time is no longer available. Choose another time. Nothing was charged."
     }
 
     private func place(paid: Bool) {
@@ -284,7 +303,10 @@ struct BenefitPaySheet: View {
     let businessName: String
     let orderLine: String
     let pickupLine: String
+    /// Checked before the payment starts and again right before it is approved.
+    let isStillAvailable: () -> Bool
     let onApproved: () -> Void
+    let onUnavailable: () -> Void
 
     @State private var isApproving = false
 
@@ -346,12 +368,29 @@ struct BenefitPaySheet: View {
 
     /// Until BenefitPay's merchant SDK is connected, approval is simulated after a short wait.
     private func approve() {
+        guard isStillAvailable() else {
+            cancelUnavailable()
+            return
+        }
         isApproving = true
         Task {
             try? await Task.sleep(for: .seconds(1.5))
+            guard isStillAvailable() else {
+                cancelUnavailable()
+                return
+            }
             dismiss()
             try? await Task.sleep(for: .milliseconds(350))
             onApproved()
+        }
+    }
+
+    /// The pickup time went while the sheet was open: nothing is approved or charged.
+    private func cancelUnavailable() {
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            onUnavailable()
         }
     }
 }
@@ -366,6 +405,7 @@ struct BasketOrderPlacedView: View {
     @Environment(OrderStore.self) private var store
     @Environment(AppRouter.self) private var router
     let orderID: UUID
+    @State private var celebrate = false
 
     var body: some View {
         ScrollView {
@@ -432,6 +472,7 @@ struct BasketOrderPlacedView: View {
         .background(WafferTheme.cream.ignoresSafeArea())
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
-        .sensoryFeedback(.success, trigger: orderID)
+        .sensoryFeedback(.success, trigger: celebrate)
+        .onAppear { celebrate = true }
     }
 }

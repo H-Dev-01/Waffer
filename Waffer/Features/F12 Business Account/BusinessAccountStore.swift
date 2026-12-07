@@ -204,6 +204,9 @@ final class BusinessAccountStore {
 
     static let demoEmail = "ummali@example.com"
     static let demoPassword = "waffer123"
+    /// Demo seller and sample applicants share this salt; only hashes are compared.
+    private static let demoSalt = "waffer-demo-salt"
+    private static let demoPasswordHash = AccountStore.hash(demoPassword, salt: demoSalt)
 
     enum BusinessError: LocalizedError, Equatable {
         case wrongCredentials, emailTaken, wrongCode, codeExpired
@@ -254,7 +257,13 @@ final class BusinessAccountStore {
     @discardableResult
     func signIn(email: String, password: String) throws -> Bool {
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
-        if normalised == Self.demoEmail, password == Self.demoPassword { return true }
+        #if DEBUG
+        // Demo seller shortcut (debug builds only): opens the seller app.
+        if normalised == Self.demoEmail,
+           AccountStore.hash(password, salt: Self.demoSalt) == Self.demoPasswordHash {
+            return true
+        }
+        #endif
         guard let application = applications.first(where: { $0.email.lowercased() == normalised }),
               let hash = application.passwordHash,
               AccountStore.hash(password, salt: application.salt) == hash else { throw BusinessError.wrongCredentials }
@@ -307,6 +316,13 @@ final class BusinessAccountStore {
         var draft = draft
         if !draft.plan.allowsDelivery { draft.offersDelivery = false }
         if let id = draft.resubmittingID, let index = applications.firstIndex(where: { $0.id == id }) {
+            applications[index].ownerName = draft.ownerName.trimmingCharacters(in: .whitespaces)
+            applications[index].mobile = draft.mobile
+            applications[index].email = draft.email.trimmingCharacters(in: .whitespaces).lowercased()
+            if !draft.password.isEmpty {
+                applications[index].salt = UUID().uuidString
+                applications[index].passwordHash = AccountStore.hash(draft.password, salt: applications[index].salt)
+            }
             applications[index].businessName = draft.businessName.trimmingCharacters(in: .whitespaces)
             applications[index].category = draft.category
             applications[index].areaID = draft.areaID
@@ -395,18 +411,20 @@ final class BusinessAccountStore {
         if let data = try? JSONEncoder().encode(applications) { defaults.set(data, forKey: Keys.applications) }
     }
 
+    /// Sample applicants sign in with their email and the demo password (waffer123),
+    /// so a declined sample can be signed in to and resubmitted in testing.
     private static func sampleApplications(now: Date = .now) -> [BusinessApplication] {
         [
             BusinessApplication(id: .sample(801), ownerName: "Amina Yusuf", mobile: "33124821", email: "hello@ummali.bh",
-                                passwordHash: nil, salt: "", businessName: "Umm Ali's Kitchen", category: .homeFood,
+                                passwordHash: demoPasswordHash, salt: demoSalt, businessName: "Umm Ali's Kitchen", category: .homeFood,
                                 areaID: Area.muharraq.id, crNumber: "123456-1", offersPickup: true, offersDelivery: true,
                                 plan: .pro, status: .pending, submittedAt: now.addingTimeInterval(-12 * 60)),
             BusinessApplication(id: .sample(802), ownerName: "Noura Ali", mobile: "36660112", email: "noura@nourascakes.bh",
-                                passwordHash: nil, salt: "", businessName: "Noura's Cakes", category: .sweets,
+                                passwordHash: demoPasswordHash, salt: demoSalt, businessName: "Noura's Cakes", category: .sweets,
                                 areaID: Area.riffa.id, crNumber: "204518-2", offersPickup: true, offersDelivery: false,
                                 plan: .starter, status: .pending, submittedAt: now.addingTimeInterval(-3 * 3600)),
             BusinessApplication(id: .sample(803), ownerName: "Khalid Hasan", mobile: "39874410", email: "khalid@oudalreef.bh",
-                                passwordHash: nil, salt: "", businessName: "Oud Al Reef", category: .bakhoor,
+                                passwordHash: demoPasswordHash, salt: demoSalt, businessName: "Oud Al Reef", category: .bakhoor,
                                 areaID: Area.sitra.id, crNumber: "187733-1", offersPickup: true, offersDelivery: true,
                                 plan: .premium, status: .pending, submittedAt: now.addingTimeInterval(-6 * 3600)),
         ]
