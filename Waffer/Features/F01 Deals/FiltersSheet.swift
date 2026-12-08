@@ -54,7 +54,7 @@ struct FiltersSheet: View {
                         } label: {
                             Text(category.rawValue)
                                 .font(.subheadline.weight(selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? .white : WafferTheme.ink)
+                                .foregroundStyle(selected ? WafferTheme.white : WafferTheme.ink)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 8)
                                 .background(selected ? WafferTheme.red : WafferTheme.beige, in: .capsule)

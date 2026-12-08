@@ -185,7 +185,7 @@ struct BusinessPageView: View {
                     HStack(alignment: .top) {
                         Text(offer.badge)
                             .font(.caption.weight(.heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(WafferTheme.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(WafferTheme.red, in: .rect(cornerRadius: 6))
