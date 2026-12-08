@@ -13,8 +13,9 @@
 import Foundation
 import Observation
 
-struct ReelComment: Identifiable, Hashable {
-    let id = UUID()
+/// Plain data, saved as JSON, so it is nonisolated (the target defaults to MainActor).
+nonisolated struct ReelComment: Identifiable, Hashable, Codable {
+    var id = UUID()
     let author: String
     let text: String
     let date: Date
@@ -28,7 +29,7 @@ struct Reel: Identifiable, Hashable {
     var caption: String
     var symbol: String              // artwork until the seller's video is available
     var videoURL: URL?              // a seller's uploaded video (F05)
-    var imageData: Data?            // or their photo
+    var imageData: Data?            // their photo, or a frame from their video
     var likes: Int
     var comments: [ReelComment]
     var postedAt: Date
@@ -38,24 +39,56 @@ struct Reel: Identifiable, Hashable {
     var shareText: String { "\(caption) – \(business.name) on Waffer" }
 }
 
+extension URL {
+    /// A seller's video is a file on the phone (F05). False when that file is gone,
+    /// so Reels and the admin review show the poster frame instead of a broken player.
+    var isPlayableMedia: Bool {
+        !isFileURL || FileManager.default.fileExists(atPath: path(percentEncoded: false))
+    }
+}
+
 @Observable
 final class ReelStore {
     private(set) var reels: [Reel]
-    private(set) var likedIDs: Set<UUID> = []
+    private(set) var likedIDs: Set<UUID>
     private(set) var savedIDs: Set<UUID>
     private(set) var followedBusinessIDs: Set<UUID>
+    /// The customer's own comments by reel ID, kept between launches.
+    @ObservationIgnored private var postedComments: [String: [ReelComment]]
 
     private let defaults: UserDefaults
     private enum Keys {
         static let followed = "reels.followedBusinesses"
         static let saved = "reels.saved"
+        static let liked = "reels.liked"
+        static let comments = "reels.comments"
     }
 
     init(reels: [Reel] = ReelStore.sampleReels(), defaults: UserDefaults = .standard) {
-        self.reels = reels
+        let posted = Self.loadComments(from: defaults)
+        self.reels = reels.map { reel in
+            var reel = reel
+            reel.comments = ((posted[reel.id.uuidString] ?? []) + reel.comments).sorted { $0.date > $1.date }
+            return reel
+        }
         self.defaults = defaults
-        followedBusinessIDs = Set((defaults.stringArray(forKey: Keys.followed) ?? []).compactMap(UUID.init(uuidString:)))
-        savedIDs = Set((defaults.stringArray(forKey: Keys.saved) ?? []).compactMap(UUID.init(uuidString:)))
+        postedComments = posted
+        followedBusinessIDs = Self.loadIDs(forKey: Keys.followed, from: defaults)
+        savedIDs = Self.loadIDs(forKey: Keys.saved, from: defaults)
+        likedIDs = Self.loadIDs(forKey: Keys.liked, from: defaults)
+    }
+
+    private static func loadIDs(forKey key: String, from defaults: UserDefaults) -> Set<UUID> {
+        Set((defaults.stringArray(forKey: key) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    private static func loadComments(from defaults: UserDefaults) -> [String: [ReelComment]] {
+        guard let data = defaults.data(forKey: Keys.comments) else { return [:] }
+        return (try? JSONDecoder().decode([String: [ReelComment]].self, from: data)) ?? [:]
+    }
+
+    private func persist(_ ids: Set<UUID>, forKey key: String) {
+        defaults.set(ids.map(\.uuidString), forKey: key)
     }
 
     // MARK: Feeds (2.1, 2.2)
@@ -69,10 +102,11 @@ final class ReelStore {
 
     func reel(id: UUID) -> Reel? { reels.first { $0.id == id } }
 
-    /// Businesses with reels that the customer doesn't follow yet (Following empty state).
+    /// Up to four businesses with reels that the customer doesn't follow yet (Following empty state, 2.2).
     var suggestedBusinesses: [Business] {
         var seen = Set<UUID>()
-        return forYou.map(\.business).filter { seen.insert($0.id).inserted }
+        let notFollowed = forYou.map(\.business).filter { !isFollowing($0) && seen.insert($0.id).inserted }
+        return Array(notFollowed.prefix(4))
     }
 
     // MARK: Actions (2.1)
@@ -85,14 +119,19 @@ final class ReelStore {
 
     func toggleLike(_ reel: Reel) {
         if likedIDs.contains(reel.id) { likedIDs.remove(reel.id) } else { likedIDs.insert(reel.id) }
+        persist(likedIDs, forKey: Keys.liked)
     }
 
     /// Double-tap only ever likes.
-    func like(_ reel: Reel) { likedIDs.insert(reel.id) }
+    func like(_ reel: Reel) {
+        guard !likedIDs.contains(reel.id) else { return }
+        likedIDs.insert(reel.id)
+        persist(likedIDs, forKey: Keys.liked)
+    }
 
     func toggleSave(_ reel: Reel) {
         if savedIDs.contains(reel.id) { savedIDs.remove(reel.id) } else { savedIDs.insert(reel.id) }
-        defaults.set(savedIDs.map(\.uuidString), forKey: Keys.saved)
+        persist(savedIDs, forKey: Keys.saved)
     }
 
     func toggleFollow(_ business: Business) {
@@ -101,15 +140,20 @@ final class ReelStore {
         } else {
             followedBusinessIDs.insert(business.id)
         }
-        defaults.set(followedBusinessIDs.map(\.uuidString), forKey: Keys.followed)
+        persist(followedBusinessIDs, forKey: Keys.followed)
     }
 
-    /// Posts a comment (2.3). Returns false for empty text.
+    /// Posts a comment (2.3) and keeps it between launches. Returns false for empty text.
     @discardableResult
     func addComment(_ text: String, to reelID: UUID, author: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = reels.firstIndex(where: { $0.id == reelID }) else { return false }
-        reels[index].comments.insert(ReelComment(author: author, text: String(trimmed.prefix(300)), date: .now), at: 0)
+        let comment = ReelComment(author: author, text: String(trimmed.prefix(300)), date: .now)
+        reels[index].comments.insert(comment, at: 0)
+        postedComments[reelID.uuidString, default: []].insert(comment, at: 0)
+        if let data = try? JSONEncoder().encode(postedComments) {
+            defaults.set(data, forKey: Keys.comments)
+        }
         return true
     }
 
@@ -121,13 +165,14 @@ final class ReelStore {
     }
 
     /// Creates a reel from an approved offer that has a photo or video.
+    /// A video's first frame is kept as its poster for the feed and the Saved reels grid.
     func publishReel(for offer: MerchantOffer, business: Business) {
         guard let media = offer.media, !reels.contains(where: { $0.offerID == offer.id }) else { return }
         reels.append(Reel(id: UUID(), business: business, offerID: offer.id,
                           offerChip: "\(offer.badge.capitalized) · \(business.name)",
                           caption: offer.terms.isEmpty ? offer.title : "\(offer.title). \(offer.terms)",
                           symbol: offer.category.symbol, videoURL: media.videoURL,
-                          imageData: media.kind == .photo ? media.previewImageData : nil,
+                          imageData: media.previewImageData,
                           likes: 0, comments: [], postedAt: .now))
     }
 

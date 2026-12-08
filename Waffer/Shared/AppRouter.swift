@@ -27,6 +27,7 @@ enum AppRoute: Hashable {
     case nearbyMap                   // 6.2
     // F02 – Deals Reels
     case savedReels
+    case savedReel(UUID)             // plays the saved reels, starting at this one
     // F08 – Saved Offers and Expiry Visibility
     case savedOffers
     case notificationSettings
@@ -77,5 +78,24 @@ final class AppRouter {
     func replaceTop(with route: AppRoute) {
         if !path.isEmpty { path.removeLast() }
         path.append(route)
+    }
+
+    // MARK: F02 – shared reel links
+
+    /// A reel the Reels tab should scroll to; ReelsView clears it once shown.
+    var reelToShow: UUID?
+
+    /// Opens the Reels tab on one reel.
+    func showReel(_ id: UUID) {
+        reelsPath.removeAll()
+        selectedTab = .reels
+        reelToShow = id
+    }
+
+    /// Handles a waffer:// link, e.g. waffer://reel/<id> from Share → Copy link (2.4).
+    func open(_ url: URL) {
+        guard url.scheme == "waffer", url.host() == "reel",
+              let id = UUID(uuidString: url.lastPathComponent) else { return }
+        showReel(id)
     }
 }

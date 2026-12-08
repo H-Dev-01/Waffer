@@ -14,6 +14,7 @@ import SwiftUI
 struct CommentsSheet: View {
     @Environment(ReelStore.self) private var store
     @AppStorage("profile.firstName") private var firstName = ""
+    @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 34
 
     let reelID: UUID
 
@@ -38,8 +39,9 @@ struct CommentsSheet: View {
                         HStack(alignment: .top, spacing: 10) {
                             Text(String(comment.author.prefix(1)).uppercased())
                                 .font(.subheadline.weight(.bold))
-                                .frame(width: 34, height: 34)
+                                .frame(width: avatarSize, height: avatarSize)
                                 .background(WafferTheme.beige, in: .circle)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text(comment.author).font(.caption.weight(.bold))
@@ -74,6 +76,8 @@ struct CommentsSheet: View {
             }
         }
         .padding(16)
+        // Dark text on the cream sheet in dark mode too (QA-F02 check 12).
+        .foregroundStyle(WafferTheme.ink)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
@@ -90,40 +94,55 @@ struct CommentsSheet: View {
 struct ShareReelSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     let reel: Reel
 
     @State private var copied = false
 
-    /// In-app link that opens this reel (handled by the app's URL scheme once it is registered).
+    /// In-app link that opens this reel (the waffer:// scheme is registered in Info.plist).
     private var link: String { "waffer://reel/\(reel.id.uuidString)" }
 
+    /// At accessibility text sizes the options are listed one per row, so nothing is cut off.
+    private var isLarge: Bool { typeSize.isAccessibilitySize }
+
+    private var detents: Set<PresentationDetent> { isLarge ? [.large] : [.height(260)] }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Share this deal").font(.title3.weight(.bold))      // 1
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top))
 
-            // 2 Share options
-            HStack(alignment: .top) {
-                option("link", copied ? "Copied" : "Copy link") {
-                    UIPasteboard.general.string = "\(reel.shareText)\n\(link)"
-                    withAnimation { copied = true }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Share this deal")                                   // 1
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(WafferTheme.ink)
+
+                // 2 Share options
+                layout {
+                    option("link", copied ? "Copied" : "Copy link") {
+                        UIPasteboard.general.string = "\(reel.shareText)\n\(link)"
+                        withAnimation { copied = true }
+                    }
+                    option("message", "Message") {
+                        let body = "\(reel.shareText) \(link)"
+                            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                        if let url = URL(string: "sms:&body=\(body)") { openURL(url) }
+                    }
+                    ShareLink(item: reel.shareText) { optionLabel("camera", "Story") }
+                        .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .center)
+                    ShareLink(item: "\(reel.shareText)\n\(link)") { optionLabel("ellipsis", "More") }
+                        .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .center)
                 }
-                option("message", "Message") {
-                    let body = "\(reel.shareText) \(link)"
-                        .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-                    if let url = URL(string: "sms:&body=\(body)") { openURL(url) }
-                }
-                ShareLink(item: reel.shareText) { optionLabel("camera", "Story") }
-                    .frame(maxWidth: .infinity)
-                ShareLink(item: "\(reel.shareText)\n\(link)") { optionLabel("ellipsis", "More") }
-                    .frame(maxWidth: .infinity)
+
+                // 3 Cancel
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.wafferSecondary)
             }
-
-            // 3 Cancel
-            Button("Cancel") { dismiss() }
-                .buttonStyle(.wafferSecondary)
+            .padding(20)
         }
-        .padding(20)
-        .presentationDetents([.height(260)])
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
         .sensoryFeedback(.success, trigger: copied)
@@ -131,17 +150,27 @@ struct ShareReelSheet: View {
 
     private func option(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { optionLabel(symbol, title) }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .center)
     }
 
+    @ViewBuilder
     private func optionLabel(_ symbol: String, _ title: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol)
-                .font(.title3)
-                .foregroundStyle(WafferTheme.ink)
-                .frame(width: 58, height: 58)
-                .background(WafferTheme.beige, in: .circle)
-            Text(title).font(.caption).foregroundStyle(WafferTheme.ink)
+        let icon = Image(systemName: symbol)
+            .font(.title3)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)       // the round icon keeps its size
+            .foregroundStyle(WafferTheme.ink)
+            .frame(width: 58, height: 58)
+            .background(WafferTheme.beige, in: .circle)
+        if isLarge {
+            HStack(spacing: 14) {
+                icon
+                Text(title).font(.body).foregroundStyle(WafferTheme.ink)
+            }
+        } else {
+            VStack(spacing: 8) {
+                icon
+                Text(title).font(.caption).foregroundStyle(WafferTheme.ink)
+            }
         }
     }
 }
@@ -219,6 +248,7 @@ struct ReportReelSheet: View {
                 .disabled(!canSubmit)
             }
             .padding(20)
+            .foregroundStyle(WafferTheme.ink)          // readable on the cream sheet in dark mode
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -252,23 +282,40 @@ struct SavedReelsView: View {
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(store.savedReels) { reel in
-                        Button { router.push(.business(reel.business)) } label: {
-                            ZStack(alignment: .bottomLeading) {
-                                ArtworkView(symbol: reel.symbol, cornerRadius: 14)
-                                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
-                                    .clipShape(.rect(cornerRadius: 14))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(reel.business.name).font(.caption.weight(.bold))
-                                    Text(reel.offerChip).font(.caption2)
+                        ZStack(alignment: .topTrailing) {
+                            // Tap plays the reel (S.5, element 2)
+                            Button { router.push(.savedReel(reel.id)) } label: {
+                                ZStack(alignment: .bottomLeading) {
+                                    ReelThumbnail(reel: reel)
+                                    LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                                        .clipShape(.rect(cornerRadius: 14))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(reel.business.name).font(.caption.weight(.bold))
+                                        Text(reel.offerChip).font(.caption2)
+                                    }
+                                    .foregroundStyle(.white)
+                                    .padding(10)
                                 }
-                                .foregroundStyle(.white)
-                                .padding(10)
+                                .aspectRatio(9 / 16, contentMode: .fit)
                             }
-                            .aspectRatio(9 / 16, contentMode: .fit)
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button("Remove from saved", systemImage: "bookmark.slash") { store.toggleSave(reel) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Plays the reel")
+                            .contextMenu {
+                                Button("Remove from saved", systemImage: "bookmark.slash") { store.toggleSave(reel) }
+                            }
+
+                            // Visible remove button, so it isn't only in the long-press menu
+                            Button {
+                                withAnimation { store.toggleSave(reel) }
+                            } label: {
+                                Image(systemName: "bookmark.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                                    .background(.black.opacity(0.45), in: .circle)
+                            }
+                            .padding(6)
+                            .accessibilityLabel("Remove \(reel.business.name) reel from saved")
                         }
                     }
                 }
@@ -276,5 +323,62 @@ struct SavedReelsView: View {
             }
         }
         .wafferScreen("Saved reels")
+    }
+}
+
+/// The reel's photo or video frame, or its artwork when it has no media.
+private struct ReelThumbnail: View {
+    let reel: Reel
+
+    var body: some View {
+        if let data = reel.imageData, let image = UIImage(data: data) {
+            Color.black
+                .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                .clipShape(.rect(cornerRadius: 14))
+        } else {
+            ArtworkView(symbol: reel.symbol, cornerRadius: 14)
+        }
+    }
+}
+
+/// Plays the saved reels full screen, starting at the one tapped in Saved reels.
+struct SavedReelPlayerView: View {
+    @Environment(ReelStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    /// Taken when the screen opens, so un-saving a reel here doesn't pull it away mid-view.
+    @State private var reelIDs: [UUID] = []
+    @State private var currentID: UUID?
+
+    init(startAt id: UUID) {
+        _currentID = State(initialValue: id)
+    }
+
+    private var reels: [Reel] { reelIDs.compactMap { store.reel(id: $0) }.filter { !$0.isHidden } }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.ignoresSafeArea()
+
+            if !reelIDs.isEmpty {
+                ReelPager(reels: reels, currentID: $currentID)
+                    .ignoresSafeArea(edges: .top)
+            }
+
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .shadow(color: .black.opacity(0.4), radius: 4)
+            }
+            .accessibilityLabel("Back")
+            .padding(.leading, 8)
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .reelsTabBarStyle()
+        .onAppear {
+            if reelIDs.isEmpty { reelIDs = store.savedReels.map(\.id) }
+        }
     }
 }

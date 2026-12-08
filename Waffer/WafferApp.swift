@@ -32,6 +32,8 @@ struct WafferApp: App {
                     }
                     ExpiryReminderScheduler.reschedule(savedOffers: savedOffersStore.items)
                 }
+                // F02: a shared reel link (waffer://reel/<id>) opens that reel.
+                .onOpenURL { router.open($0) }
         }
     }
 }

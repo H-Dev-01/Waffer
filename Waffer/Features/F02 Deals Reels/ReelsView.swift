@@ -12,14 +12,12 @@ import AVKit
 
 struct ReelsView: View {
     @Environment(ReelStore.self) private var store
+    @Environment(AppRouter.self) private var router
 
     enum Feed: String, CaseIterable { case forYou = "For you", following = "Following" }
 
     @State private var feed: Feed = .forYou
     @State private var currentID: UUID?
-    @State private var commentsReel: Reel?
-    @State private var shareReel: Reel?
-    @State private var reportReel: Reel?
 
     private var reels: [Reel] { feed == .forYou ? store.forYou : store.following }
 
@@ -31,50 +29,102 @@ struct ReelsView: View {
                 FollowingEmptyState { feed = .forYou }
             } else {
                 // 2 Reel video – swipe up for the next reel
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVStack(spacing: 0) {
-                        ForEach(reels) { reel in
-                            ReelPage(reel: reel,
-                                     isActive: reel.id == (currentID ?? reels.first?.id),
-                                     onComments: { commentsReel = reel },
-                                     onShare: { shareReel = reel },
-                                     onReport: { reportReel = reel })
-                                .containerRelativeFrame([.horizontal, .vertical])
-                                .id(reel.id)
-                        }
-                    }
-                    .scrollTargetLayout()
-                }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $currentID)
-                .ignoresSafeArea(edges: .top)
+                ReelPager(reels: reels, currentID: $currentID)
+                    .ignoresSafeArea(edges: .top)
             }
 
             // 1 For you / Following tabs
-            HStack(spacing: 22) {
-                ForEach(Feed.allCases, id: \.self) { option in
-                    Button {
-                        withAnimation(.snappy) { feed = option; currentID = nil }
-                    } label: {
-                        VStack(spacing: 5) {
-                            Text(LocalizedStringKey(option.rawValue))
-                                .font(.headline)
-                                .foregroundStyle(feed == option ? Color.white : Color.white.opacity(0.6))
-                            Capsule()
-                                .fill(feed == option ? Color.white : .clear)
-                                .frame(width: 22, height: 3)
-                        }
-                    }
-                    .accessibilityAddTraits(feed == option ? .isSelected : [])
-                }
-            }
-            .shadow(color: .black.opacity(0.4), radius: 4)
-            .padding(.top, 6)
+            feedTabs
         }
         .toolbar(.hidden, for: .navigationBar)
-        .toolbarBackground(.black, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
-        .toolbarColorScheme(.dark, for: .tabBar)
+        .reelsTabBarStyle()
+        // A shared link (waffer://reel/<id>) opens the Reels tab on that reel.
+        .onChange(of: router.reelToShow, initial: true) { _, id in
+            guard let id else { return }
+            router.reelToShow = nil
+            guard store.forYou.contains(where: { $0.id == id }) else { return }
+            feed = .forYou
+            currentID = id
+        }
+    }
+
+    private var feedTabs: some View {
+        HStack(spacing: 22) {
+            ForEach(Feed.allCases, id: \.self) { option in
+                Button {
+                    withAnimation(.snappy) { feed = option; currentID = nil }
+                } label: {
+                    VStack(spacing: 5) {
+                        Text(LocalizedStringKey(option.rawValue))
+                            .font(.headline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(feed == option ? Color.white : Color.white.opacity(0.6))
+                        Capsule()
+                            .fill(feed == option ? Color.white : .clear)
+                            .frame(width: 22, height: 3)
+                    }
+                }
+                .accessibilityAddTraits(feed == option ? .isSelected : [])
+            }
+        }
+        .shadow(color: .black.opacity(0.4), radius: 4)
+        .padding(.top, 6)
+        // Full-screen video: text over the video stops growing at xxxLarge (bug #79).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+extension View {
+    /// Black tab bar under the full-screen reels.
+    func reelsTabBarStyle() -> some View {
+        toolbarBackground(.black, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+            .toolbarColorScheme(.dark, for: .tabBar)
+    }
+}
+
+// MARK: - Pager
+
+/// Full-screen reels, one per page; swipe up for the next (2.1).
+/// Used by the Reels tab and by Saved reels in Profile.
+struct ReelPager: View {
+    let reels: [Reel]
+    @Binding var currentID: UUID?
+
+    @State private var commentsReel: Reel?
+    @State private var shareReel: Reel?
+    @State private var reportReel: Reel?
+
+    /// The reel that plays: the one scrolled to, or the first.
+    private var activeID: UUID? {
+        if let currentID, reels.contains(where: { $0.id == currentID }) { return currentID }
+        return reels.first?.id
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: 0) {
+                    ForEach(reels) { reel in
+                        ReelPage(reel: reel,
+                                 isActive: reel.id == activeID,
+                                 onComments: { commentsReel = reel },
+                                 onShare: { shareReel = reel },
+                                 onReport: { reportReel = reel })
+                            .containerRelativeFrame([.horizontal, .vertical])
+                            .id(reel.id)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $currentID)
+            .onAppear {
+                // Opened on a given reel (a shared link or a saved reel).
+                if let currentID { proxy.scrollTo(currentID, anchor: .top) }
+            }
+        }
         .sheet(item: $commentsReel) { CommentsSheet(reelID: $0.id) }
         .sheet(item: $shareReel) { ShareReelSheet(reel: $0) }
         .sheet(item: $reportReel) { ReportReelSheet(reel: $0) }
@@ -105,6 +155,13 @@ struct ReelPage: View {
                 .contentShape(.rect)
                 .onTapGesture(count: 2) { doubleTapLike() }
                 .onTapGesture { togglePause() }          // tap pauses
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Reel by \(reel.business.name)")
+                .accessibilityValue(isPaused ? "Paused" : "Playing")
+                .accessibilityHint("Double-tap to pause or play.")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { togglePause() }
+                .accessibilityAction(named: "Like") { store.like(reel) }
 
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
                 .allowsHitTesting(false)
@@ -116,6 +173,8 @@ struct ReelPage: View {
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 18)
+            // Full-screen video: text over the video stops growing at xxxLarge (bug #79).
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
 
             if isPaused {
                 Image(systemName: "play.fill")
@@ -123,6 +182,7 @@ struct ReelPage: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)            // the video reads "Paused" instead
             }
             if showHeart {
                 Image(systemName: "heart.fill")
@@ -132,9 +192,11 @@ struct ReelPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .transition(.scale.combined(with: .opacity))
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
-        .onChange(of: isActive, initial: true) { _, active in active ? play() : stop() }
+        .onChange(of: isActive) { _, active in active ? play() : stop() }
+        .onAppear { if isActive { play() } }               // also resumes after switching tabs
         .onDisappear { stop() }
     }
 
@@ -155,13 +217,13 @@ struct ReelPage: View {
 
     private func play() {
         isPaused = false
-        if let url = reel.videoURL {
-            let item = AVPlayerItem(url: url)
-            let queue = AVQueuePlayer()
-            looper = AVPlayerLooper(player: queue, templateItem: item)
-            player = queue
-            queue.play()
-        }
+        guard player == nil, let url = reel.videoURL, url.isPlayableMedia else { return }
+        let item = AVPlayerItem(url: url)
+        let queue = AVQueuePlayer()
+        queue.isMuted = true                               // muted autoplay (F02-1)
+        looper = AVPlayerLooper(player: queue, templateItem: item)
+        player = queue
+        queue.play()
     }
 
     private func stop() {
@@ -193,11 +255,15 @@ struct ReelPage: View {
                     .frame(width: 36, height: 36)
                     .clipShape(.circle)
                     .overlay(Circle().stroke(.white, lineWidth: 1.5))
-                Text(reel.business.name).font(.subheadline.weight(.bold))
+                Text(reel.business.name)
+                    .font(.subheadline.weight(.bold))
+                    .lineLimit(1)
                 Button(store.isFollowing(reel.business) ? "Following" : "Follow") {
                     store.toggleFollow(reel.business)
                 }
                 .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()                                 // never wraps to "Fol-low"
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .overlay(Capsule().stroke(.white.opacity(0.8)))
@@ -208,13 +274,14 @@ struct ReelPage: View {
             Button { openOffer() } label: {
                 Label(reel.offerChip, systemImage: "tag")
                     .font(.caption.weight(.semibold))
+                    .lineLimit(1)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(.white.opacity(0.2), in: .rect(cornerRadius: 8))
             }
             .accessibilityHint("Opens the business page")
 
-            Label(reel.audioLine, systemImage: "music.note").font(.caption).opacity(0.85)
+            Label(reel.audioLine, systemImage: "music.note").font(.caption).lineLimit(1).opacity(0.85)
         }
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.4), radius: 3)
@@ -236,7 +303,10 @@ struct ReelPage: View {
             Button { openOffer() } label: {
                 VStack(spacing: 3) {
                     Image(systemName: "tag.fill").font(.title3)
-                    Text("Offer").font(.caption2.weight(.semibold))
+                    Text("Offer")
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(.white)
                 .frame(width: 56, height: 56)
@@ -252,7 +322,7 @@ struct ReelPage: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: symbol).font(.title2).foregroundStyle(tint)
-                Text(label).font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                Text(label).font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
             }
             .shadow(color: .black.opacity(0.4), radius: 3)
             .frame(minWidth: 44)
@@ -261,8 +331,9 @@ struct ReelPage: View {
         .accessibilityValue(label)
     }
 
+    /// Exact below 10,000 so a new like shows (2,310 → 2,311); shorter above (12.4k).
     private func compact(_ value: Int) -> String {
-        value >= 1000 ? (Double(value) / 1000).formatted(.number.precision(.fractionLength(1))) + "k" : "\(value)"
+        value >= 10_000 ? (Double(value) / 1000).formatted(.number.precision(.fractionLength(1))) + "k" : value.formatted()
     }
 
     /// Opens the linked offer on the business page (1.6), on the Home tab.
@@ -286,7 +357,8 @@ private struct AnimatedArtwork: View {
         TimelineView(.animation(paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             ZStack {
-                LinearGradient(colors: [Color(hex: 0x8E1022), Color(hex: 0x3A0710), .black],
+                Color.black
+                LinearGradient(colors: [WafferTheme.red.opacity(0.7), WafferTheme.red.opacity(0.25), .clear],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 Image(systemName: symbol)
                     .font(.system(size: 160, weight: .thin))
@@ -316,9 +388,11 @@ private struct FollowingEmptyState: View {
                     .frame(width: 72, height: 72)
                     .background(.white.opacity(0.12), in: .circle)
                     .padding(.top, 70)
+                    .accessibilityHidden(true)
                 Text("Follow home businesses you love")
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
                 Text("New reels from the home businesses you follow show up here.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.7))
@@ -344,11 +418,14 @@ private struct FollowingEmptyState: View {
                         Spacer()
                         Button(store.isFollowing(business) ? "Following" : "Follow") { store.toggleFollow(business) }
                             .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundStyle(store.isFollowing(business) ? Color.black : Color.white)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
                             .background(store.isFollowing(business) ? Color.white : .clear, in: .rect(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.8)))
+                            .accessibilityLabel(store.isFollowing(business) ? "Unfollow \(business.name)" : "Follow \(business.name)")
                     }
                     .padding(12)
                     .background(.white.opacity(0.08), in: .rect(cornerRadius: 14))
@@ -364,6 +441,8 @@ private struct FollowingEmptyState: View {
             }
             .padding(16)
         }
+        // Room to scroll the last button clear of the floating tab bar.
+        .contentMargins(.bottom, 72, for: .scrollContent)
     }
 }
 
