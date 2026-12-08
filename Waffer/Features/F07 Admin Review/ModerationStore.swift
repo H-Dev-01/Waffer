@@ -165,6 +165,42 @@ final class ModerationStore {
 
     // MARK: Listing decisions (screen 7.3)
 
+    /// Approves a listing: the offer goes Live on Home and, with its photo or video, in Reels.
+    func approve(_ listing: PendingListing, merchantOffers: MerchantOfferStore,
+                 discovery: DiscoveryStore, reels: ReelStore) {
+        if listing.isFromMerchantStore {
+            merchantOffers.approve(id: listing.id, publishTo: discovery)
+        } else {
+            discovery.publish(listing.offer.customerOffer(business: listing.business))
+            removeOtherSellerListing(id: listing.id)
+        }
+        reels.publishReel(for: listing.offer, business: listing.business)
+        log(.approved, title: "Approved · \(listing.offer.title)",
+            business: listing.business.name, symbol: listing.offer.category.symbol)
+    }
+
+    /// Rejects a listing with the reason the seller sees in My Offers (5.1).
+    /// A blank reason is refused here as well as on the screen: nothing changes and it returns false.
+    @discardableResult
+    func reject(_ listing: PendingListing, reason: String, merchantOffers: MerchantOfferStore) -> Bool {
+        guard let reason = Self.rejectionText(reason) else { return false }
+        if listing.isFromMerchantStore {
+            merchantOffers.reject(id: listing.id, reason: reason)
+        } else {
+            removeOtherSellerListing(id: listing.id)
+        }
+        log(.rejected, title: "Rejected · \(listing.offer.title)",
+            business: listing.business.name, symbol: listing.offer.category.symbol)
+        return true
+    }
+
+    /// The reason as the seller sees it ("Price doesn't match."), or nil when it is blank.
+    static func rejectionText(_ reason: String) -> String? {
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return trimmed.hasSuffix(".") ? trimmed : trimmed + "."
+    }
+
     func removeOtherSellerListing(id: UUID) {
         otherSellerListings.removeAll { $0.id == id }
     }

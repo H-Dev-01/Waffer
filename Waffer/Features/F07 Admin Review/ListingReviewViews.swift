@@ -117,8 +117,14 @@ struct ListingReviewView: View {
 
     let listingID: UUID
 
+    /// The admin's choice. It is applied once this screen has closed, so the queue
+    /// doesn't change under the screen while it is being popped (see #13).
+    private enum Decision { case approve, reject(String) }
+
     @State private var rejectionReason = ""
     @State private var showReasonError = false
+    @State private var decision: Decision?
+    @State private var videoPlayer: AVPlayer?
     @FocusState private var reasonFocused: Bool
 
     private var listing: PendingListing? {
@@ -150,22 +156,19 @@ struct ListingReviewView: View {
                                 ErrorText("Write a reason – the seller sees it so they can fix the offer.")
                             }
                         }
-
-                        // 6–7 Reject / Approve
-                        HStack(spacing: 12) {
-                            Button("Reject") { reject(listing) }
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(WafferTheme.ink)
-                                .frame(maxWidth: .infinity, minHeight: 50)
-                                .background(.white, in: .rect(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
-                            Button("Approve") { approve(listing) }
-                                .buttonStyle(.wafferPrimary)
-                        }
                     }
                     .padding(16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // 6–7 Reject / Approve stay above the keyboard while the reason is typed
+                .safeAreaInset(edge: .bottom) { decisionButtons }
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { reasonFocused = false }
+                    }
+                }
+                .onDisappear { apply(decision, to: listing) }
             } else {
                 ContentUnavailableView("Already reviewed", systemImage: "checkmark.seal",
                                        description: Text("This listing is no longer waiting for review."))
@@ -179,14 +182,14 @@ struct ListingReviewView: View {
     @ViewBuilder
     private func mediaPreview(_ offer: MerchantOffer) -> some View {
         ZStack(alignment: .topLeading) {
-            if let url = offer.media?.videoURL {
-                VideoPlayer(player: AVPlayer(url: url))
+            if let videoPlayer {
+                VideoPlayer(player: videoPlayer)
             } else if let data = offer.media?.previewImageData, let image = UIImage(data: data) {
                 Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }
             } else {
                 ArtworkView(symbol: offer.category.symbol, cornerRadius: 0, symbolScale: 0.3)
             }
-            Text(offer.media?.kind == .video ? "Video · \(offer.media?.durationText ?? "")" : "Photo")
+            Text(mediaLabel(offer))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10)
@@ -196,6 +199,38 @@ struct ListingReviewView: View {
         }
         .frame(height: 210)
         .clipShape(.rect(cornerRadius: WafferTheme.cornerRadius))
+        .onAppear {
+            // One player for the screen (it used to be re-created on every keystroke).
+            if videoPlayer == nil, let url = offer.media?.videoURL, url.isPlayableMedia {
+                videoPlayer = AVPlayer(url: url)
+            }
+        }
+        .onDisappear { videoPlayer?.pause() }
+    }
+
+    /// "Photo", "Video · 0:42", or "Video unavailable · 0:42" when the seller's file is gone.
+    private func mediaLabel(_ offer: MerchantOffer) -> String {
+        guard offer.media?.kind == .video else { return "Photo" }
+        let duration = offer.media?.durationText.map { " · \($0)" } ?? ""
+        if let url = offer.media?.videoURL, !url.isPlayableMedia { return "Video unavailable\(duration)" }
+        return "Video\(duration)"
+    }
+
+    private var decisionButtons: some View {
+        HStack(spacing: 12) {
+            Button("Reject") { reject() }                                  // 6
+                .font(.body.weight(.semibold))
+                .foregroundStyle(WafferTheme.ink)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(.white, in: .rect(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
+            Button("Approve") { approve() }                                // 7
+                .buttonStyle(.wafferPrimary)
+        }
+        .disabled(decision != nil)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(WafferTheme.cream)
     }
 
     private func offerDetails(_ offer: MerchantOffer) -> some View {
@@ -237,34 +272,36 @@ struct ListingReviewView: View {
     // MARK: Decisions
 
     /// Sets the offer to Live; it appears on Home and, with its media, in Reels.
-    private func approve(_ listing: PendingListing) {
-        if listing.isFromMerchantStore {
-            merchantOffers.approve(id: listing.id, publishTo: discovery)
-        } else {
-            discovery.publish(listing.offer.customerOffer(business: listing.business))
-            moderation.removeOtherSellerListing(id: listing.id)
-        }
-        reels.publishReel(for: listing.offer, business: listing.business)
-        moderation.log(.approved, title: "Approved · \(listing.offer.title)",
-                       business: listing.business.name, symbol: listing.offer.category.symbol)
-        dismiss()
+    private func approve() {
+        close(with: .approve)
     }
 
     /// Sets the offer to Rejected with the reason the seller sees (F05, screen 5.1).
-    private func reject(_ listing: PendingListing) {
-        let reason = rejectionReason.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !reason.isEmpty else {
+    private func reject() {
+        guard ModerationStore.rejectionText(rejectionReason) != nil else {
             withAnimation { showReasonError = true }
             reasonFocused = true
             return
         }
-        if listing.isFromMerchantStore {
-            merchantOffers.reject(id: listing.id, reason: reason.hasSuffix(".") ? reason : reason + ".")
-        } else {
-            moderation.removeOtherSellerListing(id: listing.id)
-        }
-        moderation.log(.rejected, title: "Rejected · \(listing.offer.title)",
-                       business: listing.business.name, symbol: listing.offer.category.symbol)
+        close(with: .reject(rejectionReason))
+    }
+
+    /// Hides the keyboard and goes back to Pending Listings; the decision is applied in `onDisappear`.
+    private func close(with choice: Decision) {
+        decision = choice
+        reasonFocused = false
+        videoPlayer?.pause()
         dismiss()
+    }
+
+    private func apply(_ decision: Decision?, to listing: PendingListing) {
+        switch decision {
+        case .approve:
+            moderation.approve(listing, merchantOffers: merchantOffers, discovery: discovery, reels: reels)
+        case .reject(let reason):
+            moderation.reject(listing, reason: reason, merchantOffers: merchantOffers)
+        case nil:
+            break
+        }
     }
 }
