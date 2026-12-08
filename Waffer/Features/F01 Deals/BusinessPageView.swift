@@ -94,7 +94,7 @@ struct BusinessPageView: View {
             .font(.body.weight(.semibold))
             .foregroundStyle(tint)
             .frame(width: 44, height: 44)
-            .background(.white, in: .circle)
+            .background(WafferTheme.card, in: .circle)
             .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
     }
 
@@ -272,7 +272,7 @@ private struct FulfilmentLabelStyle: LabelStyle {
 private struct PointsLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) {
-            configuration.icon.foregroundStyle(Color(hex: 0xC9A227))
+            configuration.icon.foregroundStyle(WafferTheme.star)
             configuration.title
         }
     }

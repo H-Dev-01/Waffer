@@ -2,14 +2,25 @@
 //  WafferTheme.swift
 //  Waffer
 //
-//  Shared colours, styles and small components matching the final Figma
-//  prototype: cream background, bordered white cards, beige chips and
-//  secondary buttons, red primary buttons and serif headlines.
+//  Shared design tokens, styles and small components from the Figma
+//  prototype (Foundations and Components). Every colour has the light and
+//  dark value of the matching Figma variable ("Waffer tokens"), so screens
+//  that use WafferTheme follow the system appearance automatically.
+//
+//  Rules for every screen:
+//  • Use WafferTheme colours, never .white / .black / Color(hex:) for
+//    surfaces or text. Cards and sheets use WafferTheme.card.
+//  • Use Font.waffer(_:) or the system text styles so text grows with
+//    the user's text size.
 //
 
 import SwiftUI
+import UIKit
+
+// MARK: - Colours
 
 extension Color {
+    /// A fixed colour from a 0xRRGGBB value.
     init(hex: UInt32) {
         self.init(.sRGB,
                   red: Double((hex >> 16) & 0xFF) / 255,
@@ -17,22 +28,54 @@ extension Color {
                   blue: Double(hex & 0xFF) / 255,
                   opacity: 1)
     }
+
+    /// A colour that switches between a light and a dark value with the system appearance.
+    init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { traits in
+            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+        })
+    }
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255,
+                  green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255,
+                  alpha: 1)
+    }
 }
 
 enum WafferTheme {
-    static let red = Color(hex: 0xCE1126)
-    static let redSoft = Color(hex: 0xFBE6E9)
-    static let green = Color(hex: 0x2E7D4F)
-    static let greenSoft = Color(hex: 0xE6F1E7)
-    static let gold = Color(hex: 0x8A6A1F)
-    static let goldSoft = Color(hex: 0xF5E9CF)
-    static let orange = Color(hex: 0xE0A53A)       // UNDO text on the dark toast
-    static let beige = Color(hex: 0xF5EEE4)
-    static let cream = Color(hex: 0xFFFDF7)
-    static let border = Color(hex: 0xEBE4D8)
-    static let ink = Color(hex: 0x1F1A17)
-    static let muted = Color(hex: 0x8C827A)
-    static let cornerRadius: CGFloat = 16
+    // Figma "Waffer tokens" (Light | Dark)
+    static let red       = Color(light: 0xCE1126, dark: 0xE8394F)   // color/red
+    static let redDark   = Color(light: 0xA30D1E, dark: 0xFF8D9C)   // color/red-d
+    static let redSoft   = Color(light: 0xFBEAEC, dark: 0x3A1820)   // color/red-s
+    static let ink       = Color(light: 0x231A17, dark: 0xF4EEE6)   // color/ink
+    static let muted     = Color(light: 0x8A7D73, dark: 0xA3968A)   // color/muted
+    static let border    = Color(light: 0xEAE1D3, dark: 0x332B25)   // color/line
+    static let borderStrong = Color(light: 0xCFC3B2, dark: 0x51463C) // color/line2
+    static let beige     = Color(light: 0xF6F0E6, dark: 0x26201B)   // color/sub
+    static let cream     = Color(light: 0xFFFDF8, dark: 0x110E0C)   // color/paper – screen background
+    static let card      = Color(light: 0xFFFFFF, dark: 0x1D1814)   // color/card – cards, sheets, rows
+    static let group     = Color(light: 0xF6F0E6, dark: 0x090706)   // color/group – grouped list background
+    static let gold      = Color(light: 0xB4873A, dark: 0xD9B46A)   // color/gold
+    static let goldSoft  = Color(light: 0xF6ECD6, dark: 0x3A2E19)   // color/gold-s
+    static let goldDark  = Color(light: 0x7A5A1E, dark: 0xF0D39A)   // color/gold-d
+    static let green     = Color(light: 0x2E7D4F, dark: 0x4CC583)   // color/green
+    static let star      = Color(light: 0xC39A4B, dark: 0xD9B46A)   // color/star – rating stars
+    static let night     = Color(hex: 0x0D0A08)                     // color/night – black button, toasts
+    static let white     = Color(hex: 0xFFFFFF)                     // color/white – text on red, gold and night
+
+    // Not in Figma; kept for existing screens and given dark values.
+    static let greenSoft = Color(light: 0xE6F1E7, dark: 0x16301F)   // "Collected" pill background
+    static let orange    = Color(light: 0xE0A53A, dark: 0xE0A53A)   // UNDO on the dark toast
+
+    // Corner radii from Figma Components
+    static let cornerRadius: CGFloat = 16   // cards
+    static let buttonRadius: CGFloat = 14   // buttons, toasts
+    static let pillRadius: CGFloat = 20     // category pills
+    static let smallRadius: CGFloat = 10    // thumbnails, small chips
 }
 
 extension Double {
@@ -40,32 +83,102 @@ extension Double {
     var bd: String { "BD " + formatted(.number.precision(.fractionLength(3))) }
 }
 
-extension Font {
-    /// Serif headline used for success / empty states ("Order placed").
-    static func wafferHeadline(_ size: CGFloat = 28) -> Font {
-        .system(size: size, weight: .bold, design: .serif)
+// MARK: - Typography
+
+/// Figma text styles. Display styles use Fraunces and the rest Inter; until those
+/// font files are added to the project, the system serif and SF are used instead.
+/// Every style grows with the user's text size.
+enum WafferTextStyle {
+    case h1, wordmark, banner, h2, balance, lead, body, bodyStrong, caption, captionStrong, button
+
+    fileprivate var spec: (font: String, size: CGFloat, weight: UIFont.Weight, serif: Bool, relativeTo: UIFont.TextStyle) {
+        switch self {
+        case .h1:            ("Fraunces-Bold", 27, .bold, true, .title1)
+        case .wordmark:      ("Fraunces-Bold", 38, .bold, true, .largeTitle)
+        case .banner:        ("Fraunces-Bold", 21, .bold, true, .title2)
+        case .h2:            ("Inter-Bold", 17, .bold, false, .headline)
+        case .balance:       ("Inter-ExtraBold", 46, .heavy, false, .largeTitle)
+        case .lead:          ("Inter-Regular", 16, .regular, false, .callout)
+        case .body:          ("Inter-Regular", 14, .regular, false, .subheadline)
+        case .bodyStrong:    ("Inter-SemiBold", 14, .semibold, false, .subheadline)
+        case .caption:       ("Inter-Regular", 12, .regular, false, .caption1)
+        case .captionStrong: ("Inter-SemiBold", 12, .semibold, false, .caption1)
+        case .button:        ("Inter-SemiBold", 15, .semibold, false, .subheadline)
+        }
     }
 }
 
+extension Font {
+    /// A Figma text style, e.g. `.font(.waffer(.h2))`.
+    static func waffer(_ style: WafferTextStyle) -> Font {
+        let spec = style.spec
+        return scaled(fontName: spec.font, size: spec.size, weight: spec.weight,
+                      serif: spec.serif, relativeTo: spec.relativeTo)
+    }
+
+    /// Serif headline for success and empty states ("Order placed"); Figma Display/H1 is 27 pt.
+    static func wafferHeadline(_ size: CGFloat = 27) -> Font {
+        scaled(fontName: "Fraunces-Bold", size: size, weight: .bold, serif: true, relativeTo: .title1)
+    }
+
+    /// A number that should stand out (pickup codes, balances) and still grows with text size.
+    static func wafferNumber(_ size: CGFloat, weight: UIFont.Weight = .heavy) -> Font {
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        let rounded = base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? base
+        return Font(UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: rounded))
+    }
+
+    private static func scaled(fontName: String, size: CGFloat, weight: UIFont.Weight,
+                               serif: Bool, relativeTo textStyle: UIFont.TextStyle) -> Font {
+        if UIFont(name: fontName, size: size) != nil {
+            return .custom(fontName, size: size, relativeTo: Font.TextStyle(textStyle))
+        }
+        let system = UIFont.systemFont(ofSize: size, weight: weight)
+        let base = serif ? (system.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? system)
+                         : system
+        return Font(UIFontMetrics(forTextStyle: textStyle).scaledFont(for: base))
+    }
+}
+
+private extension Font.TextStyle {
+    init(_ style: UIFont.TextStyle) {
+        switch style {
+        case .largeTitle: self = .largeTitle
+        case .title1: self = .title
+        case .title2: self = .title2
+        case .title3: self = .title3
+        case .headline: self = .headline
+        case .callout: self = .callout
+        case .subheadline: self = .subheadline
+        case .footnote: self = .footnote
+        case .caption1: self = .caption
+        case .caption2: self = .caption2
+        default: self = .body
+        }
+    }
+}
+
+// MARK: - View helpers
+
 extension View {
-    /// White card with a thin warm border.
+    /// Card surface with a thin warm border (white in light mode, dark brown in dark mode).
     func wafferCard(padding: CGFloat = 14) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+            .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius)
                 .stroke(WafferTheme.border, lineWidth: 1))
     }
 
     /// Small uppercase section heading ("PICKUP TIME · TODAY").
     func sectionLabel() -> some View {
-        font(.caption.weight(.semibold))
+        font(.waffer(.captionStrong))
             .foregroundStyle(WafferTheme.muted)
             .textCase(.uppercase)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Cream screen background and the prototype's centred title with a round back button.
+    /// Screen background, the prototype's centred title and a round back button.
     func wafferScreen(_ title: String, trailing: AnyView? = nil) -> some View {
         modifier(WafferScreenModifier(title: title, trailing: trailing))
     }
@@ -78,6 +191,7 @@ private struct WafferScreenModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .foregroundStyle(WafferTheme.ink)
             .background(WafferTheme.cream.ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -97,39 +211,93 @@ private struct WafferScreenModifier: ViewModifier {
     }
 }
 
-// MARK: - Buttons
+// MARK: - Buttons (Figma Components › Button: 48 pt tall, radius 14, Label/Button 15 pt)
 
-struct WafferPrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+enum WafferButtonKind {
+    case primary, secondary, outline, black, gold
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(isEnabled ? WafferTheme.red : WafferTheme.muted.opacity(0.5),
-                        in: .rect(cornerRadius: 14))
-            .opacity(configuration.isPressed ? 0.85 : 1)
+    var foreground: Color {
+        switch self {
+        case .primary, .black, .gold: WafferTheme.white
+        case .secondary, .outline: WafferTheme.ink
+        }
+    }
+
+    var background: Color {
+        switch self {
+        case .primary: WafferTheme.red
+        case .secondary: WafferTheme.beige
+        case .outline: WafferTheme.card
+        case .black: WafferTheme.night
+        case .gold: WafferTheme.gold
+        }
     }
 }
 
+struct WafferButtonStyle: ButtonStyle {
+    let kind: WafferButtonKind
+
+    func makeBody(configuration: Configuration) -> some View {
+        WafferButtonBody(configuration: configuration, kind: kind)
+    }
+}
+
+/// The look of every Waffer button. A view (not the style) reads isEnabled, so the
+/// disabled look also works when another style reuses this one.
+struct WafferButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let kind: WafferButtonKind
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        configuration.label
+            .font(.waffer(.button))
+            .foregroundStyle(isEnabled ? kind.foreground : WafferTheme.muted)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, 18)
+            .background(isEnabled ? kind.background : WafferTheme.beige,
+                        in: .rect(cornerRadius: WafferTheme.buttonRadius))
+            .overlay {
+                if kind == .outline {
+                    RoundedRectangle(cornerRadius: WafferTheme.buttonRadius).stroke(WafferTheme.border, lineWidth: 1)
+                }
+            }
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .contentShape(.rect(cornerRadius: WafferTheme.buttonRadius))
+    }
+}
+
+/// Kept so existing screens keep compiling; same as WafferButtonStyle(kind: .primary).
+struct WafferPrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        WafferButtonStyle(kind: .primary).makeBody(configuration: configuration)
+    }
+}
+
+/// Kept so existing screens keep compiling; same as WafferButtonStyle(kind: .secondary).
 struct WafferSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(WafferTheme.ink)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
-            .opacity(configuration.isPressed ? 0.85 : 1)
+        WafferButtonStyle(kind: .secondary).makeBody(configuration: configuration)
     }
 }
 
 extension ButtonStyle where Self == WafferPrimaryButtonStyle {
+    /// Red filled button.
     static var wafferPrimary: WafferPrimaryButtonStyle { .init() }
 }
 
 extension ButtonStyle where Self == WafferSecondaryButtonStyle {
+    /// Beige button with dark text.
     static var wafferSecondary: WafferSecondaryButtonStyle { .init() }
+}
+
+extension ButtonStyle where Self == WafferButtonStyle {
+    /// Card-coloured button with a thin border.
+    static var wafferOutline: WafferButtonStyle { .init(kind: .outline) }
+    /// Near-black button with white text.
+    static var wafferBlack: WafferButtonStyle { .init(kind: .black) }
+    /// Gold button with white text (rewards).
+    static var wafferGold: WafferButtonStyle { .init(kind: .gold) }
 }
 
 // MARK: - Small shared components
@@ -141,7 +309,7 @@ struct OfferThumbnail: View {
     var dimmed = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 10)
+        RoundedRectangle(cornerRadius: WafferTheme.smallRadius)
             .fill(dimmed ? WafferTheme.beige : WafferTheme.goldSoft)
             .frame(width: size, height: size)
             .overlay {
@@ -161,11 +329,32 @@ struct Pill: View {
 
     var body: some View {
         Text(text)
-            .font(.caption.weight(.semibold))
+            .font(.waffer(.captionStrong))
             .foregroundStyle(foreground)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(background, in: .capsule)
+    }
+}
+
+/// Figma Components › Pill: a selectable chip (red when on, beige when off).
+struct ChoicePill: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.waffer(.body))
+                .foregroundStyle(isOn ? WafferTheme.white : WafferTheme.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(isOn ? WafferTheme.red : WafferTheme.beige,
+                            in: .rect(cornerRadius: WafferTheme.pillRadius))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -187,5 +376,41 @@ struct DetailRow: View {
                 .foregroundStyle(valueColor)
         }
         .font(bold ? .body : .subheadline)
+    }
+}
+
+/// Shared empty state: icon in a soft circle, serif title, message and an optional button.
+struct WafferEmptyState: View {
+    let symbol: String
+    let title: String
+    let message: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.title2.weight(.medium))
+                .foregroundStyle(WafferTheme.red)
+                .frame(width: 72, height: 72)
+                .background(WafferTheme.redSoft, in: .circle)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.wafferHeadline(24))
+                .foregroundStyle(WafferTheme.ink)
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(WafferTheme.muted)
+                .multilineTextAlignment(.center)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.wafferPrimary)
+                    .padding(.top, 4)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }

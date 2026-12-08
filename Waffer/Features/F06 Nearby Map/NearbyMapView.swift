@@ -115,7 +115,7 @@ struct NearbyMapView: View {
                     }
                     .padding(.horizontal, 14)
                     .frame(height: 44)
-                    .background(.white, in: .capsule)
+                    .background(WafferTheme.card, in: .capsule)
                     .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
                 }
                 .buttonStyle(.plain)
@@ -136,7 +136,7 @@ struct NearbyMapView: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(WafferTheme.ink)
                 .frame(width: 44, height: 44)
-                .background(.white, in: .circle)
+                .background(WafferTheme.card, in: .circle)
                 .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
         }
         .accessibilityLabel(label)
@@ -174,7 +174,7 @@ struct NearbyMapView: View {
                 Text(category.map { "No \($0.rawValue.lowercased()) businesses yet" } ?? "No businesses yet")
                     .font(.subheadline.weight(.semibold))
                     .padding()
-                    .background(.white, in: .capsule)
+                    .background(WafferTheme.card, in: .capsule)
             }
         }
     }
@@ -255,13 +255,13 @@ private struct BusinessPin: View {
             .padding(.leading, 4)
             .padding(.trailing, 10)
             .padding(.vertical, 4)
-            .background(isFocused ? WafferTheme.red : Color.white, in: .capsule)
+            .background(isFocused ? WafferTheme.red : WafferTheme.card, in: .capsule)
             .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
 
             Image(systemName: "triangle.fill")
                 .font(.system(size: 8))
                 .rotationEffect(.degrees(180))
-                .foregroundStyle(isFocused ? WafferTheme.red : Color.white)
+                .foregroundStyle(isFocused ? WafferTheme.red : WafferTheme.card)
                 .offset(y: -2)
         }
         .scaleEffect(isFocused ? 1.1 : 1)
@@ -285,7 +285,7 @@ private struct BusinessMapCard: View {
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
                     .lineLimit(1)
                 HStack(spacing: 4) {
-                    Image(systemName: "star.fill").foregroundStyle(Color(hex: 0xC9A227))
+                    Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
                     Text("\(business.ratingText) · \(business.area.name) · \(distance)")
                 }
                 .font(.caption)
@@ -294,7 +294,7 @@ private struct BusinessMapCard: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(.white, in: .rect(cornerRadius: 20))
+        .background(WafferTheme.card, in: .rect(cornerRadius: 20))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the business page")
