@@ -56,8 +56,10 @@ struct AdminHomeView: View {
                         Text("Waffer admin").font(.subheadline).foregroundStyle(WafferTheme.muted)
                         Text("Moderation").font(.wafferHeadline(30))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.5)
+                            .minimumScaleFactor(0.7)
                     }
+                    // The screen title stops growing at the first accessibility size, so it fits on one line.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     if !isLarge { Spacer() }
                     Button("Sign out") { confirmingSignOut = true }
                         .fontWeight(.semibold)
