@@ -225,7 +225,7 @@ struct ReportReelSheet: View {
                         if index < ReportReason.allCases.count - 1 { Divider() }
                     }
                 }
-                .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                 .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
 
                 // 4 Details

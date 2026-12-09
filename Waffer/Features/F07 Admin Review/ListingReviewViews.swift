@@ -75,7 +75,7 @@ struct PendingListingsView: View {
                             if index < listings.count - 1 { Divider() }
                         }
                     }
-                    .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                    .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                     .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
                 }
             }
@@ -222,7 +222,7 @@ struct ListingReviewView: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(WafferTheme.ink)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(.white, in: .rect(cornerRadius: 14))
+                .background(WafferTheme.card, in: .rect(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
             Button("Approve") { approve() }                                // 7
                 .buttonStyle(.wafferPrimary)

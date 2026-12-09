@@ -82,7 +82,7 @@ struct AdminHomeView: View {
                             if index < recent.count - 1 { Divider() }
                         }
                     }
-                    .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                    .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                     .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
                 }
 
