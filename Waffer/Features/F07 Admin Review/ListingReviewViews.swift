@@ -44,17 +44,19 @@ struct PendingListingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                // 2 Type filter
-                HStack(spacing: 8) {
-                    ForEach(TypeFilter.allCases, id: \.self) { option in
-                        let total = ListingQueue.all(merchantOffers: merchantOffers, moderation: moderation).count
-                        Button(option == .all ? "All (\(total))" : option.rawValue) { filter = option }
-                            .font(.subheadline.weight(filter == option ? .semibold : .regular))
-                            .foregroundStyle(filter == option ? Color.white : WafferTheme.ink)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(filter == option ? WafferTheme.red : WafferTheme.beige, in: .capsule)
-                            .accessibilityAddTraits(filter == option ? .isSelected : [])
+                // 2 Type filter (scrolls sideways when the text is large)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(TypeFilter.allCases, id: \.self) { option in
+                            let total = ListingQueue.all(merchantOffers: merchantOffers, moderation: moderation).count
+                            Button(option == .all ? "All (\(total))" : option.rawValue) { filter = option }
+                                .font(.subheadline.weight(filter == option ? .semibold : .regular))
+                                .foregroundStyle(filter == option ? Color.white : WafferTheme.ink)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(filter == option ? WafferTheme.red : WafferTheme.beige, in: .capsule)
+                                .accessibilityAddTraits(filter == option ? .isSelected : [])
+                        }
                     }
                 }
                 // 3 Queue rule
@@ -86,7 +88,7 @@ struct PendingListingsView: View {
     }
 
     private func row(_ listing: PendingListing) -> some View {
-        HStack(spacing: 12) {
+        AdaptiveRow(spacing: 12) {
             OfferMediaThumbnail(offer: listing.offer, size: 46)
             VStack(alignment: .leading, spacing: 2) {
                 Text(listing.offer.title).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
@@ -100,6 +102,7 @@ struct PendingListingsView: View {
                 Pill(text: "Photo", foreground: WafferTheme.muted, background: WafferTheme.beige)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
