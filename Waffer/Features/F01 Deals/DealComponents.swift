@@ -65,7 +65,7 @@ struct CategoryPills: View {
                 .foregroundStyle(isSelected ? .white : WafferTheme.ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
-                .background(isSelected ? WafferTheme.red : (style == .white ? Color.white : WafferTheme.beige),
+                .background(isSelected ? WafferTheme.red : (style == .white ? WafferTheme.card : WafferTheme.beige),
                             in: .capsule)
                 .shadow(color: style == .white ? .black.opacity(0.08) : .clear, radius: 4, y: 2)
         }
@@ -116,7 +116,7 @@ struct DealCard: View {
             }
             .padding(14)
         }
-        .background(.white)
+        .background(WafferTheme.card)
         .clipShape(.rect(cornerRadius: WafferTheme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         .accessibilityElement(children: .combine)
@@ -131,13 +131,13 @@ struct StarRating: View {
     var body: some View {
         HStack(spacing: 2) {
             if compact {
-                Image(systemName: "star.fill").foregroundStyle(Color(hex: 0xC9A227))
+                Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
                 Text(rating.formatted(.number.precision(.fractionLength(1)))).fontWeight(.semibold)
             } else {
                 ForEach(0..<5, id: \.self) { index in
                     Image(systemName: Double(index) + 0.5 <= rating ? "star.fill"
                                     : (Double(index) < rating ? "star.leadinghalf.filled" : "star"))
-                        .foregroundStyle(Color(hex: 0xC9A227))
+                        .foregroundStyle(WafferTheme.star)
                 }
             }
         }
@@ -176,7 +176,7 @@ struct FilterChip: View {
             .foregroundStyle(WafferTheme.ink)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(.white, in: .capsule)
+            .background(WafferTheme.card, in: .capsule)
             .overlay(Capsule().stroke(WafferTheme.border))
         }
         .buttonStyle(.plain)
