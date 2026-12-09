@@ -14,6 +14,7 @@ struct NotificationSettingsView: View {
     @AppStorage(ReminderSetting.newOffersNearby.rawValue) private var newOffersNearby = ReminderSetting.newOffersNearby.defaultValue
     @AppStorage(ReminderSetting.savedBusinesses.rawValue) private var savedBusinesses = ReminderSetting.savedBusinesses.defaultValue
     @AppStorage(ReminderSetting.voucherExpiry.rawValue) private var voucherExpiry = ReminderSetting.voucherExpiry.defaultValue
+    @AppStorage(ReminderSetting.pointsUpdates.rawValue) private var pointsUpdates = ReminderSetting.pointsUpdates.defaultValue
     @AppStorage(ReminderSetting.followedReels.rawValue) private var followedReels = ReminderSetting.followedReels.defaultValue
 
     @State private var permissionDenied = false
@@ -26,6 +27,7 @@ struct NotificationSettingsView: View {
             }
             Section {
                 toggle(.voucherExpiry, isOn: $voucherExpiry)                    // 4
+                toggle(.pointsUpdates, isOn: $pointsUpdates)
             } header: {
                 Text("Rewards")
             }

@@ -174,17 +174,73 @@ struct PriceSummary: Hashable {
     let subtotal: Double
     let offerDiscount: Double
     let voucherDiscount: Double
+    /// Only basket orders delivered to the customer have a fee (F11). Pickup orders: 0.
+    var deliveryFee: Double = 0
 
-    var total: Double { max(0, subtotal - offerDiscount - voucherDiscount) }
+    /// Price of the food after discounts, without the delivery fee.
+    var itemsTotal: Double { max(0, subtotal - offerDiscount - voucherDiscount) }
+    var total: Double { itemsTotal + deliveryFee }
 
     /// Waffer points earned when the order is collected: 10 points per BD 1.
-    var points: Int { Int((total * 10).rounded()) }
+    /// The delivery fee doesn't earn points.
+    var points: Int { Int((itemsTotal * 10).rounded()) }
 
     init(offer: Offer, quantity: Int, voucher: Voucher?) {
         subtotal = offer.originalPrice * Double(quantity)
         offerDiscount = subtotal * Double(offer.discountPercent) / 100
         voucherDiscount = min(voucher?.amount ?? 0, subtotal - offerDiscount)
     }
+
+    /// Prices for a basket order (F11): list prices, what today's offer took off, and the fee.
+    init(lines: [OrderLine], deliveryFee: Double) {
+        subtotal = lines.reduce(0) { $0 + $1.listPrice * Double($1.quantity) }
+        offerDiscount = lines.reduce(0) { $0 + $1.discount }
+        voucherDiscount = 0
+        self.deliveryFee = max(0, deliveryFee)
+    }
+}
+
+// MARK: Basket orders (F11 – Hussain Mohammed)
+
+/// One item in a basket order. It keeps a copy of the item's name, photo and prices, so
+/// the order still shows what was bought if the business later changes its menu.
+struct OrderLine: Identifiable, Hashable {
+    let id: UUID
+    let itemID: UUID
+    let name: String
+    let symbol: String
+    let quantity: Int
+    /// Price of one item before today's offer.
+    let listPrice: Double
+    /// Price of one item paid by the customer (after today's offer, when it applies).
+    let unitPrice: Double
+
+    init(id: UUID = UUID(), itemID: UUID, name: String, symbol: String = "takeoutbag.and.cup.and.straw",
+         quantity: Int, listPrice: Double, unitPrice: Double? = nil) {
+        self.id = id
+        self.itemID = itemID
+        self.name = name
+        self.symbol = symbol
+        self.quantity = max(1, quantity)
+        self.listPrice = listPrice
+        self.unitPrice = min(unitPrice ?? listPrice, listPrice)
+    }
+
+    var total: Double { unitPrice * Double(quantity) }
+    var discount: Double { (listPrice - unitPrice) * Double(quantity) }
+    var text: String { "\(quantity) × \(name)" }
+}
+
+/// How the customer gets the order. Offer orders (screen 3.1) are always pickup.
+enum OrderFulfilment: String, Hashable {
+    case pickup
+    case delivery
+}
+
+/// How the customer pays. Offer orders (screen 3.1) are paid in cash at pickup.
+enum PaymentMethod: String, Hashable {
+    case cash
+    case benefitPay
 }
 
 struct PickupOrder: Identifiable, Hashable {
@@ -204,11 +260,32 @@ struct PickupOrder: Identifiable, Hashable {
     var statusUpdatedAt: Date?
     var rejectionReason: String?
     var voucherReturned = false
+    /// Items of a basket order (F11). Empty for an offer order, which has one item: `offer.itemName`.
+    var lines: [OrderLine] = []
+    var fulfilment: OrderFulfilment = .pickup
+    /// Where a delivery goes. Nil for pickup orders.
+    var deliveryAddress: String?
+    var payment: PaymentMethod = .cash
 
     static let defaultCustomerName = "Waffer customer"
 
     var business: Business { offer.business }
-    var itemLine: String { "\(quantity) × \(offer.itemName)" }
+    var isBasketOrder: Bool { !lines.isEmpty }
+    var isDelivery: Bool { fulfilment == .delivery }
+    /// Paid in the app with BenefitPay, so nothing is due at pickup or delivery.
+    var isPaid: Bool { payment == .benefitPay }
+    var itemCount: Int { isBasketOrder ? lines.reduce(0) { $0 + $1.quantity } : quantity }
+    /// "2 × Chicken machboos tray", or for a basket "2 × Machboos tray, 1 × Luqaimat".
+    var itemLine: String {
+        isBasketOrder ? lines.map(\.text).joined(separator: ", ") : "\(quantity) × \(offer.itemName)"
+    }
+    var itemsLabel: String { itemCount == 1 ? "Item" : "Items" }
+    var fulfilmentLabel: String { isDelivery ? "Delivery" : "Pickup" }
+    /// Label for the amount row: what the customer still has to pay, and where.
+    var paymentLabel: String {
+        if isPaid { return "Paid with BenefitPay" }
+        return isDelivery ? "Pay on delivery" : "Pay at pickup"
+    }
     var pickupTimeText: String { pickupTime.formatted(date: .abbreviated, time: .shortened) }
 
     /// Cancelling is only possible before the seller accepts (screen 3.5, element 6).
