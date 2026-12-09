@@ -302,7 +302,7 @@ struct BannerCarousel: View {
                             .foregroundStyle(WafferTheme.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(WafferTheme.gold, in: .rect(cornerRadius: 6))
+                            .background(Color(hex: 0xB4873A), in: .rect(cornerRadius: 6))
                     }
                     Text("\(offer.title) from \(offer.business.name)")
                         .font(.wafferHeadline(22))
