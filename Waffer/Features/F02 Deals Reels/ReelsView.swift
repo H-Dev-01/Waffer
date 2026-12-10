@@ -16,8 +16,12 @@ struct ReelsView: View {
 
     enum Feed: String, CaseIterable { case forYou = "For you", following = "Following" }
 
-    @State private var feed: Feed = .forYou
+    @State private var feed: Feed
     @State private var currentID: UUID?
+
+    init(feed: Feed = .forYou) {
+        _feed = State(initialValue: feed)
+    }
 
     private var reels: [Reel] { feed == .forYou ? store.forYou : store.following }
 
@@ -27,14 +31,22 @@ struct ReelsView: View {
 
             if feed == .following && store.following.isEmpty {
                 FollowingEmptyState { feed = .forYou }
+                    // 1 For you / Following tabs on a solid bar, so the list
+                    // scrolls under the bar and not through the tabs (bug #83).
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        feedTabs
+                            .frame(maxWidth: .infinity)
+                            .padding(.bottom, 6)
+                            .background(Color.black.ignoresSafeArea(edges: .top))
+                    }
             } else {
                 // 2 Reel video – swipe up for the next reel
                 ReelPager(reels: reels, currentID: $currentID)
                     .ignoresSafeArea(edges: .top)
-            }
 
-            // 1 For you / Following tabs
-            feedTabs
+                // 1 For you / Following tabs over the video
+                feedTabs
+            }
         }
         .toolbar(.hidden, for: .navigationBar)
         .reelsTabBarStyle()
@@ -387,7 +399,7 @@ private struct FollowingEmptyState: View {
                     .foregroundStyle(.white)
                     .frame(width: 72, height: 72)
                     .background(.white.opacity(0.12), in: .circle)
-                    .padding(.top, 70)
+                    .padding(.top, 30)
                     .accessibilityHidden(true)
                 Text("Follow home businesses you love")
                     .font(.title3.weight(.bold))
@@ -406,29 +418,7 @@ private struct FollowingEmptyState: View {
                     .padding(.top, 10)
 
                 ForEach(store.suggestedBusinesses) { business in
-                    HStack(spacing: 12) {
-                        ArtworkView(symbol: business.symbol, cornerRadius: 22, symbolScale: 0.45)
-                            .frame(width: 44, height: 44)
-                            .clipShape(.circle)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(business.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                            Text("\(business.category.rawValue) · \(business.area.name)")
-                                .font(.caption).foregroundStyle(.white.opacity(0.6))
-                        }
-                        Spacer()
-                        Button(store.isFollowing(business) ? "Following" : "Follow") { store.toggleFollow(business) }
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(store.isFollowing(business) ? Color.black : Color.white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(store.isFollowing(business) ? Color.white : .clear, in: .rect(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.8)))
-                            .accessibilityLabel(store.isFollowing(business) ? "Unfollow \(business.name)" : "Follow \(business.name)")
-                    }
-                    .padding(12)
-                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 14))
+                    SuggestionRow(business: business)
                 }
 
                 Button(store.followedBusinessIDs.isEmpty ? "Follow a home business to continue" : "Discover more in For you",
@@ -446,9 +436,84 @@ private struct FollowingEmptyState: View {
     }
 }
 
+/// One business in "Suggested for you" (2.2).
+private struct SuggestionRow: View {
+    @Environment(ReelStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let business: Business
+
+    var body: some View {
+        Group {
+            // At accessibility sizes the row stacks, so the name and
+            // "category · area" wrap by whole words (bug #83).
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 10) {
+                    avatar
+                    names
+                    followButton(fullWidth: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    avatar
+                    names
+                    Spacer(minLength: 0)
+                    followButton(fullWidth: false)
+                }
+            }
+        }
+        .padding(12)
+        .background(.white.opacity(0.08), in: .rect(cornerRadius: 14))
+    }
+
+    private var avatar: some View {
+        ArtworkView(symbol: business.symbol, cornerRadius: 22, symbolScale: 0.45)
+            .frame(width: 44, height: 44)
+            .clipShape(.circle)
+            .accessibilityHidden(true)
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(business.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            Text("\(business.category.rawValue) · \(business.area.name)")
+                .font(.caption).foregroundStyle(.white.opacity(0.6))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func followButton(fullWidth: Bool) -> some View {
+        let following = store.isFollowing(business)
+        return Button { store.toggleFollow(business) } label: {
+            Text(following ? LocalizedStringKey("Following") : "Follow")
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize(horizontal: !fullWidth, vertical: false)
+                .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 44 : nil)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .foregroundStyle(following ? Color.black : Color.white)
+                .background(following ? Color.white : .clear, in: .rect(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.8)))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(following ? "Unfollow \(business.name)" : "Follow \(business.name)")
+    }
+}
+
 #Preview {
     NavigationStack { ReelsView() }
         .environment(ReelStore())
+        .environment(DiscoveryStore())
+        .environment(AppRouter())
+        .environment(ModerationStore())
+}
+
+#Preview("Following, nothing followed") {
+    // A fresh store, so no follows saved by other previews show up here.
+    NavigationStack { ReelsView(feed: .following) }
+        .environment(ReelStore(defaults: UserDefaults(suiteName: "preview.following.\(UUID().uuidString)")!))
         .environment(DiscoveryStore())
         .environment(AppRouter())
         .environment(ModerationStore())
