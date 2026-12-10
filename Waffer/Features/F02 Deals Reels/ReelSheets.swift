@@ -15,6 +15,7 @@ struct CommentsSheet: View {
     @Environment(ReelStore.self) private var store
     @AppStorage("profile.firstName") private var firstName = ""
     @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 34
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let reelID: UUID
 
@@ -56,23 +57,21 @@ struct CommentsSheet: View {
                 }
             }
 
-            // 3–4 Comment field and send
-            HStack(spacing: 10) {
+            // 3–4 Comment field and send. At accessibility text sizes the send
+            // button goes under the field as a full-width button, so the field
+            // keeps the whole width and the icon is never bigger than its
+            // button (bug #85).
+            let composer = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 10))
+            composer {
                 TextField("Add a comment…", text: $text, axis: .vertical)
                     .lineLimit(1...3)
                     .focused($composing)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
                     .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
-                Button(action: send) {
-                    Image(systemName: "paperplane.fill")
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(WafferTheme.red, in: .circle)
-                }
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .opacity(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
-                .accessibilityLabel("Send comment")
+                sendButton
             }
         }
         .padding(16)
@@ -81,6 +80,31 @@ struct CommentsSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
+    }
+
+    private var canSend: Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var sendButton: some View {
+        Button(action: send) {
+            if typeSize.isAccessibilitySize {
+                Label("Send", systemImage: "paperplane.fill")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .padding(.vertical, 8)
+                    .background(WafferTheme.red, in: .capsule)
+            } else {
+                Image(systemName: "paperplane.fill")
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(WafferTheme.red, in: .circle)
+            }
+        }
+        .disabled(!canSend)
+        .opacity(canSend ? 1 : 0.5)
+        .accessibilityLabel("Send comment")
     }
 
     private func send() {
@@ -381,4 +405,14 @@ struct SavedReelPlayerView: View {
             if reelIDs.isEmpty { reelIDs = store.savedReels.map(\.id) }
         }
     }
+}
+
+#Preview("Comments sheet") {
+    // A fresh store, so the preview starts with the sample reels and comments.
+    let store = ReelStore(defaults: UserDefaults(suiteName: "preview.comments.\(UUID().uuidString)")!)
+    Color.black
+        .sheet(isPresented: .constant(true)) {
+            CommentsSheet(reelID: store.forYou[0].id)
+        }
+        .environment(store)
 }
