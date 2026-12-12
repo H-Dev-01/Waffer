@@ -95,12 +95,15 @@ struct PickupQRCode: View {
         }
     }
 
+    /// Created once and reused: a CIContext is expensive to make (review fix).
+    private static let context = CIContext()
+
     private static func makeImage(_ text: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         filter.correctionLevel = "M"
         guard let output = filter.outputImage,
-              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
+              let cgImage = context.createCGImage(output, from: output.extent) else { return nil }
         return UIImage(cgImage: cgImage)
     }
 }
