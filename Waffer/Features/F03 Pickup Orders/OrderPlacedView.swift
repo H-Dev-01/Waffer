@@ -48,8 +48,8 @@ struct OrderPlacedView: View {
     private func header(_ order: PickupOrder) -> some View {
         VStack(spacing: 12) {
             Image(systemName: "checkmark")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(.white)
+                .font(.title.weight(.semibold))
+                .foregroundStyle(WafferTheme.white)
                 .frame(width: 72, height: 72)
                 .background(WafferTheme.red, in: .circle)
                 .accessibilityHidden(true)
@@ -66,7 +66,7 @@ struct OrderPlacedView: View {
         VStack(spacing: 8) {
             Text("Your pickup code").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.gold)
             Text(order.pickupCode.map(String.init).joined(separator: " "))
-                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .font(.wafferNumber(40))
                 .foregroundStyle(WafferTheme.ink)
                 .accessibilityLabel("Pickup code \(order.pickupCode.map(String.init).joined(separator: " "))")
             Text("Show this code when you collect").font(.caption).foregroundStyle(WafferTheme.ink.opacity(0.7))

@@ -38,11 +38,13 @@ struct NotificationSettingsView: View {
                           systemImage: "bell.slash")
                         .font(.footnote)
                         .foregroundStyle(WafferTheme.red)
+                        .listRowBackground(WafferTheme.card)
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }
                     }
+                    .listRowBackground(WafferTheme.card)
                 }
             }
         }
@@ -74,6 +76,7 @@ struct NotificationSettingsView: View {
             }
         }
         .tint(WafferTheme.red)
+        .listRowBackground(WafferTheme.card)
     }
 }
 

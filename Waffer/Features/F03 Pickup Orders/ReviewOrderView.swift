@@ -83,9 +83,12 @@ struct ReviewOrderView: View {
                     }
                 }
                 .font(.subheadline)
+                .lineLimit(1)
+                .fixedSize()   // keep "BD 10.200" on one line next to the stepper
             }
             Spacer(minLength: 0)
             QuantityStepper(value: $quantity, range: 1...maxQuantity)
+                .fixedSize()
         }
         .wafferCard()
     }
@@ -232,7 +235,7 @@ private struct SlotChip: View {
         Button(action: action) {
             Text(slot.isFull ? "\(slot.label) · Full" : slot.label)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? .white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
+                .foregroundStyle(isSelected ? WafferTheme.white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .background(isSelected ? WafferTheme.red : slot.isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
@@ -273,7 +276,7 @@ struct QuantityStepper: View {
             Image(systemName: symbol)
                 .font(.caption.weight(.bold))
                 .frame(width: 28, height: 28)
-                .background(.white, in: .circle)
+                .background(WafferTheme.card, in: .circle)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -296,6 +299,7 @@ private struct VoucherPickerView: View {
                     } label: {
                         row(title: "Don't use a voucher", isSelected: selected == nil)
                     }
+                    .listRowBackground(WafferTheme.card)
                 }
                 Section("Your wallet") {
                     // Keep the chosen voucher in the list even though it's already "in use".
@@ -306,9 +310,12 @@ private struct VoucherPickerView: View {
                         } label: {
                             row(title: voucher.title, isSelected: selected == voucher)
                         }
+                        .listRowBackground(WafferTheme.card)
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(WafferTheme.cream)
             .navigationTitle("Choose a voucher")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

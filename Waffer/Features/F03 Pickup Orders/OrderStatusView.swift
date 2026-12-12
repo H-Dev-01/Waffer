@@ -56,11 +56,12 @@ struct OrderStatusView: View {
             PickupQRCode(text: "WAFFER:\(order.number):\(order.pickupCode)")
                 .frame(width: 92, height: 92)
                 .padding(4)
+                .background(WafferTheme.white, in: .rect(cornerRadius: 8))   // QR stays black on white so it scans in dark mode
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(WafferTheme.border))
             VStack(alignment: .leading, spacing: 4) {
                 Text("Pickup code").font(.subheadline).foregroundStyle(WafferTheme.muted)
                 Text(order.pickupCode)
-                    .font(.system(size: 36, weight: .heavy, design: .rounded))
+                    .font(.wafferNumber(36))
                     .kerning(3)
                 Text("The seller enters this code to hand over your order.")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
