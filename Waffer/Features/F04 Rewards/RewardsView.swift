@@ -383,6 +383,8 @@ struct RewardsView: View {
 
 // MARK: - Membership card (4.1, element 2)
 
+/// Figma "Membership card": brand red with the white five-point band of the Bahrain flag
+/// on the leading edge (left in English, right in Arabic).
 struct MembershipCard: View {
     let points: Int
     let tier: MembershipTier
@@ -391,54 +393,97 @@ struct MembershipCard: View {
     let memberName: String
     let memberNumber: String
 
+    private static let bandWidth: CGFloat = 30
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("WAFFER REWARDS").font(.caption.weight(.bold)).kerning(1.5).foregroundStyle(WafferTheme.star)
                 Spacer()
-                Label(tier.rawValue, systemImage: "star.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(.white.opacity(0.18), in: .capsule)
-                    .overlay(Capsule().stroke(WafferTheme.star, lineWidth: 1))
+                Label {
+                    Text(tier.rawValue).foregroundStyle(WafferTheme.white)
+                } icon: {
+                    Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
+                }
+                .font(.caption.weight(.bold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(.black.opacity(0.15), in: .capsule)
+                .overlay(Capsule().stroke(WafferTheme.star, lineWidth: 1))
             }
-            Text("Points balance").font(.caption).foregroundStyle(.white.opacity(0.8))
+            Text("Points balance").font(.caption).foregroundStyle(WafferTheme.white.opacity(0.85)).padding(.top, 6)
             Text(points.formatted())
                 .font(.system(size: 44, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(WafferTheme.white)
                 .contentTransition(.numericText())
-            ProgressView(value: progress)
-                .tint(.white)
-                .background(.white.opacity(0.25), in: .capsule)
+            // Progress to Gold: white bar on a see-through track, 8 pt high
+            Capsule().fill(WafferTheme.white.opacity(0.25))
+                .frame(height: 8)
+                .overlay(alignment: .leading) {
+                    GeometryReader { geo in
+                        Capsule().fill(WafferTheme.white).frame(width: geo.size.width * min(max(progress, 0), 1))
+                    }
+                }
+                .padding(.top, 6)
+                .accessibilityHidden(true)
             HStack {
                 Text(tier == .gold ? "Gold member" : "\(pointsToGold.formatted()) to Gold")
                 Spacer()
                 Text("Gold at \(MembershipTier.goldThreshold.formatted())")
             }
             .font(.caption)
-            .foregroundStyle(.white.opacity(0.85))
-            Divider().overlay(WafferTheme.star.opacity(0.8))
+            .foregroundStyle(WafferTheme.white.opacity(0.9))
+            Rectangle().fill(WafferTheme.star).frame(height: 1).padding(.vertical, 4)   // gold foil
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Member").font(.caption).foregroundStyle(.white.opacity(0.8))
-                    Text(memberName).font(.headline).foregroundStyle(.white)
+                    Text("Member").font(.caption).foregroundStyle(WafferTheme.white.opacity(0.85))
+                    Text(memberName).font(.headline).foregroundStyle(WafferTheme.white)
                 }
                 Spacer()
-                Text("•••• \(memberNumber)").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.white)
+                Text("•••• \(memberNumber)").font(.system(.subheadline, design: .monospaced)).foregroundStyle(WafferTheme.white)
             }
         }
-        .padding(20)
-        .background(
+        .padding(.vertical, 20)
+        .padding(.leading, Self.bandWidth + 14)
+        .padding(.trailing, 20)
+        .background {
             // Brand red in light and dark mode, darker towards the bottom corner
-            WafferTheme.red.overlay(LinearGradient(colors: [.clear, .black.opacity(0.32)],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing)),
-            in: .rect(cornerRadius: 22))
+            WafferTheme.red
+                .overlay(LinearGradient(colors: [.clear, .black.opacity(0.32)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(alignment: .leading) {
+                    FlagBand().fill(WafferTheme.white).frame(width: Self.bandWidth)
+                }
+                .accessibilityHidden(true)
+        }
+        .clipShape(.rect(cornerRadius: 22))   // the flag band sits inside the rounded card, as in Figma
         .shadow(color: WafferTheme.red.opacity(0.25), radius: 12, y: 6)
         .animation(.snappy, value: points)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// The white band of the Bahrain flag: a solid strip with five points facing into the red.
+/// Mirrored in right-to-left layouts, so the points always face the card's content.
+struct FlagBand: Shape {
+    var points = 5
+
+    func path(in rect: CGRect) -> Path {
+        let base = rect.minX + rect.width * 0.45
+        let step = rect.height / CGFloat(points)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: base, y: rect.minY))
+        for i in 0..<points {
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + step * (CGFloat(i) + 0.5)))
+            path.addLine(to: CGPoint(x: base, y: rect.minY + step * CGFloat(i + 1)))
+        }
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+
+    nonisolated var layoutDirectionBehavior: LayoutDirectionBehavior { .mirrors }
 }
 
 struct WalletRow: View {
