@@ -74,7 +74,6 @@ struct GameView: View {
                 }
                 .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
                 .wafferScreen(campaign.gameType == .spinWheel ? "Spin & win" : "Scratch & win")
-                .navigationBarBackButtonHidden(isPlaying)
                 // 4.9 No Win
                 .alert("No prize this time", isPresented: $showingNoWin) {
                     Button("OK") { resetScratch() }
@@ -137,12 +136,15 @@ struct GameView: View {
         let segmentAngle = 360.0 / Double(segments.count)
         let target = 360 - (Double(index) * segmentAngle + segmentAngle / 2)
         let current = rotation.truncatingRemainder(dividingBy: 360)
+        // Save the prize now, before the wheel turns: leaving the screen mid-spin keeps it.
+        let prize = RewardsStore.voucher(for: outcome, in: campaign)
+        if let prize { orders.addVoucher(prize) }
         isPlaying = true
         withAnimation(.timingCurve(0.15, 0.8, 0.2, 1, duration: 3.2)) {
             rotation += 5 * 360 + (target - current) + Double.random(in: -segmentAngle * 0.3...segmentAngle * 0.3)
         } completion: {
             isPlaying = false
-            finish(outcome, campaign: campaign)
+            if let prize { wonVoucher = prize } else { showingNoWin = true }
         }
     }
 
