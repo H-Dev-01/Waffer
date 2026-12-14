@@ -16,19 +16,19 @@ enum SampleData {
 
     static let ummAli = Business(
         id: .sample(1), name: "Umm Ali's Kitchen", owner: "Umm Ali", category: .homeFood, area: .muharraq,
-        address: "Near Muharraq Souq, Shaikh Hamad Road, Muharraq", latitude: 26.2583, longitude: 50.6125,
+        address: "Near Muharraq Souq, Shaikh Hamad Road, Muharraq", latitude: 26.2505, longitude: 50.6080,
         sinceYear: 2016, rating: 4.9, reviewCount: 1400,
         fulfilment: [.pickup, .delivery, .preOrder], symbol: "fork.knife")
 
     static let baitAlHalwa = Business(
         id: .sample(2), name: "Bait Al Halwa", owner: "Hajji Fatima", category: .sweets, area: .muharraq,
-        address: "Near Arad Fort, Arad, Muharraq", latitude: 26.2449, longitude: 50.6150,
+        address: "Near Arad Fort, Arad, Muharraq", latitude: 26.2524, longitude: 50.6272,
         sinceYear: 2012, rating: 4.8, reviewCount: 960,
         fulfilment: [.pickup, .preOrder], symbol: "shippingbox")
 
     static let lugaimat = Business(
         id: .sample(3), name: "Luqaimat Lulu", owner: "Lulwa", category: .sweets, area: .riffa,
-        address: "Near Riffa Fort, Riffa Al Sharqi, Riffa", latitude: 26.1197, longitude: 50.5560,
+        address: "Near Riffa Fort, Riffa Al Sharqi, Riffa", latitude: 26.1177, longitude: 50.5630,
         sinceYear: 2019, rating: 4.7, reviewCount: 530,
         fulfilment: [.pickup, .delivery], symbol: "birthday.cake")
 
@@ -40,7 +40,7 @@ enum SampleData {
 
     static let saduByFatima = Business(
         id: .sample(5), name: "Sadu by Fatima", owner: "Fatima", category: .crafts, area: .isaTown,
-        address: "Near Isa Town Market, Isa Town", latitude: 26.1733, longitude: 50.5483,
+        address: "Near Isa Town Market, Isa Town", latitude: 26.1702, longitude: 50.5533,
         sinceYear: 2015, rating: 4.9, reviewCount: 220,
         fulfilment: [.pickup, .preOrder], symbol: "bag")
 
@@ -52,13 +52,13 @@ enum SampleData {
 
     static let saffronBreakfast = Business(
         id: .sample(7), name: "Saffron Breakfast", owner: "Umm Hasan", category: .breakfast, area: .sitra,
-        address: "Near Sitra Mall, Sitra", latitude: 26.1531, longitude: 50.6137,
+        address: "Near Sitra Mall, Sitra", latitude: 26.1693, longitude: 50.6009,
         sinceYear: 2021, rating: 4.5, reviewCount: 140,
         fulfilment: [.pickup, .delivery], symbol: "cup.and.saucer")
 
     static let ranginaHouse = Business(
         id: .sample(8), name: "Rangina House", owner: "Zainab", category: .sweets, area: .isaTown,
-        address: "Near Isa Town Sports City, Isa Town", latitude: 26.1650, longitude: 50.5470,
+        address: "Near Isa Town Sports City, Isa Town", latitude: 26.1749, longitude: 50.5488,
         sinceYear: 2020, rating: 4.6, reviewCount: 190,
         fulfilment: [.pickup], symbol: "takeoutbag.and.cup.and.straw")
 
