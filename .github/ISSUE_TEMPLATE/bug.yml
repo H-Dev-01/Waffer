@@ -1,0 +1,49 @@
+name: Bug report
+description: Something doesn't work as the task or design document describes.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: feature
+    attributes:
+      label: Feature and task
+      placeholder: "F03 · #23 Place order"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+      value: |
+        **Expected:**
+        **Actual:**
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Blocker (a journey can't be finished)
+        - Major (wrong result, there is a workaround)
+        - Minor (visual or wording)
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build and simulator
+      placeholder: "main @ 9cc218a · iPhone 18 Pro (iOS 27) · dark mode"
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or recording
