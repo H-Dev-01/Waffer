@@ -123,7 +123,7 @@ struct OrderQueueView: View {
             Spacer(minLength: 8)
             if order.status.isActive {
                 let minutes = max(0, Int(now.timeIntervalSince(order.placedAt) / 60))
-                Label(minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h", systemImage: "clock")
+                Label(WaitingTime.text(minutes), systemImage: "clock")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(minutes >= 10 && order.status == .placed ? WafferTheme.red : WafferTheme.gold)
                     .padding(.horizontal, 10)
@@ -155,8 +155,17 @@ struct OrderQueueView: View {
         case .new: "New pickup orders appear here with a waiting timer."
         case .accepted: "Orders you accept move here while you prepare them."
         case .ready: "Mark an order ready when it can be collected."
-        case .done: "Collected and rejected orders are kept here."
+        case .done: "Collected, rejected and cancelled orders are kept here."
         }
+    }
+}
+
+/// Waiting time as the queue and the order screen show it: "25 min", "1 h 25 min", "2 h".
+enum WaitingTime {
+    static func text(_ minutes: Int) -> String {
+        guard minutes >= 60 else { return "\(minutes) min" }
+        let rest = minutes % 60
+        return rest == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(rest) min"
     }
 }
 

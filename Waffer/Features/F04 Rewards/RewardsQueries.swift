@@ -16,9 +16,10 @@ extension OrderStore {
             .sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
     }
 
-    /// F09: the seller's incoming and past pickup orders.
+    /// F09: the seller's incoming and past pickup orders, including ones the customer cancelled
+    /// (they move to Done, so an order the seller saw doesn't just vanish).
     func merchantOrders(for business: Business) -> [PickupOrder] {
-        orders.filter { $0.business.id == business.id && $0.status != .cancelled }
+        orders.filter { $0.business.id == business.id }
     }
 }
 

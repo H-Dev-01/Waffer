@@ -88,9 +88,11 @@ struct MerchantOrderDetailView: View {
             DetailRow(label: "Customer", value: order.customerName)
             DetailRow(label: "Pickup", value: order.friendlyPickupTime)
             if order.status.isActive {
-                let minutes = max(0, Int(Date.now.timeIntervalSince(order.placedAt) / 60))
-                DetailRow(label: "Waiting", value: minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min",
-                          valueColor: WafferTheme.gold)
+                // Counts up while the screen is open, like the queue.
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    let minutes = max(0, Int(context.date.timeIntervalSince(order.placedAt) / 60))
+                    DetailRow(label: "Waiting", value: WaitingTime.text(minutes), valueColor: WafferTheme.gold)
+                }
             }
             if let reason = order.rejectionReason, order.status == .rejected {
                 DetailRow(label: "Reason", value: reason, valueColor: WafferTheme.red)
