@@ -195,6 +195,8 @@ final class RewardsStore {
         playsToday[campaign.id] = (now, campaign.playsPerUserPerDay - used + 1)
 
         guard campaign.issued < campaign.winnersCap else { return .tryAgain }
+        // A prize is a share of the linked offer's price: with no price there's nothing to win.
+        guard campaign.linkedOfferPrice > 0 else { return .tryAgain }
         let prizes = campaign.prizePercents
         let roll = Double.random(in: 0..<1)
         // 40% chance to win; among wins: smallest 55%, middle 30%, top 15%.
@@ -209,7 +211,7 @@ final class RewardsStore {
 
     /// The voucher saved to the wallet after a win, valid 7 days (or until the campaign's validity).
     static func voucher(for outcome: GameOutcome, in campaign: RewardCampaign, now: Date = .now) -> Voucher? {
-        guard case .prize(let percent) = outcome else { return nil }
+        guard case .prize(let percent) = outcome, campaign.linkedOfferPrice > 0 else { return nil }
         let sevenDays = Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now
         let businessName = campaign.business?.name ?? "the business"
         let title = percent == 100

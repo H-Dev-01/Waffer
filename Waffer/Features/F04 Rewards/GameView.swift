@@ -23,6 +23,7 @@ struct GameView: View {
     @State private var showingNoWin = false          // 4.9
     @State private var scratchOutcome: GameOutcome?
     @State private var scratchRevealed = false
+    @State private var scratchPrize: Voucher?        // saved when the card is drawn
 
     /// The campaign with its business filled in (the seller's own campaigns have none).
     private var campaign: RewardCampaign? {
@@ -90,7 +91,7 @@ struct GameView: View {
                     }
                 }
                 .onChange(of: scratchRevealed) { _, revealed in
-                    if revealed, let outcome = scratchOutcome { finish(outcome, campaign: campaign) }
+                    if revealed, scratchOutcome != nil { showResult(scratchPrize) }
                 }
             } else {
                 ContentUnavailableView("Game not found", systemImage: "gift").foregroundStyle(WafferTheme.ink).wafferScreen("Play & win")
@@ -100,7 +101,7 @@ struct GameView: View {
 
     private func rulesBox(_ campaign: RewardCampaign) -> some View {
         Label {
-            Text("One \(campaign.gameType == .spinWheel ? "spin" : "card") uses one play. Prizes are set by \(campaign.business?.name ?? "the business") and are valid for 7 days on pickup orders there.")
+            Text("One \(campaign.gameType == .spinWheel ? "spin" : "card") uses one play. Prizes are set by \(campaign.business?.name ?? "the business") and are valid \(Self.validityText(campaign)) on pickup orders there.")
                 .font(.subheadline)
         } icon: {
             Image(systemName: "exclamationmark.circle").foregroundStyle(WafferTheme.muted)
@@ -108,6 +109,14 @@ struct GameView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
+    }
+
+    /// A prize lasts 7 days, or until the campaign's validity ends if that comes first.
+    static func validityText(_ campaign: RewardCampaign, now: Date = .now) -> String {
+        let sevenDays = Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now
+        return campaign.endOfValidity < sevenDays
+            ? "until \(campaign.endOfValidity.formatted(.dateTime.day().month(.abbreviated)))"
+            : "for 7 days"
     }
 
     private func buttonTitle(_ campaign: RewardCampaign) -> String {
@@ -122,9 +131,13 @@ struct GameView: View {
         guard let outcome = rewards.play(campaign) else { return }
         // The play counts for the campaign's statistics (F10) whatever the result.
         campaigns.recordPlay(campaignID: campaign.id, won: outcome != .tryAgain)
+        // Save the prize as soon as the play is used, so leaving the screen never loses it.
+        let prize = RewardsStore.voucher(for: outcome, in: campaign)
+        if let prize { orders.addVoucher(prize) }
 
         if campaign.gameType == .scratchCard {
             scratchRevealed = false
+            scratchPrize = prize
             scratchOutcome = outcome
             return
         }
@@ -136,29 +149,23 @@ struct GameView: View {
         let segmentAngle = 360.0 / Double(segments.count)
         let target = 360 - (Double(index) * segmentAngle + segmentAngle / 2)
         let current = rotation.truncatingRemainder(dividingBy: 360)
-        // Save the prize now, before the wheel turns: leaving the screen mid-spin keeps it.
-        let prize = RewardsStore.voucher(for: outcome, in: campaign)
-        if let prize { orders.addVoucher(prize) }
         isPlaying = true
         withAnimation(.timingCurve(0.15, 0.8, 0.2, 1, duration: 3.2)) {
             rotation += 5 * 360 + (target - current) + Double.random(in: -segmentAngle * 0.3...segmentAngle * 0.3)
         } completion: {
             isPlaying = false
-            if let prize { wonVoucher = prize } else { showingNoWin = true }
+            showResult(prize)
         }
     }
 
-    private func finish(_ outcome: GameOutcome, campaign: RewardCampaign) {
-        if let voucher = RewardsStore.voucher(for: outcome, in: campaign) {
-            orders.addVoucher(voucher)          // already saved in the wallet (4.8)
-            wonVoucher = voucher
-        } else {
-            showingNoWin = true
-        }
+    /// 4.8 Result or 4.9 No Win. The prize is already in the wallet.
+    private func showResult(_ prize: Voucher?) {
+        if let prize { wonVoucher = prize } else { showingNoWin = true }
     }
 
     private func resetScratch() {
         scratchOutcome = nil
+        scratchPrize = nil
         scratchRevealed = false
     }
 }
