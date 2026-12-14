@@ -24,6 +24,20 @@ enum OrderStatus: String, CaseIterable, Hashable {
 
     var isActive: Bool { self == .placed || self == .accepted || self == .ready }
 
+    /// Allowed status changes (review fix): Placed → Accepted, Rejected or Cancelled;
+    /// Accepted → Ready or Rejected; Ready → Collected. Collected, Rejected and
+    /// Cancelled are final.
+    func canChange(to next: OrderStatus) -> Bool {
+        switch (self, next) {
+        case (.placed, .accepted), (.placed, .rejected), (.placed, .cancelled),
+             (.accepted, .ready), (.accepted, .rejected),
+             (.ready, .collected):
+            true
+        default:
+            false
+        }
+    }
+
     /// Badge colours from the My Orders screen in the final prototype.
     var badgeForeground: Color {
         switch self {
@@ -71,6 +85,11 @@ struct PickupSlot: Identifiable, Hashable {
     var isFull: Bool
 
     var label: String { time.formatted(date: .omitted, time: .shortened) }
+
+    /// A slot is the same slot whether or not it has filled up since it was picked,
+    /// so equality and hashing use the time only (review fix).
+    static func == (lhs: PickupSlot, rhs: PickupSlot) -> Bool { lhs.time == rhs.time }
+    func hash(into hasher: inout Hasher) { hasher.combine(time) }
 }
 
 /// A voucher from the customer's wallet (won in F04 – Mini-Game and Rewards).
