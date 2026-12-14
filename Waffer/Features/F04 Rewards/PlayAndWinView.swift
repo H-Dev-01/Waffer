@@ -111,7 +111,7 @@ private struct CampaignPlayCard: View {
             }
         }
         .padding(14)
-        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         .opacity(state.isLocked ? 0.55 : 1)
         .accessibilityElement(children: .combine)

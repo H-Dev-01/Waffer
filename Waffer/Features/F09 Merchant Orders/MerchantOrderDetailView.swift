@@ -110,7 +110,7 @@ struct MerchantOrderDetailView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(WafferTheme.ink)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(.white, in: .rect(cornerRadius: 14))
+                    .background(WafferTheme.card, in: .rect(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
                 Button("Accept") {                                           // 6
                     orders.updateStatus(orderID: order.id, to: .accepted)
@@ -157,7 +157,7 @@ struct MerchantOrderDetailView: View {
                 .focused($codeFocused)
                 .padding(.horizontal, 14)
                 .frame(height: 56)
-                .background(.white, in: .rect(cornerRadius: 12))
+                .background(WafferTheme.card, in: .rect(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12)
                     .stroke(codeError != nil ? WafferTheme.red : (codeFocused ? WafferTheme.red : WafferTheme.border),
                             lineWidth: codeFocused || codeError != nil ? 1.5 : 1))
@@ -254,7 +254,7 @@ struct RejectReasonSheet: View {
                         if index < reasons.count - 1 { Divider() }
                     }
                 }
-                .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                 .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
 
                 if choice == "Other" {

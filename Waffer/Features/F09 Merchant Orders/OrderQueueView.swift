@@ -74,7 +74,7 @@ struct OrderQueueView: View {
                                 if index < shown.count - 1 { Divider() }
                             }
                         }
-                        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
                     }
 

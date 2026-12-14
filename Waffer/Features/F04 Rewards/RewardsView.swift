@@ -119,7 +119,7 @@ struct RewardsView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .background(.white, in: .rect(cornerRadius: 14))
+        .background(WafferTheme.card, in: .rect(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
     }
 
@@ -267,7 +267,7 @@ struct RewardsView: View {
             .accessibilityHint(rewards.canAfford(item) ? "" : "Not enough points yet")
         }
         .padding(10)
-        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
     }
 
@@ -338,7 +338,7 @@ struct RewardsView: View {
                     if index < ways.count - 1 { Divider() }
                 }
             }
-            .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+            .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         }
     }
@@ -374,7 +374,7 @@ struct RewardsView: View {
                         if index < recent.count - 1 { Divider() }
                     }
                 }
-                .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                 .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
             }
         }
@@ -394,7 +394,7 @@ struct MembershipCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("WAFFER REWARDS").font(.caption.weight(.bold)).kerning(1.5).foregroundStyle(Color(hex: 0xF2D79B))
+                Text("WAFFER REWARDS").font(.caption.weight(.bold)).kerning(1.5).foregroundStyle(WafferTheme.star)
                 Spacer()
                 Label(tier.rawValue, systemImage: "star.fill")
                     .font(.caption.weight(.bold))
@@ -402,7 +402,7 @@ struct MembershipCard: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(.white.opacity(0.18), in: .capsule)
-                    .overlay(Capsule().stroke(Color(hex: 0xF2D79B), lineWidth: 1))
+                    .overlay(Capsule().stroke(WafferTheme.star, lineWidth: 1))
             }
             Text("Points balance").font(.caption).foregroundStyle(.white.opacity(0.8))
             Text(points.formatted())
@@ -419,7 +419,7 @@ struct MembershipCard: View {
             }
             .font(.caption)
             .foregroundStyle(.white.opacity(0.85))
-            Divider().overlay(Color(hex: 0xF2D79B).opacity(0.6))
+            Divider().overlay(WafferTheme.star.opacity(0.8))
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Member").font(.caption).foregroundStyle(.white.opacity(0.8))
@@ -431,8 +431,9 @@ struct MembershipCard: View {
         }
         .padding(20)
         .background(
-            LinearGradient(colors: [Color(hex: 0xCE1126), Color(hex: 0x8E0C1C)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            // Brand red in light and dark mode, darker towards the bottom corner
+            WafferTheme.red.overlay(LinearGradient(colors: [.clear, .black.opacity(0.32)],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing)),
             in: .rect(cornerRadius: 22))
         .shadow(color: WafferTheme.red.opacity(0.25), radius: 12, y: 6)
         .animation(.snappy, value: points)

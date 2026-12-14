@@ -169,8 +169,8 @@ struct SpinWheel: View {
 
     private func fill(_ index: Int) -> Color {
         switch segments[index] {
-        case .tryAgain: index % 4 == 1 ? WafferTheme.beige : .white
-        case .prize(let percent): percent >= 20 || percent == 100 ? WafferTheme.red : Color(hex: 0xB8893A)
+        case .tryAgain: index % 4 == 1 ? WafferTheme.beige : WafferTheme.card
+        case .prize(let percent): percent >= 20 || percent == 100 ? WafferTheme.red : WafferTheme.gold
         }
     }
 
@@ -194,7 +194,7 @@ struct SpinWheel: View {
                 }
                 Circle().stroke(WafferTheme.ink, lineWidth: 5)
                 Circle().fill(WafferTheme.ink).frame(width: 40, height: 40)
-                Circle().fill(Color(hex: 0xB8893A)).frame(width: 18, height: 18)
+                Circle().fill(WafferTheme.gold).frame(width: 18, height: 18)
             }
             .frame(width: 260, height: 260)
             .rotationEffect(.degrees(rotation))
@@ -249,7 +249,7 @@ struct ScratchCard: View {
             if !isRevealed {
                 Canvas { context, size in
                     context.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 18),
-                                 with: .linearGradient(Gradient(colors: [Color(hex: 0xB8893A), Color(hex: 0xE3C277)]),
+                                 with: .linearGradient(Gradient(colors: [WafferTheme.gold, WafferTheme.star]),
                                                        startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
                     context.blendMode = .clear
                     for point in points {

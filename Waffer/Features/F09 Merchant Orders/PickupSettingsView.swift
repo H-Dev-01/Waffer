@@ -79,7 +79,7 @@ struct PickupSettingsView: View {
                                 if index < binding.wrappedValue.hours.count - 1 { Divider() }
                             }
                         }
-                        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius)
                             .stroke(showErrors && errors[.hours] != nil ? WafferTheme.red : WafferTheme.border))
                         if showErrors, let message = errors[.hours] { ErrorText(message) }

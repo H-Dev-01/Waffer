@@ -31,7 +31,7 @@ struct VoucherCodeSheet: View {
             PickupQRCode(text: voucher.code)
                 .frame(width: 150, height: 150)
                 .padding(8)
-                .background(.white, in: .rect(cornerRadius: 12))
+                .background(.white, in: .rect(cornerRadius: 12))   // stays white so the QR code scans
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(WafferTheme.border))
                 .opacity(isUsed ? 0.3 : 1)
                 .overlay {
@@ -169,7 +169,7 @@ struct MembershipTiersSheet: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(.white, in: .rect(cornerRadius: 14))
+        .background(WafferTheme.card, in: .rect(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(isCurrent ? WafferTheme.red : WafferTheme.border,
                                                            lineWidth: isCurrent ? 1.5 : 1))
         .accessibilityElement(children: .combine)
@@ -191,7 +191,7 @@ struct MemberCodeSheet: View {
             PickupQRCode(text: "WAFFER-MEMBER-\(rewards.memberNumber)")
                 .frame(width: 170, height: 170)
                 .padding(8)
-                .background(.white, in: .rect(cornerRadius: 12))
+                .background(.white, in: .rect(cornerRadius: 12))   // stays white so the QR code scans
             Text("WFR-M-\(rewards.memberNumber)").font(.system(.title3, design: .monospaced).weight(.bold))
             Button("Done") { dismiss() }.buttonStyle(.wafferPrimary)
         }
