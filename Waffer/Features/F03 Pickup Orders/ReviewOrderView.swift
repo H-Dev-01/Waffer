@@ -83,9 +83,12 @@ struct ReviewOrderView: View {
                     }
                 }
                 .font(.subheadline)
+                .lineLimit(1)
+                .fixedSize()   // keep "BD 10.200" on one line next to the stepper
             }
             Spacer(minLength: 0)
             QuantityStepper(value: $quantity, range: 1...maxQuantity)
+                .fixedSize()
         }
         .wafferCard()
     }
@@ -94,11 +97,18 @@ struct ReviewOrderView: View {
 
     private var pickupTimeSection: some View {
         VStack(spacing: 10) {
-            Text("Pickup time · Today").sectionLabel()
+            Text("Pickup time · \(slotDayLabel)").sectionLabel()
+            if slots.isEmpty {
+                Text("No pickup times are left before this offer ends.")
+                    .font(.subheadline)
+                    .foregroundStyle(WafferTheme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(slots) { slot in
-                        SlotChip(slot: slot, isSelected: slot == selectedSlot) {
+                        SlotChip(slot: slot, isSelected: slot == selectedSlot,
+                                 dayTag: dayTag(for: slot)) {
                             if slot.isFull {
                                 unavailableSlot = slot
                             } else {
@@ -109,6 +119,22 @@ struct ReviewOrderView: View {
                 }
             }
         }
+    }
+
+    /// "Tomorrow" on a chip whose slot falls on a later day than the section label, e.g. the
+    /// 12:00 AM and 12:30 AM slots offered between 10 and 11 PM (re-review nit).
+    private func dayTag(for slot: PickupSlot) -> String? {
+        guard let first = slots.first?.time,
+              !Calendar.current.isDate(slot.time, inSameDayAs: first) else { return nil }
+        return Calendar.current.isDateInTomorrow(slot.time) ? "Tomorrow" : slot.time.formatted(.dateTime.weekday(.abbreviated))
+    }
+
+    /// "Today", or "Tomorrow" late in the evening when the next slots fall after midnight.
+    private var slotDayLabel: String {
+        guard let first = slots.first?.time else { return "Today" }
+        if Calendar.current.isDateInToday(first) { return "Today" }
+        if Calendar.current.isDateInTomorrow(first) { return "Tomorrow" }
+        return first.formatted(.dateTime.weekday(.wide))
     }
 
     // MARK: 5 Pickup location
@@ -200,7 +226,7 @@ struct ReviewOrderView: View {
     // MARK: Actions
 
     private func loadSlots() {
-        slots = store.slots(for: offer.business)
+        slots = store.slots(for: offer)
         if let selected = selectedSlot, slots.first(where: { $0 == selected })?.isFull != false {
             selectedSlot = nil
         }
@@ -215,6 +241,12 @@ struct ReviewOrderView: View {
             router.reset(to: [.orderPlaced(order.id)])
         } catch PlaceOrderError.slotFull {
             unavailableSlot = slot
+        } catch PlaceOrderError.slotExpired {
+            loadSlots()
+            errorMessage = PlaceOrderError.slotExpired.recoverySuggestion
+        } catch PlaceOrderError.voucherUnavailable {
+            selectedVoucher = nil
+            errorMessage = PlaceOrderError.voucherUnavailable.recoverySuggestion
         } catch {
             errorMessage = (error as? LocalizedError)?.recoverySuggestion ?? error.localizedDescription
         }
@@ -226,20 +258,29 @@ struct ReviewOrderView: View {
 private struct SlotChip: View {
     let slot: PickupSlot
     let isSelected: Bool
+    /// "Tomorrow" when the slot falls after midnight; nil for the same day as the section.
+    var dayTag: String?
     let action: () -> Void
+
+    private var title: String {
+        var parts = [slot.label]
+        if let dayTag { parts.append(dayTag) }
+        if slot.isFull { parts.append("Full") }
+        return parts.joined(separator: " · ")
+    }
 
     var body: some View {
         Button(action: action) {
-            Text(slot.isFull ? "\(slot.label) · Full" : slot.label)
+            Text(title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? .white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
+                .foregroundStyle(isSelected ? WafferTheme.white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .background(isSelected ? WafferTheme.red : slot.isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
                             in: .capsule)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(slot.isFull ? "\(slot.label), full" : slot.label)
+        .accessibilityLabel(title.replacingOccurrences(of: " · ", with: ", "))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -273,7 +314,7 @@ struct QuantityStepper: View {
             Image(systemName: symbol)
                 .font(.caption.weight(.bold))
                 .frame(width: 28, height: 28)
-                .background(.white, in: .circle)
+                .background(WafferTheme.card, in: .circle)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -296,6 +337,7 @@ private struct VoucherPickerView: View {
                     } label: {
                         row(title: "Don't use a voucher", isSelected: selected == nil)
                     }
+                    .listRowBackground(WafferTheme.card)
                 }
                 Section("Your wallet") {
                     // Keep the chosen voucher in the list even though it's already "in use".
@@ -306,9 +348,12 @@ private struct VoucherPickerView: View {
                         } label: {
                             row(title: voucher.title, isSelected: selected == voucher)
                         }
+                        .listRowBackground(WafferTheme.card)
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(WafferTheme.cream)
             .navigationTitle("Choose a voucher")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

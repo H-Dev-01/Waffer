@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Sprint plan
+    url: https://github.com/H-Dev-01/Waffer/blob/main/docs/sprint-plan.md
+    about: Sprints, sizes, owners and dependencies for every task.
+  - name: Project board
+    url: https://github.com/users/H-Dev-01/projects/11
+    about: The Waffer board with every card by sprint and status.

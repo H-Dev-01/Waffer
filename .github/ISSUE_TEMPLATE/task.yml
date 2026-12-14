@@ -1,0 +1,110 @@
+name: Task
+description: A development task for one feature in a sprint (requirements, test guide and checklist).
+title: "[Fxx] "
+labels: ["type: feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One card = one piece of work that fits inside a sprint. Assign the **developer**; mention the **tester** and **reviewer** below.
+        Add the card to the **Waffer** project, set the **Sprint** milestone and a **size** label, and link anything it depends on under *Relationships → Blocked by*.
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Feature
+      options:
+        - F01 Deals Browsing, Search, Filters and Offer Details
+        - F02 Deals Reels Viewing and Linked-Offer Navigation
+        - F03 Customer Pickup Order Placement and Status
+        - F04 Mini-Game and Reward Claim/Redemption
+        - F05 Merchant Offer and Promotional-Media Management
+        - F06 Nearby-Deals Map and List (advanced)
+        - F07 Administrator Listing Review and Report Handling
+        - F08 Saved Offers and Expiry Visibility
+        - F09 Merchant Pickup Order Queue and Status Updates
+        - F10 Merchant Reward Campaign and Eligibility Settings
+        - Setup / shared
+        - Integration and release
+    validations:
+      required: true
+  - type: dropdown
+    id: sprint
+    attributes:
+      label: Sprint
+      options:
+        - "Sprint 1 (21–27 Nov)"
+        - "Sprint 2 (28 Nov–4 Dec)"
+        - "Sprint 3 (5–11 Dec)"
+        - "Sprint 4 (12–18 Dec)"
+        - "Sprint 5 (19–25 Dec)"
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      description: "XS ≈ 1 pt (under 2 h) · S ≈ 2 pt (half a day) · M ≈ 3 pt (1 day) · L ≈ 5 pt (2–3 days) · XL ≈ 8 pt (most of the sprint)"
+      options: ["XS (1 pt)", "S (2 pt)", "M (3 pt)", "L (5 pt)", "XL (8 pt)"]
+    validations:
+      required: true
+  - type: input
+    id: roles
+    attributes:
+      label: Developer · Tester · Reviewer
+      description: From the design document's feature table. Nobody tests or reviews their own work.
+      placeholder: "Developer @name · Tester @name · Reviewer @name"
+    validations:
+      required: true
+  - type: input
+    id: mockups
+    attributes:
+      label: Mockups / Figma frames
+      placeholder: "Design document 1.1–1.2 · Figma: Home_Ali_202303526"
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+      description: What has to be built, taken from the feature's sub-tasks in the design document.
+      placeholder: |
+        - Show …
+        - When the user taps …, …
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Each line must be checkable by the tester.
+      value: |
+        - [ ] Matches the mockup / Figma frame
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: test-guide
+    attributes:
+      label: Test guide
+      description: Steps the tester follows on the simulator, with the expected result.
+      value: |
+        1. Build and run `main` on an iPhone simulator
+        2.
+        **Expected:**
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Cards this one needs first (also add them under Relationships → Blocked by).
+      placeholder: "Blocked by #12, #15 · None"
+  - type: checkboxes
+    id: dod
+    attributes:
+      label: Definition of done
+      options:
+        - label: Built on a feature branch and opened as a PR with the PR template
+        - label: Builds with no errors or new warnings
+        - label: Matches the Figma frame in light and dark mode
+        - label: VoiceOver labels on icons and controls; works with large text
+        - label: Tester followed the test guide and approved
+        - label: Reviewer approved the code and the PR was merged
