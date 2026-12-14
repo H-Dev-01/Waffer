@@ -167,7 +167,7 @@ struct RewardsView: View {
             .accessibilityElement()
             .accessibilityLabel("\(completed) of 7 days checked in")
 
-            Button(checkedIn ? "Checked in · come back tomorrow" : "Check in today · +\(today == 7 ? RewardsStore.checkInPoints + RewardsStore.streakBonus : RewardsStore.checkInPoints)") {
+            Button(checkedIn ? "Checked in · come back tomorrow" : "Check in today · +\(rewards.earned(today == 7 ? RewardsStore.checkInPoints + RewardsStore.streakBonus : RewardsStore.checkInPoints))") {
                 let earned = rewards.checkIn()
                 if earned > 0 { checkInMessage = "+\(earned) points added" }
             }

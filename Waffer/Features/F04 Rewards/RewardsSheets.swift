@@ -135,11 +135,11 @@ struct MembershipTiersSheet: View {
                 tierCard(.gold)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(rewards.points.formatted()) of \(MembershipTier.goldThreshold.formatted()) points to Gold")
+                Text("\(rewards.lifetimePoints.formatted()) of \(MembershipTier.goldThreshold.formatted()) points earned for Gold")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
                 CapProgressBar(progress: rewards.progressToGold)
             }
-            Text("Your tier is based on your points balance. Earn points on every pickup order (10 per BD 1), daily check-ins and promo codes.")
+            Text("Your tier is based on all the points you've earned, so spending points never lowers it. Earn points on every pickup order (10 per BD 1), daily check-ins and promo codes. Gold members earn 1.5× points.")
                 .font(.caption).foregroundStyle(WafferTheme.muted)
             Button("Got it") { dismiss() }
                 .buttonStyle(.wafferPrimary)

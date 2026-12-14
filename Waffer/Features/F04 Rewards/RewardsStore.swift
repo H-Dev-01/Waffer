@@ -59,7 +59,9 @@ enum GameOutcome: Hashable {
 
 @Observable
 final class RewardsStore {
-    private(set) var points: Int
+    private(set) var points: Int                // balance to spend
+    /// Every point ever earned. Spending doesn't lower it, so redeeming can't drop a Gold member to Silver.
+    private(set) var lifetimePoints: Int
     private(set) var activity: [RewardsActivity] = []
     let memberNumber: String
 
@@ -78,8 +80,10 @@ final class RewardsStore {
     let catalogue: [CatalogueVoucher]
 
     init(points: Int = 2450, streak: Int = 3, lastCheckIn: Date? = Calendar.current.date(byAdding: .day, value: -1, to: .now),
-         memberNumber: String = "2047", catalogue: [CatalogueVoucher] = RewardsStore.sampleCatalogue()) {
+         memberNumber: String = "2047", catalogue: [CatalogueVoucher] = RewardsStore.sampleCatalogue(),
+         lifetimePoints: Int? = nil) {
         self.points = points
+        self.lifetimePoints = lifetimePoints ?? points
         self.streak = streak
         self.lastCheckIn = lastCheckIn
         self.memberNumber = memberNumber
@@ -90,16 +94,29 @@ final class RewardsStore {
 
     // MARK: Tier
 
-    var tier: MembershipTier { points >= MembershipTier.goldThreshold ? .gold : .silver }
-    var pointsToGold: Int { max(0, MembershipTier.goldThreshold - points) }
-    var progressToGold: Double { min(1, Double(points) / Double(MembershipTier.goldThreshold)) }
+    var tier: MembershipTier { lifetimePoints >= MembershipTier.goldThreshold ? .gold : .silver }
+    var pointsToGold: Int { max(0, MembershipTier.goldThreshold - lifetimePoints) }
+    var progressToGold: Double { min(1, Double(lifetimePoints) / Double(MembershipTier.goldThreshold)) }
+
+    /// Gold members earn 1.5× points everywhere (the Gold benefit in 4.1).
+    static let goldMultiplier = 1.5
+
+    /// The points a customer at their current tier gets for `base` points.
+    func earned(_ base: Int) -> Int {
+        tier == .gold ? Int((Double(base) * Self.goldMultiplier).rounded()) : base
+    }
 
     // MARK: Points
 
-    func addPoints(_ amount: Int, reason: String) {
-        guard amount > 0 else { return }
-        points += amount
-        activity.insert(RewardsActivity(title: reason, points: amount, date: .now), at: 0)
+    /// Adds `amount` points, 1.5× for Gold members, and returns what was added.
+    @discardableResult
+    func addPoints(_ amount: Int, reason: String) -> Int {
+        guard amount > 0 else { return 0 }
+        let added = earned(amount)
+        points += added
+        lifetimePoints += added
+        activity.insert(RewardsActivity(title: reason, points: added, date: .now), at: 0)
+        return added
     }
 
     // MARK: Daily check-in
@@ -132,10 +149,9 @@ final class RewardsStore {
         guard !hasCheckedInToday(now: now) else { return 0 }
         streak = currentStreakDay(now: now)
         lastCheckIn = now
-        var earned = Self.checkInPoints
-        if streak == 7 { earned += Self.streakBonus }
-        addPoints(earned, reason: streak == 7 ? "Daily check-in · 7-day bonus" : "Daily check-in")
-        return earned
+        var base = Self.checkInPoints
+        if streak == 7 { base += Self.streakBonus }
+        return addPoints(base, reason: streak == 7 ? "Daily check-in · 7-day bonus" : "Daily check-in")
     }
 
     // MARK: Redeem points (4.2 – 4.5)
@@ -164,8 +180,7 @@ final class RewardsStore {
         guard let value = codes[normalised] else { return .invalid }
         guard !usedPromoCodes.contains(normalised) else { return .alreadyUsed }
         usedPromoCodes.insert(normalised)
-        addPoints(value, reason: "Promo code \(normalised)")
-        return .added(value)
+        return .added(addPoints(value, reason: "Promo code \(normalised)"))
     }
 
     // MARK: Play & Win (4.6 – 4.9)
