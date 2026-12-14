@@ -21,7 +21,10 @@ struct OpeningHours: Identifiable, Hashable {
     var weekdays: Set<Int>         // Calendar weekday numbers: 1 = Sunday … 7 = Saturday
     var isOpen = true
     var opensAt: Int               // e.g. 600 = 10:00 AM
-    var closesAt: Int              // e.g. 1380 = 11:00 PM
+    var closesAt: Int              // e.g. 1380 = 11:00 PM; 0 = midnight
+
+    /// Closing time in minutes after midnight; a midnight close (00:00) counts as the end of the day.
+    var closingMinute: Int { closesAt == 0 ? 24 * 60 : closesAt }
 
     func timeText(_ minutes: Int) -> String {
         var components = DateComponents()
@@ -31,7 +34,7 @@ struct OpeningHours: Identifiable, Hashable {
         return date.formatted(date: .omitted, time: .shortened)
     }
 
-    var summary: String { isOpen ? "\(timeText(opensAt)) – \(timeText(closesAt))" : "Closed" }
+    var summary: String { isOpen ? "\(timeText(opensAt)) – \(timeText(closingMinute))" : "Closed" }
 }
 
 struct PickupSettings: Hashable {
@@ -68,10 +71,11 @@ struct PickupSettings: Hashable {
         let startOfDay = calendar.startOfDay(for: now)
         let minutesNow = Int(now.timeIntervalSince(startOfDay) / 60)
         let earliest = max(today.opensAt, minutesNow + slotLength)
-        // Round up to the next slot boundary.
-        let first = Int((Double(earliest) / Double(slotLength)).rounded(.up)) * slotLength
+        // Round up to the next slot, counting from opening time (10:00, 10:45, 11:30 … for 45 minutes).
+        let first = today.opensAt
+            + Int((Double(earliest - today.opensAt) / Double(slotLength)).rounded(.up)) * slotLength
 
-        return stride(from: first, through: today.closesAt - slotLength, by: slotLength).map {
+        return stride(from: first, through: today.closingMinute - slotLength, by: slotLength).map {
             startOfDay.addingTimeInterval(Double($0) * 60)
         }
     }
@@ -85,7 +89,7 @@ struct PickupSettings: Hashable {
         if address.trimmingCharacters(in: .whitespacesAndNewlines).count < 8 {
             errors[.address] = "Enter the full address customers should come to."
         }
-        if let invalid = hours.first(where: { $0.isOpen && $0.closesAt - $0.opensAt < slotLength }) {
+        if let invalid = hours.first(where: { $0.isOpen && $0.closingMinute - $0.opensAt < slotLength }) {
             errors[.hours] = "\(invalid.title): closing time must be at least one slot after opening."
         }
         return errors

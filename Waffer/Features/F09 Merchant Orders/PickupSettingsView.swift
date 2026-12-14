@@ -203,7 +203,7 @@ private struct OpeningHoursSheet: View {
                     DatePicker("Closes", selection: Binding(get: { date(hours.closesAt) },
                                                             set: { hours.closesAt = minutes($0) }),
                                displayedComponents: .hourAndMinute)
-                    if hours.closesAt <= hours.opensAt {
+                    if hours.closingMinute <= hours.opensAt {
                         ErrorText("Closing time must be after opening time.")
                     }
                 }
@@ -217,7 +217,7 @@ private struct OpeningHoursSheet: View {
                         onSave(hours)
                         dismiss()
                     }
-                    .disabled(hours.isOpen && hours.closesAt <= hours.opensAt)
+                    .disabled(hours.isOpen && hours.closingMinute <= hours.opensAt)
                 }
             }
         }
