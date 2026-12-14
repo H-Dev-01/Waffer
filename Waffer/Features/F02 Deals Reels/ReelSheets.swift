@@ -44,7 +44,9 @@ struct CommentsSheet: View {
                                 .background(WafferTheme.beige, in: .circle)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
+                                // At accessibility text sizes the time goes under the name,
+                                // so the name keeps the whole width (bug #86).
+                                nameLine {
                                     Text(comment.author).font(.caption.weight(.bold))
                                     Text(comment.date.formatted(.relative(presentation: .named)))
                                         .font(.caption2).foregroundStyle(WafferTheme.muted)
@@ -80,6 +82,13 @@ struct CommentsSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
+    }
+
+    /// Name and time side by side, or stacked at accessibility text sizes (bug #86).
+    private var nameLine: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 6))
     }
 
     private var canSend: Bool {
