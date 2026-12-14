@@ -262,7 +262,7 @@ private struct BusinessPin: View {
                     .clipShape(.circle)
                 Text(badge ?? business.category.rawValue)
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(isFocused ? .white : WafferTheme.ink)
+                    .foregroundStyle(isFocused ? WafferTheme.white : WafferTheme.ink)
                     .fixedSize()
             }
             .padding(.leading, 4)
