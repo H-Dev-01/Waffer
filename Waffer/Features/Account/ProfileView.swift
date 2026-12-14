@@ -62,7 +62,8 @@ struct ProfileView: View {
         let user = account.currentUser
         return VStack(spacing: 10) {
             Text(user?.initials ?? "W")
-                .font(.system(size: 30, weight: .bold, design: .serif))
+                .font(.wafferHeadline(30))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 84 pt circle
                 .foregroundStyle(WafferTheme.red)
                 .frame(width: 84, height: 84)
                 .background(WafferTheme.redSoft, in: .circle)

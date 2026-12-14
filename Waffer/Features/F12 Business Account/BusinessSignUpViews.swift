@@ -453,7 +453,7 @@ struct PlanCard: View {
                         .foregroundStyle(isSelected ? WafferTheme.red : WafferTheme.border)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(plan.price).font(.system(size: 28, weight: .bold))
+                    Text(plan.price).font(.wafferNumber(28, weight: .bold))
                     if !plan.isFree { Text("/ month").font(.subheadline).foregroundStyle(WafferTheme.muted) }
                 }
                 Text(plan.commission)

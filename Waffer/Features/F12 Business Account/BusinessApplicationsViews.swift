@@ -19,7 +19,7 @@ struct ApplicationsBanner: View {
         NavigationLink(value: AdminRoute.applications) {
             HStack(spacing: 12) {
                 Text("\(business.pendingCount)")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .font(.wafferNumber(28, weight: .bold))
                     .contentTransition(.numericText())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Business applications").font(.subheadline.weight(.semibold))
@@ -144,7 +144,7 @@ struct BusinessApplicationsView: View {
         }
         .foregroundStyle(.white)
         .padding(14)
-        .background(WafferTheme.toast, in: .rect(cornerRadius: 14))
+        .background(WafferTheme.night, in: .rect(cornerRadius: 14))
     }
 }
 

@@ -314,7 +314,12 @@ final class BusinessAccountStore {
     /// Creates the application, or updates a declined one and sends it back for review.
     func submit(now: Date = .now) {
         var draft = draft
-        if !draft.plan.allowsDelivery { draft.offersDelivery = false }
+        // Starter has no delivery: the business takes pickup orders instead, so it never
+        // ends up with no way to take orders (review on #77).
+        if !draft.plan.allowsDelivery {
+            draft.offersDelivery = false
+            draft.offersPickup = true
+        }
         if let id = draft.resubmittingID, let index = applications.firstIndex(where: { $0.id == id }) {
             applications[index].ownerName = draft.ownerName.trimmingCharacters(in: .whitespaces)
             applications[index].mobile = draft.mobile

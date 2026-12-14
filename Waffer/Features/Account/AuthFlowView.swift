@@ -66,7 +66,7 @@ struct WelcomeView: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .topTrailing) {
-                LinearGradient(colors: [Color(hex: 0xCE1126), Color(hex: 0x9E0D1E)], startPoint: .top, endPoint: .bottom)
+                WafferTheme.red.overlay(LinearGradient(colors: [.clear, .black.opacity(0.32)], startPoint: .top, endPoint: .bottom))
                     .ignoresSafeArea(edges: .top)
                 Button {
                     withAnimation { language = language == .english ? .arabic : .english }
@@ -84,13 +84,14 @@ struct WelcomeView: View {
                 VStack(spacing: 14) {
                     Spacer(minLength: 30)
                     Text("W")
-                        .font(.system(size: 52, weight: .bold, design: .serif))
+                        .font(.wafferHeadline(52))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 96 pt tile
                         .foregroundStyle(WafferTheme.red)
                         .frame(width: 96, height: 96)
                         .background(Color.white, in: .rect(cornerRadius: 26))
                         .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
                         .accessibilityHidden(true)
-                    Text("Waffer").font(.system(size: 40, weight: .bold, design: .serif)).foregroundStyle(.white)
+                    Text("Waffer").font(.waffer(.wordmark)).foregroundStyle(WafferTheme.white)
                     Label("Home businesses of Bahrain", systemImage: "house")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(WafferTheme.red)

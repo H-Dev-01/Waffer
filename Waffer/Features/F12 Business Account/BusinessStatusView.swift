@@ -171,7 +171,8 @@ struct BusinessStatusView: View {
                         title: String, message: String) -> some View {
         VStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 28, weight: filled ? .semibold : .regular))
+                .font(.wafferNumber(28, weight: filled ? .semibold : .regular))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 72 pt circle
                 .foregroundStyle(tint)
                 .frame(width: 72, height: 72)
                 .background(background, in: .circle)

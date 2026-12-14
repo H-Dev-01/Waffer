@@ -199,7 +199,8 @@ struct OnboardingFlowView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     Image(systemName: "bell.badge.fill")
-                        .font(.system(size: 44))
+                        .font(.wafferNumber(44, weight: .regular))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 104 pt circle
                         .foregroundStyle(WafferTheme.red)
                         .frame(width: 104, height: 104)
                         .background(WafferTheme.redSoft, in: .circle)

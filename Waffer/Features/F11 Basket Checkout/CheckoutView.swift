@@ -324,7 +324,7 @@ struct BenefitPaySheet: View {
             }
             VStack(spacing: 6) {
                 Text("Amount to pay").font(.subheadline).foregroundStyle(WafferTheme.muted)
-                Text(amount.bd).font(.system(size: 34, weight: .heavy, design: .rounded))
+                Text(amount.bd).font(.wafferNumber(34))
             }
             .frame(maxWidth: .infinity)
             .wafferCard(padding: 18)
@@ -413,7 +413,8 @@ struct BasketOrderPlacedView: View {
                 VStack(spacing: 20) {
                     VStack(spacing: 12) {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 30, weight: .semibold))
+                            .font(.wafferNumber(30, weight: .semibold))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 72 pt circle
                             .foregroundStyle(.white)
                             .frame(width: 72, height: 72)
                             .background(WafferTheme.red, in: .circle)
@@ -431,7 +432,7 @@ struct BasketOrderPlacedView: View {
                         Text(order.fulfilment == .pickup ? "Your pickup code" : "Your delivery code")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.gold)
                         Text(order.pickupCode.map(String.init).joined(separator: " "))
-                            .font(.system(size: 40, weight: .heavy, design: .rounded))
+                            .font(.wafferNumber(40))
                             .accessibilityLabel("Code \(order.pickupCode.map(String.init).joined(separator: " "))")
                         Text(order.fulfilment == .pickup ? "Show this code when you collect" : "Give this code to the driver")
                             .font(.caption).foregroundStyle(WafferTheme.ink.opacity(0.7))

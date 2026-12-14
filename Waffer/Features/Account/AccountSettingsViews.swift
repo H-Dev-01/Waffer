@@ -174,7 +174,8 @@ struct EditProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(account.currentUser?.initials ?? "W")
-                    .font(.system(size: 28, weight: .bold, design: .serif))
+                    .font(.wafferHeadline(28))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 80 pt circle
                     .foregroundStyle(WafferTheme.red)
                     .frame(width: 80, height: 80)
                     .background(WafferTheme.redSoft, in: .circle)
@@ -184,8 +185,12 @@ struct EditProfileView: View {
                 AuthField(label: "Email", placeholder: "name@example.com", text: $email,
                           error: submitted ? (emailError ?? serverError) : nil,
                           keyboard: .emailAddress, contentType: .emailAddress, autocapitalize: .never)
-                MobileField(digits: $mobile, error: submitted ? (mobileError ?? serverError) : nil)
-                Text("Home businesses see your first name and mobile number only when you place an order.")
+                // Read-only for now: the mobile was verified with a code at sign-up, and a new
+                // number would need the same check (review on #77).
+                MobileField(digits: $mobile, error: nil)
+                    .disabled(true)
+                    .accessibilityHint("Your verified mobile number. It can't be changed here yet.")
+                Text("Your mobile number was verified when you signed up, so it can't be changed here yet. Home businesses see your first name and mobile number only when you place an order.")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
                 if saved {
                     Label("Profile updated", systemImage: "checkmark.circle.fill")
@@ -206,15 +211,15 @@ struct EditProfileView: View {
             mobile = user.mobile
         }
         .onChange(of: email) { serverError = nil; saved = false }
-        .onChange(of: mobile) { serverError = nil; saved = false }
         .onChange(of: fullName) { saved = false }
     }
 
     private func save() {
         submitted = true
-        guard nameError == nil, emailError == nil, mobileError == nil else { return }
+        guard nameError == nil, emailError == nil else { return }
         do {
-            try account.updateProfile(fullName: fullName, email: email, mobile: mobile)
+            // The verified mobile is kept as it is.
+            try account.updateProfile(fullName: fullName, email: email, mobile: account.currentUser?.mobile ?? mobile)
             withAnimation { saved = true }
         } catch {
             serverError = (error as? LocalizedError)?.errorDescription
