@@ -70,7 +70,6 @@ enum WafferTheme {
     // Not in Figma; kept for existing screens and given dark values.
     static let greenSoft = Color(light: 0xE6F1E7, dark: 0x16301F)   // "Collected" pill background
     static let orange    = Color(light: 0xE0A53A, dark: 0xE0A53A)   // UNDO on the dark toast
-    static let toast     = Color(light: 0x1F1A17, dark: 0x3A3438)   // dark snackbar background (F12)
 
     // Corner radii from Figma Components
     static let cornerRadius: CGFloat = 16   // cards
