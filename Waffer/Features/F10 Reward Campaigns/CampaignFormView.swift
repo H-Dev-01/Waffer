@@ -57,10 +57,7 @@ struct CampaignFormView: View {
                 // 3 Game type
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Game type").sectionLabel()
-                    Picker("Game type", selection: $draft.gameType) {
-                        ForEach(GameType.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    MerchantSegmented(options: Array(GameType.allCases), selection: $draft.gameType) { $0.rawValue }
                 }
 
                 // 4 Prize and cap
@@ -76,18 +73,14 @@ struct CampaignFormView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     labeled("Winners cap", error: errors[.cap]) {
-                        Stepper(value: $draft.winnersCap, in: 1...1000, step: 10) {
-                            Text("\(draft.winnersCap)").monospacedDigit()
-                        }
+                        MerchantNumberField(value: $draft.winnersCap, placeholder: "100")
                     }
                 }
 
                 // 5 Limits
                 HStack(alignment: .top, spacing: 12) {
                     labeled("Plays per user / day", error: errors[.plays]) {
-                        Stepper(value: $draft.playsPerUserPerDay, in: 1...10) {
-                            Text("\(draft.playsPerUserPerDay)").monospacedDigit()
-                        }
+                        MerchantNumberField(value: $draft.playsPerUserPerDay, placeholder: "2")
                     }
                     labeled("Min. order (BD)", error: errors[.minimumOrder]) {
                         TextField("2.000", text: $minimumOrderText)
@@ -99,11 +92,10 @@ struct CampaignFormView: View {
                 }
 
                 // 6 Validity with error
-                labeled("Reward valid until", error: errors[.validity]) {
-                    DatePicker("Reward valid until", selection: $draft.validUntil, displayedComponents: .date)
-                        .labelsHidden()
-                        .tint(WafferTheme.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 6) {
+                    MerchantDateField(label: "Reward valid until", date: $draft.validUntil,
+                                      hasError: errors[.validity] != nil)
+                    if let message = errors[.validity] { ErrorText(message) }
                 }
 
                 // 7 Cost estimate
@@ -132,12 +124,6 @@ struct CampaignFormView: View {
                 .buttonStyle(.wafferPrimary)
                 .disabled(!draft.isValid())
 
-                if !isEditing {
-                    Text("Once launched, the game appears in customers' Play & Win list.")
-                        .font(.caption)
-                        .foregroundStyle(WafferTheme.muted)
-                        .frame(maxWidth: .infinity)
-                }
             }
             .padding(16)
         }
@@ -149,13 +135,8 @@ struct CampaignFormView: View {
     private func labeled<Content: View>(_ label: String, error: String?,
                                         @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline.weight(.semibold))
-            content()
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                .background(error == nil ? WafferTheme.beige : WafferTheme.redSoft, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12)
-                    .stroke(error == nil ? WafferTheme.border : WafferTheme.red, lineWidth: error == nil ? 1 : 1.5))
+            Text(label).font(MerchantStyle.label)
+            MerchantFieldBox(hasError: error != nil) { content() }
             if let error { ErrorText(error) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

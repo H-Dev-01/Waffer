@@ -50,7 +50,7 @@ struct MyOffersView: View {
                                 if index < offers.count - 1 { Divider() }
                             }
                         }
-                        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
                     }
                 }
@@ -84,7 +84,7 @@ struct MyOffersView: View {
         FlowStack {
             chip("All", count: nil, isSelected: filter == nil) { filter = nil }
             ForEach(MerchantOfferStatus.allCases) { status in
-                chip(status.chipTitle, count: store.count(of: status, now: now), isSelected: filter == status) {
+                chip(status.chipTitle, count: nil, isSelected: filter == status) {
                     filter = status
                 }
             }

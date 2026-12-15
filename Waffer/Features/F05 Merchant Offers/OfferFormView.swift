@@ -13,6 +13,7 @@ struct OfferFormView: View {
     @Environment(MerchantOfferStore.self) private var store
     @Environment(MerchantRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// nil creates a new offer.
     let offerID: UUID?
@@ -21,7 +22,8 @@ struct OfferFormView: View {
     @State private var originalText = ""
     @State private var offerText = ""
     @State private var loaded = false
-    @State private var showErrors = false          // errors appear once a field has been edited
+    /// Turned on by Next: every error shows, even on fields that weren't edited.
+    @State private var showErrors = false
     @State private var touched: Set<MerchantOffer.Field> = []
     @FocusState private var focused: FocusField?
 
@@ -29,99 +31,126 @@ struct OfferFormView: View {
 
     private var errors: [MerchantOffer.Field: String] { draft.validationErrors() }
     private var existingStatus: MerchantOfferStatus? { offerID.flatMap { store.offer(id: $0)?.status() } }
+    private var canSaveDraft: Bool { !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Two fields side by side (prices, dates); stacked at accessibility text sizes.
+    private var pairLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                statusBanner
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    statusBanner
 
-                // 3 Offer title
-                field("Offer title", error: error(.title)) {
-                    TextField("20% off any machboos tray", text: $draft.title)
-                        .focused($focused, equals: .title)
-                        .submitLabel(.next)
-                        .onSubmit { focused = .original }
-                        .onChange(of: draft.title) { touched.insert(.title) }
-                }
-
-                // 4 Category
-                field("Category", error: nil) {
-                    Picker("Category", selection: $draft.category) {
-                        ForEach(BusinessCategory.allCases) { Text($0.rawValue).tag($0) }
+                    // 3 Offer title
+                    field("Offer title", error: error(.title)) {
+                        TextField("20% off any machboos tray", text: $draft.title)
+                            .focused($focused, equals: .title)
+                            .submitLabel(.next)
+                            .onSubmit { focused = .original }
+                            .onChange(of: draft.title) { touched.insert(.title) }
+                            .accessibilityLabel("Offer title")
                     }
-                    .labelsHidden()
-                    .tint(WafferTheme.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                    .id(MerchantOffer.Field.title)
 
-                // 5 Prices – the discount is calculated
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .top, spacing: 12) {
-                        field("Original price (BD)", error: nil) {
-                            TextField("6.000", text: $originalText)
-                                .keyboardType(.decimalPad)
-                                .focused($focused, equals: .original)
-                                .onChange(of: originalText) { _, text in
-                                    draft.originalPrice = Self.parsePrice(text)
-                                    touched.insert(.prices)
-                                }
+                    // 4 Category
+                    // A menu styled as a field, so "Home food" lines up with the other values.
+                    Menu {
+                        Picker("Category", selection: $draft.category) {
+                            ForEach(BusinessCategory.allCases) { Text($0.rawValue).tag($0) }
                         }
-                        field("Offer price (BD)", error: nil) {
-                            TextField("4.800", text: $offerText)
-                                .keyboardType(.decimalPad)
-                                .focused($focused, equals: .offer)
-                                .onChange(of: offerText) { _, text in
-                                    draft.offerPrice = Self.parsePrice(text)
-                                    touched.insert(.prices)
-                                }
+                    } label: {
+                        field("Category", error: nil) {
+                            HStack {
+                                Text(draft.category.rawValue)
+                                Spacer(minLength: 8)
+                                Image(systemName: "chevron.down")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(WafferTheme.muted)
+                                    .accessibilityHidden(true)
+                            }
                         }
                     }
-                    if let message = error(.prices) {
-                        ErrorText(message)
-                    } else if let percent = draft.discountPercent {
-                        Text("Customers see “\(percent == 100 ? "Free" : "\(percent)% off")”.")
-                            .font(.caption)
-                            .foregroundStyle(WafferTheme.green)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Category")
+                    .accessibilityValue(draft.category.rawValue)
+
+                    // 5 Prices – the discount is calculated
+                    VStack(alignment: .leading, spacing: 6) {
+                        pairLayout {
+                            field("Original price (BD)", error: nil, hasError: originalPriceHasError) {
+                                TextField("6.000", text: $originalText)
+                                    .keyboardType(.decimalPad)
+                                    .focused($focused, equals: .original)
+                                    .onChange(of: originalText) { _, text in
+                                        draft.originalPrice = Self.parsePrice(text)
+                                        touched.insert(.prices)
+                                    }
+                                    .accessibilityLabel("Original price in Bahraini dinars")
+                            }
+                            field("Offer price (BD)", error: nil, hasError: offerPriceHasError) {
+                                TextField("4.800", text: $offerText)
+                                    .keyboardType(.decimalPad)
+                                    .focused($focused, equals: .offer)
+                                    .onChange(of: offerText) { _, text in
+                                        draft.offerPrice = Self.parsePrice(text)
+                                        touched.insert(.prices)
+                                    }
+                                    .accessibilityLabel("Offer price in Bahraini dinars")
+                            }
+                        }
+                        if let message = error(.prices) {
+                            ErrorText(message)
+                        }
                     }
-                }
+                    .id(MerchantOffer.Field.prices)
 
-                // 6 Dates with error
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 12) {
-                        dateField("Starts", selection: $draft.startDate, hasError: false)
-                        dateField("Ends", selection: $draft.endDate, hasError: error(.dates) != nil)
+                    // 6 Dates – the error sits under Ends, as in the Figma frame
+                    pairLayout {
+                        MerchantDateField(label: "Starts", date: $draft.startDate) { touched.insert(.dates) }
+                        MerchantDateField(label: "Ends", date: $draft.endDate, error: error(.dates),
+                                          earliest: draft.startDate) { touched.insert(.dates) }
                     }
-                    if let message = error(.dates) { ErrorText(message) }
-                }
+                    .id(MerchantOffer.Field.dates)
 
-                // 7 Terms
-                field("Terms", error: nil) {
-                    TextField("One per order. Pickup only. Not with other offers.", text: $draft.terms, axis: .vertical)
-                        .lineLimit(2...4)
-                        .focused($focused, equals: .terms)
-                }
-
-                // 8 Pickup toggle
-                Toggle(isOn: $draft.pickupAvailable) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Available for pickup orders").font(.subheadline.weight(.semibold))
-                        Text(draft.pickupAvailable
-                             ? "Customers see “\(draft.discountPercent.map { "\($0)% off" } ?? "your offer")” · pickup slots from your settings"
-                             : "Customers redeem the offer in person only")
-                            .font(.caption).foregroundStyle(WafferTheme.muted)
+                    // 7 Terms
+                    // The placeholder wraps onto two lines as in Figma (a TextField prompt can't wrap).
+                    field("Terms", error: nil) {
+                        ZStack(alignment: .topLeading) {
+                            if draft.terms.isEmpty {
+                                Text(Self.termsPlaceholder)
+                                    .foregroundStyle(WafferTheme.muted)
+                                    .accessibilityHidden(true)
+                                    .allowsHitTesting(false)
+                            }
+                            TextField("", text: $draft.terms, axis: .vertical)
+                                .lineLimit(1...4)
+                                .focused($focused, equals: .terms)
+                                .accessibilityLabel("Terms")
+                                .accessibilityHint(draft.terms.isEmpty ? "For example: \(Self.termsPlaceholder)" : "")
+                        }
                     }
-                }
-                .tint(WafferTheme.red)
-                .wafferCard()
 
-                // 9 Next
-                Button(draft.media == nil ? "Next: add photo or video" : "Next: review photo or video") { next() }
+                    // 8 Pickup toggle
+                    pickupToggle
+
+                    // 9 Next – always tappable so it can show what's missing;
+                    // faded like the Figma frame until the form is valid.
+                    Button(draft.media == nil ? "Next: add photo or video" : "Next: review photo or video") {
+                        next(proxy)
+                    }
                     .buttonStyle(.wafferPrimary)
-                    .disabled(!draft.isValid())
+                    .opacity(draft.isValid() ? 1 : 0.45)
+                    .accessibilityHint(draft.isValid() ? "" : "Shows what still needs to be filled in")
+                }
+                .padding(16)
             }
-            .padding(16)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
         .wafferScreen(offerID == nil ? "New offer" : "Edit offer", trailing: saveDraftButton)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -130,6 +159,30 @@ struct OfferFormView: View {
             }
         }
         .onAppear(perform: load)
+    }
+
+    // MARK: Pickup toggle (card from Figma: 14 pt padding, 16 pt corners)
+
+    private var pickupToggle: some View {
+        Toggle(isOn: $draft.pickupAvailable) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Available for pickup orders")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(WafferTheme.ink)
+                Text(pickupSubtitle)
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
+            }
+        }
+        .tint(WafferTheme.red)
+        .wafferCard()
+    }
+
+    /// "Customers see “20% off” · pickup slots from your settings" (Figma), once both prices are in.
+    private var pickupSubtitle: String {
+        guard draft.pickupAvailable else { return "Customers redeem the offer in person only" }
+        let deal = draft.discountPercent.map { "“\($0 == 100 ? "Free" : "\($0)% off")”" } ?? "your offer"
+        return "Customers see \(deal) · pickup slots from your settings"
     }
 
     // MARK: Banner for existing offers
@@ -156,7 +209,7 @@ struct OfferFormView: View {
 
     private func banner(icon: String, tint: Color, background: Color, title: String, message: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon).foregroundStyle(tint)
+            Image(systemName: icon).foregroundStyle(tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.bold)).foregroundStyle(tint)
                 Text(message).font(.subheadline).foregroundStyle(WafferTheme.ink)
@@ -165,6 +218,7 @@ struct OfferFormView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(background, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: 2 Save draft
@@ -175,9 +229,11 @@ struct OfferFormView: View {
                 store.saveDraft(draft)
                 dismiss()
             }
-            .fontWeight(.semibold)
-            .foregroundStyle(WafferTheme.red)
-            .disabled(draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+            .font(.body.weight(.semibold))
+            // Faded when disabled: a plain red foreground would hide the disabled look.
+            .foregroundStyle(canSaveDraft ? WafferTheme.red : WafferTheme.red.opacity(0.45))
+            .disabled(!canSaveDraft)
+            .accessibilityHint(canSaveDraft ? "" : "Add a title first")
         )
     }
 
@@ -188,33 +244,27 @@ struct OfferFormView: View {
         return errors[field]
     }
 
-    private func field<Content: View>(_ label: String, error: String?,
-                                      @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline.weight(.semibold))
-            content()
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12)
-                    .stroke(error == nil ? WafferTheme.border : WafferTheme.red, lineWidth: error == nil ? 1 : 1.5))
-            if let error { ErrorText(error) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    /// Which price box gets the red border when the prices are wrong.
+    private var originalPriceHasError: Bool {
+        guard error(.prices) != nil else { return false }
+        return (draft.originalPrice ?? 0) <= 0
     }
 
-    private func dateField(_ label: String, selection: Binding<Date>, hasError: Bool) -> some View {
+    private var offerPriceHasError: Bool {
+        guard error(.prices) != nil else { return false }
+        guard let offer = draft.offerPrice else { return true }
+        return offer < 0 || offer >= (draft.originalPrice ?? .infinity)
+    }
+
+    private func field<Content: View>(_ label: String, error: String?, hasError: Bool = false,
+                                      @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline.weight(.semibold))
-            DatePicker(label, selection: selection, displayedComponents: .date)
-                .labelsHidden()
-                .tint(WafferTheme.red)
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-                .background(hasError ? WafferTheme.redSoft : WafferTheme.beige, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12)
-                    .stroke(hasError ? WafferTheme.red : WafferTheme.border, lineWidth: hasError ? 1.5 : 1))
-                .onChange(of: selection.wrappedValue) { touched.insert(.dates) }
+            Text(label)
+                .font(MerchantStyle.label)
+                .foregroundStyle(WafferTheme.ink)
+                .accessibilityHidden(true)   // the control inside carries the same label
+            MerchantFieldBox(hasError: hasError || error != nil) { content() }
+            if let error { ErrorText(error) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -234,35 +284,44 @@ struct OfferFormView: View {
     }
 
     /// Saves the form and opens Add Media (5.3). The record is kept as a draft
-    /// (or keeps its current status) until it is submitted.
-    private func next() {
+    /// (or keeps its current status) until it is submitted. On an invalid form it
+    /// shows every error and scrolls to the first one instead.
+    private func next(_ proxy: ScrollViewProxy) {
         showErrors = true
-        guard draft.isValid() else { return }
+        let problems = errors
+        guard problems.isEmpty else {
+            let order: [MerchantOffer.Field] = [.title, .prices, .dates]
+            if let first = order.first(where: { problems[$0] != nil }) {
+                withAnimation { proxy.scrollTo(first, anchor: .top) }
+                AccessibilityNotification.Announcement("Check the form: \(problems[first] ?? "")").post()
+            }
+            return
+        }
         focused = nil
         store.saveDraft(draft)
         router.push(.offerMedia(draft.id))
     }
 
-    static func parsePrice(_ text: String) -> Double? {
-        let normalised = text.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
-        guard !normalised.isEmpty, let value = Double(normalised) else { return nil }
+    static let termsPlaceholder = "One per order. Pickup only. Not with other offers."
+
+    /// Reads a price typed with Western or Arabic-Indic digits ("4.800", "٤٫٨٠٠", "4,8").
+    nonisolated static func parsePrice(_ text: String) -> Double? {
+        var normalised = ""
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x0660...0x0669: normalised.append(Character(String(scalar.value - 0x0660)))  // ٠–٩
+            case 0x06F0...0x06F9: normalised.append(Character(String(scalar.value - 0x06F0)))  // ۰–۹
+            case 0x066B, 0x2C: normalised.append(".")                                           // ٫ and ,
+            case 0x066C, 0x20, 0xA0: continue                                                   // ٬ and spaces
+            default: normalised.unicodeScalars.append(scalar)
+            }
+        }
+        guard !normalised.isEmpty, let value = Double(normalised), value.isFinite else { return nil }
         return value
     }
 
-    static func formatPrice(_ value: Double) -> String {
+    nonisolated static func formatPrice(_ value: Double) -> String {
         String(format: "%.3f", value)
-    }
-}
-
-/// Red validation message shown under a field.
-struct ErrorText: View {
-    let message: String
-    init(_ message: String) { self.message = message }
-
-    var body: some View {
-        Label(message, systemImage: "exclamationmark.circle")
-            .font(.caption)
-            .foregroundStyle(WafferTheme.red)
     }
 }
 

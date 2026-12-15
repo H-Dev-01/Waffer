@@ -35,6 +35,9 @@ enum CampaignEndReason: Hashable {
 struct RewardCampaign: Identifiable, Hashable {
     let id: UUID
 
+    /// The business running it; nil means the signed-in seller's business.
+    var business: Business?
+
     // Rules (screen 10.2)
     var linkedOfferID: UUID?
     var linkedOfferTitle = ""
@@ -81,6 +84,11 @@ struct RewardCampaign: Identifiable, Hashable {
     var title: String { "\(gameType.cardName) · \(linkedOfferTitle.prefix(1).lowercased() + linkedOfferTitle.dropFirst())" }
 
     var topPrizeText: String { topPrizePercent == 100 ? "Free item" : "\(topPrizePercent)% off" }
+
+    /// Prize percentages on the wheel or card, smallest first, ending with the top prize.
+    var prizePercents: [Int] {
+        Array(Self.prizeOptions.filter { $0 < topPrizePercent && $0 >= 5 }.suffix(2)) + [topPrizePercent]
+    }
 
     /// Smaller prizes on the wheel / card, ending with the top prize: "5% · 10% · 20% · free drink".
     var prizeLadderText: String {

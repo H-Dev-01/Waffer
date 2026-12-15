@@ -106,7 +106,7 @@ struct MerchantOffer: Identifiable, Hashable {
         if trimmed.count < 5 {
             errors[.title] = trimmed.isEmpty ? "Add a title customers will see." : "Use at least 5 characters."
         } else if trimmed.count > 60 {
-            errors[.title] = "Keep the title under 60 characters."
+            errors[.title] = "Use 60 characters or fewer."
         }
 
         if originalPrice == nil || offerPrice == nil {
@@ -120,7 +120,7 @@ struct MerchantOffer: Identifiable, Hashable {
         }
 
         if endDate < startDate {
-            errors[.dates] = "The end date must be on or after the start date."
+            errors[.dates] = "Must be on or after the start date."
         } else if endOfEndDate <= now {
             errors[.dates] = "The end date has already passed."
         }

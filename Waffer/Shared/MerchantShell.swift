@@ -94,6 +94,18 @@ struct MerchantRootView: View {
             }
         }
         .tint(WafferTheme.red)
+        .toolbarVisibility(.hidden, for: .tabBar)                 // Figma uses its own icon-only bar
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsTabBar { MerchantTabBar(selection: $router.selectedTab) }
+        }
+        .animation(.default, value: showsTabBar)
+    }
+
+    /// Visible on the four tab roots and on "Sent for review"; hidden on forms and detail screens.
+    private var showsTabBar: Bool {
+        guard let last = router.path.last else { return true }
+        if case .offerSubmitted = last { return true }
+        return false
     }
 }
 
@@ -101,13 +113,16 @@ extension View {
     /// Registers every pushable screen of the seller app.
     func merchantDestinations() -> some View {
         navigationDestination(for: MerchantRoute.self) { route in
-            switch route {
-            case .offerForm(let id): OfferFormView(offerID: id)
-            case .offerMedia(let id): AddMediaView(offerID: id)
-            case .offerSubmitted(let id): OfferSubmittedView(offerID: id)
-            case .campaignForm(let id): CampaignFormView(campaignID: id)
-            case .campaignSummary(let id): CampaignSummaryView(campaignID: id)
+            Group {
+                switch route {
+                case .offerForm(let id): OfferFormView(offerID: id)
+                case .offerMedia(let id): AddMediaView(offerID: id)
+                case .offerSubmitted(let id): OfferSubmittedView(offerID: id)
+                case .campaignForm(let id): CampaignFormView(campaignID: id)
+                case .campaignSummary(let id): CampaignSummaryView(campaignID: id)
+                }
             }
+            .toolbarVisibility(.hidden, for: .tabBar)   // the seller tab bar is drawn by MerchantRootView
         }
     }
 }

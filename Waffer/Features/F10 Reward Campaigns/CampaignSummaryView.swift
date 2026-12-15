@@ -72,7 +72,6 @@ struct CampaignSummaryView: View {
                     DetailRow(label: "Minimum order", value: campaign.minimumOrder.bd)
                     DetailRow(label: "Rewards valid until",
                               value: campaign.validUntil.formatted(.dateTime.day().month(.abbreviated).year()))
-                    DetailRow(label: "Most it can cost", value: campaign.maximumCost.bd)
                 }
                 .wafferCard()
 
@@ -88,7 +87,7 @@ struct CampaignSummaryView: View {
                             .font(.body.weight(.semibold))
                             .foregroundStyle(WafferTheme.ink)
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(.white, in: .rect(cornerRadius: 14))
+                            .background(WafferTheme.card, in: .rect(cornerRadius: 14))
                             .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
                     }
                     Text(status == .paused
@@ -144,13 +143,13 @@ struct CampaignSummaryView: View {
     private func counter(_ value: Int, _ label: String) -> some View {
         VStack(spacing: 4) {
             Text("\(value)")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .font(.system(size: 28, weight: .bold))
                 .contentTransition(.numericText())
             Text(label).font(.caption).foregroundStyle(WafferTheme.muted)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
-        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         .accessibilityElement(children: .combine)
     }

@@ -32,7 +32,7 @@ final class MerchantOfferStore {
         offers
             .filter { status == nil || $0.status(at: now) == status }
             .sorted { lhs, rhs in
-                let order: [MerchantOfferStatus] = [.rejected, .pending, .live, .draft, .expired]
+                let order: [MerchantOfferStatus] = [.live, .pending, .draft, .rejected, .expired]
                 let left = order.firstIndex(of: lhs.status(at: now)) ?? 0
                 let right = order.firstIndex(of: rhs.status(at: now)) ?? 0
                 return left == right ? lhs.endDate < rhs.endDate : left < right

@@ -92,7 +92,7 @@ private struct CampaignCard: View {
             .foregroundStyle(WafferTheme.muted)
         }
         .padding(14)
-        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         .opacity(status == .ended ? 0.6 : 1)       // 5 Ended campaign
         .accessibilityElement(children: .combine)

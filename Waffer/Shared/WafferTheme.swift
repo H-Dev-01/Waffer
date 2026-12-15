@@ -19,19 +19,34 @@ extension Color {
     }
 }
 
+extension Color {
+    /// A colour that switches with Light / Dark appearance (Profile → Appearance).
+    init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255,
+                           green: CGFloat((hex >> 8) & 0xFF) / 255,
+                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        })
+    }
+}
+
 enum WafferTheme {
-    static let red = Color(hex: 0xCE1126)
-    static let redSoft = Color(hex: 0xFBE6E9)
-    static let green = Color(hex: 0x2E7D4F)
-    static let greenSoft = Color(hex: 0xE6F1E7)
-    static let gold = Color(hex: 0x8A6A1F)
-    static let goldSoft = Color(hex: 0xF5E9CF)
-    static let orange = Color(hex: 0xE0A53A)       // UNDO text on the dark toast
-    static let beige = Color(hex: 0xF5EEE4)
-    static let cream = Color(hex: 0xFFFDF7)
-    static let border = Color(hex: 0xEBE4D8)
-    static let ink = Color(hex: 0x1F1A17)
-    static let muted = Color(hex: 0x8C827A)
+    // Light values from the Figma prototype; dark values from the prototype's dark palette.
+    static let red = Color(light: 0xCE1126, dark: 0xE8394F)
+    static let redSoft = Color(light: 0xFBE6E9, dark: 0x3A1820)
+    static let green = Color(light: 0x2E7D4F, dark: 0x4CC27A)
+    static let greenSoft = Color(light: 0xE6F1E7, dark: 0x16301F)
+    static let gold = Color(light: 0x8A6A1F, dark: 0xD9B25C)
+    static let goldSoft = Color(light: 0xF5E9CF, dark: 0x3A2F18)
+    static let orange = Color(light: 0xE0A53A, dark: 0xF0B550)    // UNDO text on the dark toast
+    static let beige = Color(light: 0xF5EEE4, dark: 0x2A2629)
+    static let cream = Color(light: 0xFFFDF7, dark: 0x0E0D0F)      // screen background
+    static let card = Color(light: 0xFFFFFF, dark: 0x1C1A1E)       // cards, rows, sheets
+    static let border = Color(light: 0xEBE4D8, dark: 0x34302F)
+    static let ink = Color(light: 0x1F1A17, dark: 0xF2F2F5)        // main text
+    static let muted = Color(light: 0x8C827A, dark: 0x9C9CA4)      // secondary text
+    static let toast = Color(light: 0x1F1A17, dark: 0x3A3438)      // dark snackbar background
     static let cornerRadius: CGFloat = 16
 }
 
@@ -52,7 +67,7 @@ extension View {
     func wafferCard(padding: CGFloat = 14) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+            .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius)
                 .stroke(WafferTheme.border, lineWidth: 1))
     }
@@ -86,11 +101,13 @@ private struct WafferScreenModifier: ViewModifier {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.left").fontWeight(.semibold)
+                            .flipsForRightToLeftLayoutDirection(true)
                     }
                     .accessibilityLabel("Back")
                 }
                 if let trailing {
                     ToolbarItem(placement: .topBarTrailing) { trailing }
+                        .sharedBackgroundVisibility(.hidden)
                 }
             }
             .tint(WafferTheme.ink)
@@ -107,7 +124,7 @@ struct WafferPrimaryButtonStyle: ButtonStyle {
             .font(.body.weight(.semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(isEnabled ? WafferTheme.red : WafferTheme.muted.opacity(0.5),
+            .background(isEnabled ? WafferTheme.red : WafferTheme.red.opacity(0.4),
                         in: .rect(cornerRadius: 14))
             .opacity(configuration.isPressed ? 0.85 : 1)
     }

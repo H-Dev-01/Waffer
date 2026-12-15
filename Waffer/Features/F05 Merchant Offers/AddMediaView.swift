@@ -99,16 +99,19 @@ struct AddMediaView: View {
     private var offer: MerchantOffer? { store.offer(id: offerID) }
 
     var body: some View {
+        // Worked out here, on the main actor: the picker's label closure is nonisolated,
+        // and comparing OfferMedia there was a Swift 6 isolated-conformance warning.
+        let chooseTitle = offer?.media == nil ? "Choose photo or video" : "Choose another photo or video"
         ScrollView {
             VStack(spacing: 16) {
                 // 2 Choose button
                 PhotosPicker(selection: $pickerItem, matching: .any(of: [.images, .videos]),
                              preferredItemEncoding: .current) {
-                    Text(offer?.media == nil ? "Choose photo or video" : "Choose another photo or video")
+                    Text(chooseTitle)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(WafferTheme.ink)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(.white, in: .rect(cornerRadius: 14))
+                        .background(WafferTheme.card, in: .rect(cornerRadius: 14))
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
                 }
 
