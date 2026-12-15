@@ -221,7 +221,8 @@ struct OrderLine: Identifiable, Hashable {
         self.itemID = itemID
         self.name = name
         self.symbol = symbol
-        self.quantity = max(1, quantity)
+        // 0 stays 0: `placeBasketOrder` leaves such a line out rather than charging it as 1.
+        self.quantity = max(0, quantity)
         self.listPrice = listPrice
         self.unitPrice = min(unitPrice ?? listPrice, listPrice)
     }
@@ -247,6 +248,9 @@ struct PickupOrder: Identifiable, Hashable {
     let id: UUID
     let number: String          // e.g. "W-1042", shown as "Order #W-1042"
     let pickupCode: String      // 4 digits, shown to the seller at handover
+    /// The offer the order was placed from. A basket order (F11) stores today's offer, or a
+    /// reference offer with no discount, only for its business and photo: its discount comes
+    /// from the lines (`price.offerDiscount`), so don't show `offer.discountPercent` for it.
     let offer: Offer
     let quantity: Int
     let pickupTime: Date
@@ -287,6 +291,26 @@ struct PickupOrder: Identifiable, Hashable {
         return isDelivery ? "Pay on delivery" : "Pay at pickup"
     }
     var pickupTimeText: String { pickupTime.formatted(date: .abbreviated, time: .shortened) }
+
+    /// The status line on Order Status. A delivery gets delivery wording instead of pickup wording.
+    var statusExplanation: String {
+        guard isDelivery else { return status.explanation }
+        switch status {
+        case .ready: return "On its way. Give your delivery code to the driver."
+        case .collected: return "Delivered. Enjoy!"
+        default: return status.explanation
+        }
+    }
+
+    /// Label for the points row on Order Placed (screen 3.3).
+    var pointsLabel: String { isDelivery ? "Points on delivery" : "Points on collection" }
+
+    /// What happens to the money when the order is cancelled or rejected. An order paid
+    /// with BenefitPay is refunded; a cash order was never charged.
+    var refundNote: String {
+        isPaid ? "Your BenefitPay payment of \(price.total.bd) will be refunded."
+               : "Nothing was charged."
+    }
 
     /// Cancelling is only possible before the seller accepts (screen 3.5, element 6).
     var canCancel: Bool { status == .placed }

@@ -109,8 +109,9 @@ final class OrderStore {
             // The seller's own times: a slot is full once it has as many orders as the seller
             // allows. Collected orders still count; only rejected or cancelled ones free a place.
             return schedule.times.map { time in
+                // Only pickup orders take a pickup place; a delivery at the same time doesn't.
                 let booked = orders.filter {
-                    $0.business.id == business.id && $0.pickupTime == time
+                    $0.business.id == business.id && $0.pickupTime == time && $0.fulfilment == .pickup
                         && $0.status != .rejected && $0.status != .cancelled
                 }.count
                 let isFull = booked >= schedule.maxOrdersPerSlot || fullSlots[business.id]?.contains(time) == true
@@ -222,7 +223,11 @@ final class OrderStore {
                           deliveryFee: Double = 0, payment: PaymentMethod,
                           customerName: String = PickupOrder.defaultCustomerName,
                           now: Date = .now) throws -> PickupOrder {
-        guard !lines.isEmpty else { throw PlaceOrderError.emptyBasket }
+        // Line prices are taken as passed in by the basket (F11). Unlike vouchers, the store
+        // doesn't re-check them against the menu; that moves to the backend later.
+        // A line set to 0 is left out, and a basket with nothing left is empty.
+        let basket = lines.filter { $0.quantity > 0 }
+        guard !basket.isEmpty else { throw PlaceOrderError.emptyBasket }
         let time: Date
         let address: String?
         switch fulfilment {
@@ -236,7 +241,13 @@ final class OrderStore {
         case .delivery:
             let trimmed = deliveryAddress?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard !trimmed.isEmpty else { throw PlaceOrderError.deliveryAddressMissing }
-            time = slot.map(\.time) ?? now.addingTimeInterval(3600)
+            // A chosen delivery time must still be ahead; without one, about an hour from now.
+            if let slot {
+                guard slot.time > now else { throw PlaceOrderError.slotExpired }
+                time = slot.time
+            } else {
+                time = now.addingTimeInterval(3600)
+            }
             address = trimmed
         }
 
@@ -244,17 +255,17 @@ final class OrderStore {
             id: UUID(),
             number: nextOrderNumber(),
             pickupCode: String(format: "%04d", Int.random(in: 0...9999)),
-            offer: Self.referenceOffer(for: business, lines: lines, todaysOffer: offer, now: now),
-            quantity: lines.reduce(0) { $0 + $1.quantity },
+            offer: Self.referenceOffer(for: business, lines: basket, todaysOffer: offer, now: now),
+            quantity: basket.reduce(0) { $0 + $1.quantity },
             pickupTime: time,
             voucher: nil,
-            price: PriceSummary(lines: lines, deliveryFee: fulfilment == .delivery ? deliveryFee : 0),
+            price: PriceSummary(lines: basket, deliveryFee: fulfilment == .delivery ? deliveryFee : 0),
             placedAt: now,
             customerName: customerName.trimmingCharacters(in: .whitespaces).isEmpty
                 ? PickupOrder.defaultCustomerName : customerName,
             status: .placed,
             statusUpdatedAt: now,
-            lines: lines,
+            lines: basket,
             fulfilment: fulfilment,
             deliveryAddress: address,
             payment: payment)
@@ -302,9 +313,9 @@ final class OrderStore {
         return true
     }
 
-    /// Called by the seller with a reason (F09, screen 9.3). Nothing is charged
-    /// and the voucher returns to the wallet (screen 3.6). Only a placed or accepted
-    /// order can be rejected.
+    /// Called by the seller with a reason (F09, screen 9.3). A cash order was never charged,
+    /// a BenefitPay order is refunded, and the voucher returns to the wallet (screen 3.6).
+    /// Only a placed or accepted order can be rejected.
     @discardableResult
     func reject(orderID: UUID, reason: String) -> Bool {
         guard let index = orders.firstIndex(where: { $0.id == orderID }),

@@ -38,7 +38,8 @@ struct OrderStatusView: View {
                     Button("Cancel order", role: .destructive) { store.cancel(orderID: order.id) }
                     Button("Keep order", role: .cancel) {}
                 } message: {
-                    Text("Nothing has been charged. Any voucher you used goes back to your wallet.")
+                    Text(order.isPaid ? order.refundNote
+                                      : "Nothing has been charged. Any voucher you used goes back to your wallet.")
                 }
             } else {
                 ContentUnavailableView("Order not found", systemImage: "bag")
@@ -94,7 +95,7 @@ struct OrderStatusView: View {
         }
         .wafferCard()
 
-        Text(order.status.explanation)
+        Text(order.statusExplanation)
             .font(.subheadline)
             .foregroundStyle(WafferTheme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -147,9 +148,14 @@ struct OrderStatusView: View {
 
     private func bannerMessage(_ order: PickupOrder) -> String {
         let reason = order.rejectionReason.map { "Reason: \($0) " } ?? ""
-        let charge = order.voucher != nil
-            ? "Your voucher is back in your wallet and nothing was charged."
-            : "Nothing was charged."
+        let charge: String
+        if order.isPaid {
+            charge = order.refundNote
+        } else if order.voucher != nil {
+            charge = "Your voucher is back in your wallet and nothing was charged."
+        } else {
+            charge = "Nothing was charged."
+        }
         return reason + charge
     }
 
@@ -227,6 +233,41 @@ struct OrderStatusView: View {
                 OrderLine(itemID: UUID(), name: "Luqaimat (12 pcs)", quantity: 2, listPrice: 1.5)],
         offer: SampleData.machboos, slot: store.slots(for: SampleData.ummAli)[0],
         fulfilment: .pickup, payment: .cash)
+    return NavigationStack {
+        OrderStatusView(orderID: order.id)
+    }
+    .environment(store)
+    .environment(AppRouter())
+}
+
+#Preview("Basket order, delivery, paid, on its way (F11)") {
+    let store = OrderStore()
+    let order = try! store.placeBasketOrder(
+        business: SampleData.ummAli,
+        lines: [OrderLine(itemID: UUID(), name: "Machboos tray", symbol: "fork.knife", quantity: 2, listPrice: 6, unitPrice: 4.8),
+                OrderLine(itemID: UUID(), name: "Luqaimat (12 pcs)", quantity: 1, listPrice: 1.5)],
+        offer: SampleData.machboos, slot: nil,
+        fulfilment: .delivery, deliveryAddress: "Flat 12, Building 345, Road 4012, Muharraq",
+        deliveryFee: 1, payment: .benefitPay)
+    store.updateStatus(orderID: order.id, to: .accepted)
+    store.updateStatus(orderID: order.id, to: .ready)
+    return NavigationStack {
+        OrderStatusView(orderID: order.id)
+    }
+    .environment(store)
+    .environment(AppRouter())
+}
+
+#Preview("Basket order, delivery, paid, rejected (F11)") {
+    let store = OrderStore()
+    let order = try! store.placeBasketOrder(
+        business: SampleData.ummAli,
+        lines: [OrderLine(itemID: UUID(), name: "Machboos tray", symbol: "fork.knife", quantity: 2, listPrice: 6, unitPrice: 4.8),
+                OrderLine(itemID: UUID(), name: "Luqaimat (12 pcs)", quantity: 1, listPrice: 1.5)],
+        offer: SampleData.machboos, slot: nil,
+        fulfilment: .delivery, deliveryAddress: "Flat 12, Building 345, Road 4012, Muharraq",
+        deliveryFee: 1, payment: .benefitPay)
+    store.reject(orderID: order.id, reason: "Out of rice today.")
     return NavigationStack {
         OrderStatusView(orderID: order.id)
     }

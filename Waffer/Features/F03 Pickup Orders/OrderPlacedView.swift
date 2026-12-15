@@ -91,7 +91,7 @@ struct OrderPlacedView: View {
             DetailRow(label: order.fulfilmentLabel, value: order.friendlyPickupTime)
             DetailRow(label: order.paymentLabel, value: order.price.total.bd,
                       valueColor: order.isPaid ? WafferTheme.green : WafferTheme.ink)
-            DetailRow(label: "Points on collection", value: "+\(order.price.points)", valueColor: WafferTheme.green)
+            DetailRow(label: order.pointsLabel, value: "+\(order.price.points)", valueColor: WafferTheme.green)
         }
         .wafferCard()
     }
