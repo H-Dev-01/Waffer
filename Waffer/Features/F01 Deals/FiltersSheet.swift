@@ -26,12 +26,14 @@ struct FiltersSheet: View {
                 HStack {
                     Text("Filters").font(.title3.weight(.bold))
                     Spacer()
+                    let nothingToReset = draft == DealFilters()
                     Button("Reset") {
                         draft = DealFilters()
                     }
                     .fontWeight(.semibold)
-                    .foregroundStyle(WafferTheme.red)
-                    .disabled(draft == DealFilters())
+                    // Muted when there's nothing to reset, so it doesn't look active (#94).
+                    .foregroundStyle(nothingToReset ? WafferTheme.muted : WafferTheme.red)
+                    .disabled(nothingToReset)
                 }
 
                 // 3 Search field
@@ -97,7 +99,8 @@ struct FiltersSheet: View {
             draftQuery = query
             draft = filters
         }
-        .presentationDetents([.medium, .large])
+        // Opens full height so Show results is in view, as in mockup 1.4 (#94).
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
     }

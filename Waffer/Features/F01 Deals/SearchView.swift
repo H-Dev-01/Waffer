@@ -19,6 +19,8 @@ struct SearchView: View {
     @State private var filters = DealFilters()
     @State private var showingFilters = false
     @FocusState private var searchFocused: Bool
+    /// The field is focused only the first time Search opens, not on coming Back from a result (#95).
+    @State private var didFocusOnce = false
 
     private var isSearching: Bool {
         !query.trimmingCharacters(in: .whitespaces).isEmpty || !filters.isEmpty
@@ -55,7 +57,11 @@ struct SearchView: View {
         }
         .background(WafferTheme.cream.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { searchFocused = true }
+        .onAppear {
+            guard !didFocusOnce else { return }
+            didFocusOnce = true
+            searchFocused = true
+        }
         .sheet(isPresented: $showingFilters) {
             FiltersSheet(query: $query, filters: $filters)
         }
@@ -65,42 +71,63 @@ struct SearchView: View {
     // MARK: 1–3 Search field, Filters and Cancel
 
     private var searchHeader: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(WafferTheme.muted)
-                TextField("Search businesses and items", text: $query)
-                    .focused($searchFocused)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .onSubmit { discovery.recordSearch(query) }
-                if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(WafferTheme.muted)
-                    }
-                    .accessibilityLabel("Clear search text")
+        // At the largest text sizes Filters and Cancel move under the field, so the field
+        // keeps its width and the buttons don't break mid-word (#91).
+        AdaptiveStack(spacing: 12) { isStacked in
+            searchField
+            if isStacked {
+                HStack {
+                    filtersButton
+                    Spacer()
+                    cancelButton
                 }
+            } else {
+                filtersButton
+                cancelButton
             }
-            .padding(.horizontal, 12)
-            .frame(height: 46)
-            .background(searchFocused ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14)
-                .stroke(searchFocused ? WafferTheme.red : .clear, lineWidth: 1.5))
-
-            Button {
-                searchFocused = false
-                showingFilters = true
-            } label: {
-                Text(filters.chips.isEmpty ? "Filters" : "Filters (\(filters.chips.count))")
-            }
-            .fontWeight(.semibold)
-            .foregroundStyle(WafferTheme.red)
-
-            Button("Cancel") { dismiss() }
-                .fontWeight(.semibold)
-                .foregroundStyle(WafferTheme.red)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(WafferTheme.muted)
+            TextField("Search businesses and items", text: $query)
+                .focused($searchFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .onSubmit { discovery.recordSearch(query) }
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(WafferTheme.muted)
+                }
+                .accessibilityLabel("Clear search text")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(minHeight: 46)
+        .background(searchFocused ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14)
+            .stroke(searchFocused ? WafferTheme.red : .clear, lineWidth: 1.5))
+    }
+
+    private var filtersButton: some View {
+        Button {
+            searchFocused = false
+            showingFilters = true
+        } label: {
+            Text(filters.chips.isEmpty ? "Filters" : "Filters (\(filters.chips.count))")
+        }
+        .fontWeight(.semibold)
+        .foregroundStyle(WafferTheme.red)
+    }
+
+    private var cancelButton: some View {
+        Button("Cancel") { dismiss() }
+            .fontWeight(.semibold)
+            .foregroundStyle(WafferTheme.red)
     }
 
     private func resultCountText(_ count: Int) -> String {

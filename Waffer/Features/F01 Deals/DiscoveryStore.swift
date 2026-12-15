@@ -82,6 +82,16 @@ final class DiscoveryStore {
             .min { $0.endsAt < $1.endsAt }
     }
 
+    /// The offer for one item (the "Use offer" button on the item sheet): the live offer
+    /// for that item, or the business's current offer when the item has none (#89).
+    func offer(for item: MenuItem, now: Date = .now) -> Offer? {
+        let businessOffers = liveOffers(now: now).filter { $0.business.id == item.business.id }
+        let itemOffer = businessOffers
+            .filter { $0.itemName.compare(item.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            .min { $0.endsAt < $1.endsAt }
+        return itemOffer ?? businessOffers.min { $0.endsAt < $1.endsAt }
+    }
+
     /// Offers for the Home banner carousel (screen 1.1, element 4).
     func featuredOffers(now: Date = .now) -> [Offer] {
         liveOffers(now: now).filter { $0.featuredTag != nil }
@@ -102,15 +112,13 @@ final class DiscoveryStore {
     // MARK: Search (1.3 – 1.5)
 
     func search(_ query: String, filters: DealFilters, from reference: CLLocation, now: Date = .now) -> SearchResults {
-        let terms = query
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        let terms = Self.searchKey(query)
             .split(separator: " ")
             .map(String.init)
 
         func matches(_ fields: [String]) -> Bool {
             guard !terms.isEmpty else { return true }
-            let haystack = fields.joined(separator: " ")
-                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            let haystack = Self.searchKey(fields.joined(separator: " "))
             return terms.allSatisfy { haystack.contains($0) }
         }
 
@@ -165,6 +173,16 @@ final class DiscoveryStore {
             .sorted { distance(to: $0.business, from: reference) < distance(to: $1.business, from: reference) }
 
         return SearchResults(businesses: businessResults, items: itemResults)
+    }
+
+    /// Text as search compares it: case and accents folded, and curly apostrophes made straight,
+    /// because the iOS keyboard types ’ in "umm ali’s" while names use ' (#88).
+    static func searchKey(_ text: String) -> String {
+        var key = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        for apostrophe in ["\u{2019}", "\u{2018}", "\u{02BC}", "\u{2032}", "`"] {
+            key = key.replacingOccurrences(of: apostrophe, with: "'")
+        }
+        return key
     }
 
     func recordSearch(_ query: String) {

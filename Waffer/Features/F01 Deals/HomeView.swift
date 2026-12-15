@@ -23,6 +23,8 @@ struct HomeView: View {
     @State private var selectedItem: MenuItem?
     @State private var codeOffer: Offer?
     @State private var pendingCodeOffer: Offer?   // shown once the item sheet has closed
+    /// Debug builds only: hides the selected category's offers so the empty state can be tested (#87).
+    @State private var demoEmptyFeed = false
 
     private var reference: CLLocation { discovery.referenceLocation(user: location.location) }
 
@@ -64,48 +66,65 @@ struct HomeView: View {
     // MARK: 1–2 Area selector, notifications, avatar
 
     private var header: some View {
-        HStack(alignment: .center) {
-            Button { showingAreaPicker = true } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Your location").font(.caption).foregroundStyle(WafferTheme.muted)
-                    HStack(spacing: 4) {
-                        Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
-                        Text(discovery.selectedArea.name).font(.headline)
-                        Image(systemName: "chevron.down").font(.caption.weight(.bold))
-                    }
-                    .foregroundStyle(WafferTheme.ink)
-                }
+        // At the largest text sizes the area gets its own line, so "Muharraq" isn't split (#91).
+        AdaptiveStack(alignment: .center) { isStacked in
+            areaButton
+            if !isStacked { Spacer() }
+            HStack(spacing: 8) {
+                bellButton
+                avatarButton
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Area, \(discovery.selectedArea.name)")
-            .accessibilityHint("Choose another area")
-
-            Spacer()
-
-            Button { showingInbox = true } label: {
-                Image(systemName: "bell")
-                    .font(.title3)
-                    .foregroundStyle(WafferTheme.ink)
-                    .frame(width: 44, height: 44)
-                    .background(WafferTheme.beige, in: .circle)
-                    .overlay(alignment: .topTrailing) {
-                        if !discovery.endingSoonOffers().isEmpty {
-                            Circle().fill(WafferTheme.red).frame(width: 9, height: 9).offset(x: -10, y: 10)
-                        }
-                    }
-            }
-            .accessibilityLabel("Notifications")
-
-            Button { router.selectedTab = .profile } label: {
-                Text(initials)
-                    .font(.headline)
-                    .foregroundStyle(WafferTheme.white)
-                    .frame(width: 44, height: 44)
-                    .background(WafferTheme.red, in: .circle)
-            }
-            .accessibilityLabel("Profile")
         }
         .padding(.horizontal, 16)
+    }
+
+    private var areaButton: some View {
+        Button { showingAreaPicker = true } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Your location").font(.caption).foregroundStyle(WafferTheme.muted)
+                HStack(spacing: 4) {
+                    Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
+                    Text(discovery.selectedArea.name).font(.headline)
+                    Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                }
+                .foregroundStyle(WafferTheme.ink)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Area, \(discovery.selectedArea.name)")
+        .accessibilityHint("Choose another area")
+    }
+
+    private var bellButton: some View {
+        Button { showingInbox = true } label: {
+            Image(systemName: "bell")
+                .font(.title3)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(WafferTheme.ink)
+                .frame(width: 44, height: 44)
+                .background(WafferTheme.beige, in: .circle)
+                .overlay(alignment: .topTrailing) {
+                    if !discovery.endingSoonOffers().isEmpty {
+                        Circle().fill(WafferTheme.red).frame(width: 9, height: 9).offset(x: -10, y: 10)
+                    }
+                }
+        }
+        .accessibilityLabel("Notifications")
+    }
+
+    private var avatarButton: some View {
+        Button { router.selectedTab = .profile } label: {
+            Text(initials)
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                // The circle is a fixed 44 pt, so the initials stop growing at xxxLarge (#91).
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(WafferTheme.white)
+                .frame(width: 44, height: 44)
+                .background(WafferTheme.red, in: .circle)
+        }
+        .accessibilityLabel("Profile")
     }
 
     private var initials: String {
@@ -191,7 +210,7 @@ struct HomeView: View {
     // MARK: 1.2 Deals feed
 
     private var dealsFeed: some View {
-        let deals = discovery.feed(category: feedCategory, from: reference)
+        let deals = demoEmptyFeed ? [] : discovery.feed(category: feedCategory, from: reference)
         return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Deals near you") {
                 Button {
@@ -207,6 +226,18 @@ struct HomeView: View {
                 .accessibilityHint("Opens the nearby deals map")
             }
             CategoryPills(selection: $feedCategory)
+                .onChange(of: feedCategory) { demoEmptyFeed = false }
+
+            #if DEBUG
+            // Every sample category has a live offer, so testers can't otherwise reach
+            // the "No … offers right now" state (QA-F01 #87). Not in release builds.
+            if feedCategory != nil, !demoEmptyFeed {
+                Button("Demo: hide this category's offers") { demoEmptyFeed = true }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(WafferTheme.red)
+                    .padding(.horizontal, 16)
+            }
+            #endif
 
             LazyVStack(spacing: 14) {
                 if deals.isEmpty {
@@ -215,7 +246,10 @@ struct HomeView: View {
                             .font(.title).foregroundStyle(WafferTheme.red)
                         Text("No \(feedCategory?.rawValue.lowercased() ?? "") offers right now")
                             .font(.headline)
-                        Button("Show all offers") { feedCategory = nil }
+                        Button("Show all offers") {
+                            feedCategory = nil
+                            demoEmptyFeed = false
+                        }
                             .foregroundStyle(WafferTheme.red)
                     }
                     .frame(maxWidth: .infinity)
@@ -249,13 +283,27 @@ struct BannerCarousel: View {
     let offers: [Offer]
     let onSelect: (Offer) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
+
     @State private var currentID: UUID?
     @State private var isInteracting = false
+    /// Height each banner's text needs; the carousel uses the tallest so no title is cut off (#93).
+    @State private var textHeights: [UUID: CGFloat] = [:]
+
+    /// The banner's height in the design; it only grows when the text needs more room.
+    private let designHeight: CGFloat = 172
+
+    /// Restarts the auto-advance task when the offers or the accessibility settings change.
+    private struct AutoScrollKey: Hashable {
+        let offerIDs: [UUID]
+        let isPaused: Bool
+    }
 
     var body: some View {
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 12) {
+                HStack(spacing: 12) {
                     ForEach(offers) { offer in
                         banner(offer)
                             .containerRelativeFrame(.horizontal) { width, _ in width - 48 }
@@ -268,7 +316,7 @@ struct BannerCarousel: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $currentID)
             .onScrollPhaseChange { _, phase in isInteracting = phase != .idle }
-            .frame(height: 172)
+            .frame(height: max(designHeight, textHeights.values.max() ?? 0))
 
             // Page dots
             HStack(spacing: 5) {
@@ -281,7 +329,11 @@ struct BannerCarousel: View {
             .animation(.snappy, value: currentID)
             .accessibilityHidden(true)
         }
-        .task(id: offers.map(\.id)) { await autoScroll() }
+        // Stays still with Reduce Motion or VoiceOver on, so the banner doesn't change under the user (#92).
+        .task(id: AutoScrollKey(offerIDs: offers.map(\.id), isPaused: reduceMotion || voiceOverOn)) {
+            guard !reduceMotion, !voiceOverOn else { return }
+            await autoScroll()
+        }
     }
 
     private func banner(_ offer: Offer) -> some View {
@@ -308,7 +360,6 @@ struct BannerCarousel: View {
                         .font(.wafferHeadline(22))
                         .foregroundStyle(WafferTheme.white)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(3)
                     Text(offer.business.isTakingOrders && offer.pickupAvailable ? "Order now" : "View offer")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(WafferTheme.ink)
@@ -317,6 +368,12 @@ struct BannerCarousel: View {
                         .background(WafferTheme.card, in: .capsule)
                 }
                 .padding(18)
+                // Text stops growing at xxxLarge, as in bug #79, so the banner stays a banner (#91).
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    textHeights[offer.id] = height
+                }
             }
             .overlay(alignment: .bottom) {
                 Rectangle().fill(WafferTheme.red).frame(height: 4)
@@ -329,6 +386,7 @@ struct BannerCarousel: View {
     }
 
     /// Advances every 4 seconds; pauses while the user is swiping.
+    /// Not started at all with Reduce Motion or VoiceOver on (see `body`).
     private func autoScroll() async {
         guard offers.count > 1 else { return }
         while !Task.isCancelled {

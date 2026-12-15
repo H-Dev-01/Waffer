@@ -12,7 +12,7 @@ import SwiftUI
 struct BusinessPageView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(AppRouter.self) private var router
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let business: Business
     /// The offer the customer tapped; if nil, the business's current offer is shown.
@@ -22,10 +22,13 @@ struct BusinessPageView: View {
     @State private var selectedItem: MenuItem?
     @State private var codeOffer: Offer?
     @State private var pendingCodeOffer: Offer?   // shown once the item sheet has closed
+    /// The time the offer and the buttons are worked out for. Moved on when the shown offer
+    /// ends, so an ended offer can't still be redeemed or ordered (#96).
+    @State private var now = Date.now
 
     private var offer: Offer? {
-        if let preferredOffer, !preferredOffer.isExpired() { return preferredOffer }
-        return discovery.currentOffer(for: business)
+        if let preferredOffer, !preferredOffer.isExpired(at: now) { return preferredOffer }
+        return discovery.currentOffer(for: business, now: now)
     }
 
     private var items: [MenuItem] { discovery.items.filter { $0.business.id == business.id } }
@@ -36,12 +39,48 @@ struct BusinessPageView: View {
                 hero
                 details
                     .padding(.top, -24)
+                // At the largest text sizes the action bar would cover ~40% of the screen,
+                // so it scrolls with the page instead (#91).
+                if typeSize.isAccessibilitySize { actions }
             }
         }
         .ignoresSafeArea(edges: .top)
         .background(WafferTheme.cream.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) { actions }
+        // The navigation bar stays (with no background) so Back, share and the heart are always
+        // on screen and the edge swipe goes back (#90).
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarRole(.editor)   // Back shows the chevron only
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: shareText) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .accessibilityLabel("Share")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                let isFavourite = discovery.isFavourite(business)
+                Button { discovery.toggleFavourite(business) } label: {
+                    Image(systemName: isFavourite ? "heart.fill" : "heart")
+                        .foregroundStyle(isFavourite ? WafferTheme.red : WafferTheme.ink)
+                }
+                .accessibilityLabel(isFavourite ? "Remove from favourites" : "Add to favourites")
+                .sensoryFeedback(.selection, trigger: isFavourite)
+            }
+        }
+        .tint(WafferTheme.ink)
+        .safeAreaInset(edge: .bottom) {
+            if !typeSize.isAccessibilitySize { actions }
+        }
+        .onAppear { now = .now }
+        .task(id: offer?.id) {
+            // Wake up when the shown offer ends, so the page moves on (#96).
+            guard let endsAt = offer?.endsAt else { return }
+            let wait = endsAt.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled else { return }
+            now = .now
+        }
         .sheet(item: $codeOffer) { offer in
             OfferCodeSheet(offer: offer)
         }
@@ -53,49 +92,16 @@ struct BusinessPageView: View {
         }
     }
 
-    // MARK: 1–2 Photo, back, share and favourite
+    // MARK: 1–2 Photo (Back, share and favourite are in the navigation bar, see `body`)
 
     private var hero: some View {
         ArtworkView(symbol: business.symbol, cornerRadius: 0, symbolScale: 0.3)
             .frame(height: 320)
-            .overlay(alignment: .top) {
-                HStack(spacing: 12) {
-                    circleButton("chevron.left", label: "Back") { dismiss() }
-                    Spacer()
-                    ShareLink(item: shareText) {
-                        circleIcon("square.and.arrow.up")
-                    }
-                    .accessibilityLabel("Share")
-                    circleButton(discovery.isFavourite(business) ? "heart.fill" : "heart",
-                                 label: discovery.isFavourite(business) ? "Remove from favourites" : "Add to favourites",
-                                 tint: discovery.isFavourite(business) ? WafferTheme.red : WafferTheme.ink) {
-                        discovery.toggleFavourite(business)
-                    }
-                    .sensoryFeedback(.selection, trigger: discovery.isFavourite(business))
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 60)
-            }
     }
 
     private var shareText: String {
         if let offer { return "\(offer.title) at \(business.name) on Waffer" }
         return "\(business.name) on Waffer – homemade in \(business.area.name)"
-    }
-
-    private func circleButton(_ symbol: String, label: String, tint: Color = WafferTheme.ink,
-                              action: @escaping () -> Void) -> some View {
-        Button(action: action) { circleIcon(symbol, tint: tint) }
-            .accessibilityLabel(label)
-    }
-
-    private func circleIcon(_ symbol: String, tint: Color = WafferTheme.ink) -> some View {
-        Image(systemName: symbol)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(tint)
-            .frame(width: 44, height: 44)
-            .background(WafferTheme.card, in: .circle)
-            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
     }
 
     // MARK: 3–6 Details
@@ -114,7 +120,8 @@ struct BusinessPageView: View {
                 Text(business.name).font(.wafferHeadline(30)).foregroundStyle(WafferTheme.ink)
                 Text("By \(business.owner) · since \(String(business.sinceYear))")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
-                HStack(spacing: 6) {
+                // Stacked at the largest text sizes so the line doesn't break letter by letter (#91).
+                AdaptiveStack(spacing: 6) { _ in
                     StarRating(rating: business.rating)
                     Text("\(business.ratingText) (\(business.reviewCountText) reviews) · \(business.area.name)")
                         .font(.subheadline).foregroundStyle(WafferTheme.muted)
@@ -132,8 +139,8 @@ struct BusinessPageView: View {
                     .accessibilityHint("Holds a valid home-business licence")
             }
 
-            // 5 Fulfilment options
-            HStack(spacing: 8) {
+            // 5 Fulfilment options (wrap onto a second line when the text is large, #91)
+            FlowStack(spacing: 8) {
                 ForEach(Fulfilment.allCases.filter { business.fulfilment.contains($0) }, id: \.self) { option in
                     Label(option.rawValue, systemImage: option.symbol)
                         .font(.subheadline.weight(.semibold))
@@ -154,13 +161,14 @@ struct BusinessPageView: View {
                     Text("Made at home").font(.title3.weight(.bold)).padding(.top, 6)
                     ForEach(items) { item in
                         Button { selectedItem = item } label: {
-                            HStack(spacing: 12) {
+                            // Stacked at the largest text sizes so names aren't split (#91).
+                            AdaptiveStack(spacing: 12) { isStacked in
                                 ArtworkView(symbol: item.symbol, cornerRadius: 10).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.name).font(.subheadline.weight(.semibold))
                                     Text(item.details).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(2)
                                 }
-                                Spacer()
+                                if !isStacked { Spacer() }
                                 Text(item.price.bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
                             }
                             .foregroundStyle(WafferTheme.ink)
@@ -239,11 +247,18 @@ struct BusinessPageView: View {
                 .font(.caption)
                 .foregroundStyle(WafferTheme.muted)
                 .labelStyle(PointsLabelStyle())
-            Button("Redeem offer") { codeOffer = offer }
+            Button("Redeem offer") {
+                // Checked again on tap, in case the offer ended since the page was drawn (#96).
+                guard let offer = liveOffer() else { return }
+                codeOffer = offer
+            }
                 .buttonStyle(.wafferPrimary)
                 .disabled(offer == nil)
             if let offer {
-                Button("Order for pickup") { router.push(.reviewOrder(offer)) }  // F03 (3.1)
+                Button("Order for pickup") {  // F03 (3.1)
+                    guard let offer = liveOffer() else { return }
+                    router.push(.reviewOrder(offer))
+                }
                     .buttonStyle(.wafferSecondary)
                     .disabled(!canOrderForPickup)
                 if !canOrderForPickup {
@@ -279,6 +294,13 @@ private struct PointsLabelStyle: LabelStyle {
 }
 
 private extension BusinessPageView {
+    /// The shown offer if it hasn't ended; otherwise moves the page on and returns nil (#96).
+    func liveOffer() -> Offer? {
+        if let offer, !offer.isExpired() { return offer }
+        now = .now
+        return nil
+    }
+
     func showPendingCode() {
         codeOffer = pendingCodeOffer
         pendingCodeOffer = nil
