@@ -206,6 +206,9 @@ private struct OpeningHoursSheet: View {
                     if hours.closingMinute <= hours.opensAt {
                         ErrorText("Closing time must be after opening time.")
                     }
+                    // Review on #75: a time after midnight (1:00 AM) counts as before opening.
+                    Text("Pickup ends by midnight. Choose 12:00 AM to stay open until the end of the day.")
+                        .font(.caption).foregroundStyle(WafferTheme.muted)
                 }
             }
             .navigationTitle(hours.title)

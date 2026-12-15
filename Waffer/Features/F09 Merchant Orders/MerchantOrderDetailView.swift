@@ -23,6 +23,8 @@ struct MerchantOrderDetailView: View {
     @State private var code = ""
     @State private var codeError: String?
     @State private var confirmation: String?
+    /// Shown when the order changed before the seller's tap (for example the customer cancelled).
+    @State private var problem: String?
     @FocusState private var codeFocused: Bool
 
     var body: some View {
@@ -34,6 +36,7 @@ struct MerchantOrderDetailView: View {
                         amountCard(order)                                     // 3
                         customerCard(order)                                   // 4
                         actions(order)                                        // 5–6 / 9.4
+                        if let problem { ErrorText(problem) }
                         if let confirmation {                                 // 9.4, element 5
                             Label(confirmation, systemImage: "checkmark.circle.fill")
                                 .font(.subheadline.weight(.semibold))
@@ -51,7 +54,7 @@ struct MerchantOrderDetailView: View {
                 .wafferScreen("Order #\(order.number)")
                 .sheet(isPresented: $showingReject) {
                     RejectReasonSheet(order: order) { reason in
-                        orders.reject(orderID: order.id, reason: reason)
+                        guard orders.reject(orderID: order.id, reason: reason) else { return fail(order) }
                         announce("Order rejected · \(order.customerName) was told why")
                     }
                 }
@@ -115,7 +118,7 @@ struct MerchantOrderDetailView: View {
                     .background(WafferTheme.card, in: .rect(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
                 Button("Accept") {                                           // 6
-                    orders.updateStatus(orderID: order.id, to: .accepted)
+                    guard orders.updateStatus(orderID: order.id, to: .accepted) else { return fail(order) }
                     announce("Accepted · \(order.customerName) was notified at \(Date.now.formatted(date: .omitted, time: .shortened))")
                 }
                 .buttonStyle(.wafferPrimary)
@@ -125,7 +128,7 @@ struct MerchantOrderDetailView: View {
 
         case .accepted:
             Button("Mark ready for pickup") {
-                orders.updateStatus(orderID: order.id, to: .ready)
+                guard orders.updateStatus(orderID: order.id, to: .ready) else { return fail(order) }
                 announce("Marked ready · \(order.customerName) was notified at \(Date.now.formatted(date: .omitted, time: .shortened))")
             }
             .buttonStyle(.wafferPrimary)
@@ -152,8 +155,7 @@ struct MerchantOrderDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Customer pickup code").font(.subheadline.weight(.semibold))       // 3
             TextField("4-digit code", text: $code)
-                .keyboardType(.numberPad)
-                .textContentType(.oneTimeCode)
+                .keyboardType(.numberPad)   // no .oneTimeCode: the code comes from the customer, not the seller's SMS
                 .font(.system(.title2, design: .monospaced).weight(.semibold))
                 .kerning(8)
                 .focused($codeFocused)
@@ -186,18 +188,30 @@ struct MerchantOrderDetailView: View {
             return
         }
         codeFocused = false
-        orders.updateStatus(orderID: order.id, to: .collected)
-        // 9.4: the customer earns points, and a voucher from a campaign counts as used (10.3).
-        rewards.addPoints(order.price.points, reason: "Pickup \(order.number) · \(order.business.name)")
+        // Points and the used reward only count if the order really moved to Collected
+        // (review on #75: updateStatus refuses, for example, an order that was cancelled).
+        guard orders.updateStatus(orderID: order.id, to: .collected) else { return fail(order) }
+        // 9.4: the customer earns points (addPoints gives Gold members 1.5×), and a voucher
+        // from a campaign counts as used (10.3).
+        let added = rewards.addPoints(order.price.points, reason: "Pickup \(order.number) · \(order.business.name)")
         if let campaignID = order.voucher?.campaignID {
             campaigns.recordRewardUsed(campaignID: campaignID)
         }
         code = ""
-        announce("Collected · \(order.price.points) points added for \(order.customerName)")
+        announce("Collected · \(added) points added for \(order.customerName)")
     }
 
     private func announce(_ message: String) {
-        withAnimation { confirmation = message }
+        withAnimation { problem = nil; confirmation = message }
+    }
+
+    /// The status change was refused: say so instead of "was notified".
+    private func fail(_ order: PickupOrder) {
+        let now = orders.order(id: order.id)?.status ?? order.status
+        withAnimation {
+            confirmation = nil
+            problem = "This order can't be changed any more. It's now \(now.rawValue.lowercased())."
+        }
     }
 }
 
