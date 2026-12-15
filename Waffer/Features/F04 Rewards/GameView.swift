@@ -320,7 +320,8 @@ struct WinResultView: View {
                         .foregroundStyle(WafferTheme.red)
                 }
                 Image(systemName: "gift")                                   // 2
-                    .font(.system(size: 34))
+                    .font(.wafferNumber(34, weight: .regular))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 88 pt circle
                     .foregroundStyle(WafferTheme.gold)
                     .frame(width: 88, height: 88)
                     .background(WafferTheme.goldSoft, in: .circle)

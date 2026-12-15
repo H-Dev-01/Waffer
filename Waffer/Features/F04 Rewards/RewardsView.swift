@@ -413,7 +413,9 @@ struct MembershipCard: View {
             }
             Text("Points balance").font(.caption).foregroundStyle(WafferTheme.white.opacity(0.85)).padding(.top, 6)
             Text(points.formatted())
-                .font(.system(size: 44, weight: .bold, design: .rounded))
+                .font(.wafferNumber(44, weight: .bold))   // grows with text size (#61)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(WafferTheme.white)
                 .contentTransition(.numericText())
             // Progress to Gold: white bar on a see-through track, 8 pt high

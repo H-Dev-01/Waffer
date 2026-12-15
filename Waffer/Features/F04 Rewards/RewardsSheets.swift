@@ -36,7 +36,10 @@ struct VoucherCodeSheet: View {
                 .opacity(isUsed ? 0.3 : 1)
                 .overlay {
                     if isUsed {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(WafferTheme.green)
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.wafferNumber(56, weight: .regular))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside the 150 pt QR box
+                            .foregroundStyle(WafferTheme.green)
                     }
                 }
             // 3 Code and validity
