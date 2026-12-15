@@ -15,26 +15,36 @@ struct CheckoutView: View {
     @Environment(OrderStore.self) private var orders
     @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var fulfilment: Fulfilment = .pickup
     @State private var slots: [PickupSlot] = []
     @State private var selectedSlot: PickupSlot?
     @State private var payment: PaymentMethod = .benefitPay
     @State private var deliveryAddress = ""
-    @State private var showingBenefitPay = false
+    /// Set when BenefitPay opens; carries the order number the sheet shows.
+    @State private var pendingPayment: PendingPayment?
     @State private var errorMessage: String?
-    @State private var orderNumberPreview = ""
 
     private var business: Business? { basket.business }
     private var canDeliver: Bool { business?.fulfilment.contains(.delivery) ?? false }
     private var fee: Double { fulfilment == .delivery ? BasketStore.deliveryFee : 0 }
     private var totalToPay: Double { basket.total + fee }
 
+    private var trimmedAddress: String { deliveryAddress.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var addressIsValid: Bool { trimmedAddress.count >= 6 }
+
     private var canPlace: Bool {
         guard !basket.isEmpty else { return false }
-        if fulfilment == .delivery { return deliveryAddress.trimmingCharacters(in: .whitespaces).count >= 6 }
+        if fulfilment == .delivery { return addressIsValid }
         return selectedSlot != nil
     }
+
+    /// F11 uses the app's pickup/delivery choice; F03's order API has its own type.
+    private var orderFulfilment: OrderFulfilment { fulfilment == .delivery ? .delivery : .pickup }
+
+    /// "1 item", "3 items".
+    private var itemsText: String { basket.itemCount == 1 ? "1 item" : "\(basket.itemCount) items" }
 
     var body: some View {
         Group {
@@ -47,11 +57,12 @@ struct CheckoutView: View {
         }
         .wafferScreen("Checkout")
         .onAppear(perform: loadSlots)
-        .sheet(isPresented: $showingBenefitPay) {
+        .sheet(item: $pendingPayment) { payment in
             BenefitPaySheet(amount: totalToPay, businessName: business?.name ?? "",
-                            orderLine: "#\(orderNumberPreview) · \(basket.itemCount) items",
-                            pickupLine: whenText, isStillAvailable: selectedSlotIsAvailable,
-                            onApproved: { place(paid: true) }, onUnavailable: slotNoLongerAvailable)
+                            orderLine: "#\(payment.orderNumber) · \(itemsText)",
+                            pickupLine: whenText, isStillAvailable: { problemBeforePaying() == nil },
+                            onApproved: { place(paid: true) },
+                            onUnavailable: { errorMessage = problemBeforePaying() ?? Self.slotGoneMessage })
         }
         .alert("Couldn't place your order", isPresented: Binding(get: { errorMessage != nil },
                                                                 set: { if !$0 { errorMessage = nil } })) {
@@ -63,304 +74,339 @@ struct CheckoutView: View {
 
     private func content(_ business: Business) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                // Basket summary
-                HStack(spacing: 12) {
-                    HStack(spacing: -10) {
-                        ForEach(basket.lines.prefix(3)) { line in
-                            ArtworkView(symbol: line.item.symbol, cornerRadius: 10)
-                                .frame(width: 40, height: 40)
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(WafferTheme.card, lineWidth: 2))
+                VStack(alignment: .leading, spacing: 14) {
+                    // Basket summary
+                    HStack(spacing: 12) {
+                        HStack(spacing: -10) {
+                            ForEach(basket.lines.prefix(3)) { line in
+                                ArtworkView(symbol: line.item.symbol, cornerRadius: 10)
+                                    .frame(width: 40, height: 40)
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(WafferTheme.card, lineWidth: 2))
+                            }
                         }
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(business.name).font(.subheadline.weight(.semibold))
-                        Text("\(basket.itemCount) items · \(basket.total.bd)").font(.caption).foregroundStyle(WafferTheme.muted)
-                    }
-                    Spacer()
-                    Button("Edit") { dismiss() }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(WafferTheme.red)
-                }
-                .wafferCard(padding: 12)
-
-                // Pickup or delivery
-                Text("How do you want it?").sectionLabel()
-                HStack(spacing: 4) {
-                    segment("Pickup", value: .pickup, enabled: true)
-                    segment(canDeliver ? "Delivery · \(BasketStore.deliveryFee.bd)" : "Delivery · not offered",
-                            value: .delivery, enabled: canDeliver)
-                }
-                .padding(4)
-                .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
-
-                if fulfilment == .pickup {
-                    HStack {
-                        Label(business.address, systemImage: "mappin.and.ellipse")
-                            .font(.caption)
-                            .foregroundStyle(WafferTheme.muted)
-                            .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(business.name).font(.subheadline.weight(.semibold))
+                            Text("\(itemsText) · \(basket.total.bd)").font(.caption).foregroundStyle(WafferTheme.muted)
+                        }
                         Spacer()
-                        Button("Directions") { openDirections(to: business) }
-                            .font(.caption.weight(.semibold))
+                        Button("Edit") { dismiss() }
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(WafferTheme.red)
                     }
+                    .wafferCard(padding: 12)
 
-                    Text(slots.allSatisfy { Calendar.current.isDateInToday($0.time) } ? "Pickup time · today" : "Pickup time")
-                        .sectionLabel()
-                    if slots.isEmpty {
-                        Text("\(business.name) isn't taking pickup orders right now.")
-                            .font(.subheadline).foregroundStyle(WafferTheme.muted)
-                    } else {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(slots) { slot in
-                                    slotChip(slot)
+                    // Pickup or delivery
+                    Text("How do you want it?").sectionLabel()
+                    HStack(spacing: 4) {
+                        segment("Pickup", value: .pickup, enabled: true)
+                        segment(canDeliver ? "Delivery · \(BasketStore.deliveryFee.bd)" : "Delivery · not offered",
+                                value: .delivery, enabled: canDeliver)
+                    }
+                    .padding(4)
+                    .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
+
+                    if fulfilment == .pickup {
+                        // The full address, with Directions under it at large text sizes.
+                        let addressLayout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                        addressLayout {
+                            Label(business.address, systemImage: "mappin.and.ellipse")
+                                .font(.caption)
+                                .foregroundStyle(WafferTheme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !typeSize.isAccessibilitySize { Spacer() }
+                            Button("Directions") { openDirections(to: business) }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(WafferTheme.red)
+                        }
+
+                        Text(slots.allSatisfy { Calendar.current.isDateInToday($0.time) } ? "Pickup time · today" : "Pickup time")
+                            .sectionLabel()
+                        if slots.isEmpty {
+                            Text("\(business.name) isn't taking pickup orders right now.")
+                                .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                        } else {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(slots) { slot in
+                                        slotChip(slot)
+                                    }
                                 }
                             }
                         }
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Deliver to").font(.subheadline.weight(.semibold))
+                            TextField("House, road and block", text: $deliveryAddress, axis: .vertical)
+                                .textContentType(.fullStreetAddress)
+                                .padding(14)
+                                .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
+                            Text("Delivered today by \(business.name), usually within an hour of being ready.")
+                                .font(.caption).foregroundStyle(WafferTheme.muted)
+                        }
                     }
-                } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Deliver to").font(.subheadline.weight(.semibold))
-                        TextField("House, road and block", text: $deliveryAddress, axis: .vertical)
-                            .textContentType(.fullStreetAddress)
-                            .padding(14)
-                            .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
-                        Text("Delivered today by \(business.name), usually within an hour of being ready.")
-                            .font(.caption).foregroundStyle(WafferTheme.muted)
-                    }
+
+                    // Payment method
+                    Text("Payment method").sectionLabel()
+                    paymentOption(.benefitPay, title: "BenefitPay", subtitle: "Pay now from your bank app",
+                                  symbol: "iphone.gen3.radiowaves.left.and.right")
+                    paymentOption(.cash, title: "Cash",
+                                  subtitle: fulfilment == .pickup ? "Pay when you collect your order" : "Pay the driver on delivery",
+                                  symbol: "banknote")
+
+                    BasketTotals(subtotal: basket.subtotal, itemCount: basket.itemCount,
+                                 offerPercent: basket.offer?.discountPercent, offerDiscount: basket.offerDiscount,
+                                 fee: fulfilment == .pickup ? (label: "Pickup", amount: 0.0) : (label: "Delivery", amount: fee),
+                                 totalLabel: payment == .cash ? (fulfilment == .pickup ? "Pay at pickup" : "Pay on delivery")
+                                                              : "Total to pay",
+                                 total: totalToPay)
+
+                    // At large text sizes the note moves here, so the bottom bar stays small.
+                    if typeSize.isAccessibilitySize { paymentNote }
                 }
-
-                // Payment method
-                Text("Payment method").sectionLabel()
-                paymentOption(.benefitPay, title: "BenefitPay", subtitle: "Pay now from your bank app",
-                              symbol: "iphone.gen3.radiowaves.left.and.right")
-                paymentOption(.cash, title: "Cash",
-                              subtitle: fulfilment == .pickup ? "Pay when you collect your order" : "Pay the driver on delivery",
-                              symbol: "banknote")
-
-                BasketTotals(subtotal: basket.subtotal, itemCount: basket.itemCount,
-                             offerPercent: basket.offer?.discountPercent, offerDiscount: basket.offerDiscount,
-                             fee: fulfilment == .pickup ? (label: "Pickup", amount: 0.0) : (label: "Delivery", amount: fee),
-                             totalLabel: payment == .cash ? (fulfilment == .pickup ? "Pay at pickup" : "Pay on delivery")
-                                                          : "Total to pay",
-                             total: totalToPay)
+                .padding(16)
             }
-            .padding(16)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 6) {
-                Button(payment == .benefitPay ? "Pay \(totalToPay.bd) with BenefitPay"
-                                              : "Place order · Pay \(totalToPay.bd) in cash",
-                       action: checkout)
-                    .buttonStyle(.wafferPrimary)
-                    .disabled(!canPlace)
-                if payment == .benefitPay {
-                    Label("You'll approve the payment in BenefitPay", systemImage: "lock.fill")
-                        .font(.caption).foregroundStyle(WafferTheme.muted)
-                } else {
-                    Text("Have the exact amount ready if you can.")
-                        .font(.caption).foregroundStyle(WafferTheme.muted)
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 6) {
+                    Button(payment == .benefitPay ? "Pay \(totalToPay.bd) with BenefitPay"
+                                                  : "Place order · Pay \(totalToPay.bd) in cash",
+                           action: checkout)
+                        .buttonStyle(.wafferPrimary)
+                        .disabled(!canPlace)
+                    if !typeSize.isAccessibilitySize { paymentNote }
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+                .background(.bar)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
-            .background(.bar)
         }
-    }
 
-    // MARK: Pieces
+        // MARK: Pieces
 
-    private func segment(_ title: String, value: Fulfilment, enabled: Bool) -> some View {
-        Button {
-            withAnimation(.snappy) { fulfilment = value }
-        } label: {
-            Text(title)
-                .font(.subheadline.weight(fulfilment == value ? .semibold : .regular))
-                .foregroundStyle(fulfilment == value ? WafferTheme.ink : WafferTheme.muted)
-                .frame(maxWidth: .infinity, minHeight: 38)
-                .background(fulfilment == value ? WafferTheme.card : Color.clear, in: .rect(cornerRadius: 10))
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityAddTraits(fulfilment == value ? .isSelected : [])
-    }
-
-    private func slotChip(_ slot: PickupSlot) -> some View {
-        let isSelected = slot == selectedSlot
-        return Button {
-            selectedSlot = slot
-        } label: {
-            Text(slot.isFull ? "\(slot.label) · Full" : slot.label)
-                .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Color.white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(isSelected ? WafferTheme.red : slot.isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
-                            in: .capsule)
-        }
-        .buttonStyle(.plain)
-        .disabled(slot.isFull)
-        .accessibilityLabel(slot.isFull ? "\(slot.label), full" : slot.label)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func paymentOption(_ method: PaymentMethod, title: String, subtitle: String, symbol: String) -> some View {
-        let selected = payment == method
-        return Button { payment = method } label: {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .foregroundStyle(WafferTheme.ink)
-                    .frame(width: 40, height: 40)
-                    .background(selected ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 10))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                    Text(subtitle).font(.caption).foregroundStyle(WafferTheme.muted)
-                }
-                Spacer()
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(selected ? WafferTheme.red : WafferTheme.border)
+        @ViewBuilder private var paymentNote: some View {
+            if payment == .benefitPay {
+                Label("You'll approve the payment in BenefitPay", systemImage: "lock.fill")
+                    .font(.caption).foregroundStyle(WafferTheme.muted)
+            } else {
+                Text("Have the exact amount ready if you can.")
+                    .font(.caption).foregroundStyle(WafferTheme.muted)
             }
-            .padding(12)
-            .background(selected ? WafferTheme.redSoft : WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
-            .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius)
-                .stroke(selected ? WafferTheme.red : WafferTheme.border, lineWidth: selected ? 1.5 : 1))
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
 
-    private var whenText: String {
-        if fulfilment == .delivery { return "Delivery, today" }
-        guard let selectedSlot else { return "" }
-        return "\(Calendar.current.isDateInToday(selectedSlot.time) ? "Today" : "Tomorrow"), \(selectedSlot.label)"
-    }
-
-    // MARK: Actions
-
-    private func loadSlots() {
-        guard let business else { return }
-        slots = orders.slots(for: business)
-        if selectedSlot == nil || slots.first(where: { $0.time == selectedSlot?.time })?.isFull != false {
-            selectedSlot = slots.first { !$0.isFull }
-        }
-    }
-
-    private func checkout() {
-        // Check the pickup time before any payment starts (BenefitPay checks again before approving).
-        guard selectedSlotIsAvailable() else {
-            slotNoLongerAvailable()
-            return
-        }
-        if payment == .benefitPay {
-            orderNumberPreview = orders.previewNextOrderNumber
-            showingBenefitPay = true
-        } else {
-            place(paid: false)
-        }
-    }
-
-    /// The same check the order makes: the chosen pickup time still exists, isn't full and hasn't passed.
-    private func selectedSlotIsAvailable() -> Bool {
-        guard fulfilment == .pickup else { return true }
-        guard let business, let selectedSlot else { return false }
-        guard let current = orders.slots(for: business).first(where: { $0.time == selectedSlot.time }) else { return false }
-        return !current.isFull && current.time > .now
-    }
-
-    private func slotNoLongerAvailable() {
-        errorMessage = "That pickup time is no longer available. Choose another time. Nothing was charged."
-    }
-
-    private func place(paid: Bool) {
-        guard let business else { return }
-        let slot = selectedSlot ?? PickupSlot(time: .now.addingTimeInterval(3600), isFull: false)
-        do {
-            let order = try orders.placeBasketOrder(business: business, lines: basket.orderLines, offer: basket.offer,
-                                                    slot: slot, fulfilment: fulfilment, deliveryFee: fee,
-                                                    payment: paid ? .benefitPay : .cash)
-            basket.clear()
-            router.reset(to: [.basketOrderPlaced(order.id)])
-        } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "Please try again."
-        }
-    }
-
-    private func openDirections(to business: Business) {
-        Directions.open(to: business)
-    }
-}
-
-// MARK: - BenefitPay confirmation
-
-struct BenefitPaySheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let amount: Double
-    let businessName: String
-    let orderLine: String
-    let pickupLine: String
-    /// Checked before the payment starts and again right before it is approved.
-    let isStillAvailable: () -> Bool
-    let onApproved: () -> Void
-    let onUnavailable: () -> Void
-
-    @State private var isApproving = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(systemName: "iphone.gen3.radiowaves.left.and.right")
-                    .foregroundStyle(WafferTheme.red)
-                    .frame(width: 44, height: 44)
-                    .background(WafferTheme.redSoft, in: .rect(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Confirm payment").font(.headline)
-                    Text("Approve this payment in your BenefitPay app").font(.subheadline).foregroundStyle(WafferTheme.muted)
-                }
-            }
-            VStack(spacing: 6) {
-                Text("Amount to pay").font(.subheadline).foregroundStyle(WafferTheme.muted)
-                Text(amount.bd).font(.wafferNumber(34))
-            }
-            .frame(maxWidth: .infinity)
-            .wafferCard(padding: 18)
-
-            VStack(spacing: 8) {
-                DetailRow(label: "Pay to", value: businessName)
-                DetailRow(label: "Order", value: orderLine)
-                DetailRow(label: pickupLine.hasPrefix("Delivery") ? "Delivery" : "Pickup",
-                          value: pickupLine.replacingOccurrences(of: "Delivery, ", with: "").capitalizedFirst)
-                DetailRow(label: "Method", value: "BenefitPay")
-            }
-            .font(.subheadline)
-            .wafferCard()
-
+        private func segment(_ title: String, value: Fulfilment, enabled: Bool) -> some View {
             Button {
-                approve()
+                withAnimation(.snappy) { fulfilment = value }
             } label: {
-                if isApproving {
-                    HStack(spacing: 8) { ProgressView().tint(.white); Text("Waiting for approval…") }
-                } else {
-                    Text("Open BenefitPay")
-                }
+                Text(title)
+                    .font(.subheadline.weight(fulfilment == value ? .semibold : .regular))
+                    .foregroundStyle(fulfilment == value ? WafferTheme.ink : WafferTheme.muted)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(fulfilment == value ? WafferTheme.card : Color.clear, in: .rect(cornerRadius: 10))
             }
-            .buttonStyle(.wafferPrimary)
-            .disabled(isApproving)
-            Button("Cancel") { dismiss() }
-                .buttonStyle(.wafferSecondary)
-                .disabled(isApproving)
-            Text("Your order goes to the kitchen as soon as the payment is approved. Nothing is charged if you cancel.")
-                .font(.caption)
-                .foregroundStyle(WafferTheme.muted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+            .buttonStyle(.plain)
+            .disabled(!enabled)
+            .accessibilityAddTraits(fulfilment == value ? .isSelected : [])
         }
-        .padding(20)
-        .presentationDetents([.height(560)])
+
+        private func slotChip(_ slot: PickupSlot) -> some View {
+            let isSelected = slot == selectedSlot
+            return Button {
+                selectedSlot = slot
+            } label: {
+                Text(slot.isFull ? "\(slot.label) · Full" : slot.label)
+                    .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(isSelected ? WafferTheme.red : slot.isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
+                                in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .disabled(slot.isFull)
+            .accessibilityLabel(slot.isFull ? "\(slot.label), full" : slot.label)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        }
+
+        private func paymentOption(_ method: PaymentMethod, title: String, subtitle: String, symbol: String) -> some View {
+            let selected = payment == method
+            return Button { payment = method } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: symbol)
+                        .foregroundStyle(WafferTheme.ink)
+                        .frame(width: 40, height: 40)
+                        .background(selected ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 10))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                        Text(subtitle).font(.caption).foregroundStyle(WafferTheme.muted)
+                    }
+                    Spacer()
+                    Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(selected ? WafferTheme.red : WafferTheme.border)
+                }
+                .padding(12)
+                .background(selected ? WafferTheme.redSoft : WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius)
+                    .stroke(selected ? WafferTheme.red : WafferTheme.border, lineWidth: selected ? 1.5 : 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+
+        private var whenText: String {
+            if fulfilment == .delivery { return "Delivery, today" }
+            guard let selectedSlot else { return "" }
+            return "\(Calendar.current.isDateInToday(selectedSlot.time) ? "Today" : "Tomorrow"), \(selectedSlot.label)"
+        }
+
+        // MARK: Actions
+
+        private func loadSlots() {
+            guard let business else { return }
+            slots = orders.slots(for: business)
+            if selectedSlot == nil || slots.first(where: { $0.time == selectedSlot?.time })?.isFull != false {
+                selectedSlot = slots.first { !$0.isFull }
+            }
+        }
+
+        static let slotGoneMessage = "That pickup time is no longer available. Choose another time. Nothing was charged."
+
+        private func checkout() {
+            // Check everything the order needs before any payment starts, so a paid order can't fail.
+            // BenefitPay checks again right before it approves.
+            if let problem = problemBeforePaying() {
+                errorMessage = problem
+                return
+            }
+            if payment == .benefitPay {
+                pendingPayment = PendingPayment(orderNumber: orders.previewNextOrderNumber)
+            } else {
+                place(paid: false)
+            }
+        }
+
+        /// What would stop the order, in the customer's words; nil when it can be placed.
+        private func problemBeforePaying() -> String? {
+            guard let business, !basket.isEmpty else { return "Your basket is empty." }
+            switch orderFulfilment {
+            case .delivery:
+                return addressIsValid ? nil : "Add your delivery address (house, road and block)."
+            case .pickup:
+                // The same rule placeBasketOrder uses: the time exists, isn't full and hasn't passed.
+                guard let selectedSlot, orders.bookableSlot(selectedSlot, for: business) != nil else {
+                    return Self.slotGoneMessage
+                }
+                return nil
+            }
+        }
+
+        private func place(paid: Bool) {
+            guard let business else { return }
+            if let problem = problemBeforePaying() {
+                errorMessage = problem
+                return
+            }
+            let firstName = UserDefaults.standard.string(forKey: ProfileKeys.firstName) ?? ""
+            do {
+                let order = try orders.placeBasketOrder(
+                    business: business, lines: basket.orderLines, offer: basket.offer,
+                    slot: orderFulfilment == .pickup ? selectedSlot : nil,
+                    fulfilment: orderFulfilment,
+                    deliveryAddress: orderFulfilment == .delivery ? trimmedAddress : nil,
+                    deliveryFee: fee,
+                    payment: paid ? .benefitPay : .cash,
+                    customerName: firstName.isEmpty ? PickupOrder.defaultCustomerName : firstName)
+                basket.clear()
+                router.reset(to: [.basketOrderPlaced(order.id)])
+            } catch {
+                errorMessage = (error as? LocalizedError)?.errorDescription ?? "Please try again."
+            }
+        }
+
+        private func openDirections(to business: Business) {
+            Directions.open(to: business)
+        }
+    }
+
+    // MARK: - BenefitPay confirmation
+
+    /// Opens the BenefitPay sheet with the order number it will get.
+    struct PendingPayment: Identifiable {
+        let id = UUID()
+        let orderNumber: String
+    }
+
+    struct BenefitPaySheet: View {
+        @Environment(\.dismiss) private var dismiss
+        @Environment(\.dynamicTypeSize) private var typeSize
+        let amount: Double
+        let businessName: String
+        let orderLine: String
+        let pickupLine: String
+        /// Checked before the payment starts and again right before it is approved.
+        let isStillAvailable: () -> Bool
+        let onApproved: () -> Void
+        let onUnavailable: () -> Void
+
+        @State private var isApproving = false
+
+        var body: some View {
+            ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    Image(systemName: "iphone.gen3.radiowaves.left.and.right")
+                        .foregroundStyle(WafferTheme.red)
+                        .frame(width: 44, height: 44)
+                        .background(WafferTheme.redSoft, in: .rect(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Confirm payment").font(.headline)
+                        Text("Approve this payment in your BenefitPay app").font(.subheadline).foregroundStyle(WafferTheme.muted)
+                    }
+                }
+                VStack(spacing: 6) {
+                    Text("Amount to pay").font(.subheadline).foregroundStyle(WafferTheme.muted)
+                    Text(amount.bd).font(.wafferNumber(34))
+                }
+                .frame(maxWidth: .infinity)
+                .wafferCard(padding: 18)
+
+                VStack(spacing: 8) {
+                    DetailRow(label: "Pay to", value: businessName)
+                    DetailRow(label: "Order", value: orderLine)
+                    DetailRow(label: pickupLine.hasPrefix("Delivery") ? "Delivery" : "Pickup",
+                              value: pickupLine.replacingOccurrences(of: "Delivery, ", with: "").capitalizedFirst)
+                    DetailRow(label: "Method", value: "BenefitPay")
+                }
+                .font(.subheadline)
+                .wafferCard()
+
+                Button {
+                    approve()
+                } label: {
+                    if isApproving {
+                        HStack(spacing: 8) { ProgressView().tint(.white); Text("Waiting for approval…") }
+                    } else {
+                        Text("Open BenefitPay")
+                    }
+                }
+                .buttonStyle(.wafferPrimary)
+                .disabled(isApproving)
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.wafferSecondary)
+                    .disabled(isApproving)
+                Text("Your order goes to the kitchen as soon as the payment is approved. Nothing is charged if you cancel.")
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(20)
+        }
+        // Scrolls and opens full height at large text sizes, so the buttons are never cut off.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(560), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
         .interactiveDismissDisabled(isApproving)

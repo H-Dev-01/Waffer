@@ -12,6 +12,7 @@ import SwiftUI
 
 struct ProfileView: View {
     @Environment(AccountStore.self) private var account
+    @Environment(BusinessAccountStore.self) private var businessAccounts
     @Environment(AppRouter.self) private var router
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(RewardsStore.self) private var rewards
@@ -219,20 +220,44 @@ struct ProfileView: View {
         }
     }
 
-    private var sellingSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("More").sectionLabel()
-            VStack(spacing: 0) {
-                SettingsRow(symbol: "storefront", title: "Switch to seller account") {
-                    withAnimation { mode = .merchant }
+    /// Only a business whose application was approved can open the seller app from here,
+    /// so a pending business can't skip the review (review on #77, #69).
+    private var ownsApprovedBusiness: Bool {
+        guard let email = account.currentUser?.email.lowercased() else { return false }
+        return businessAccounts.applications.contains { $0.email.lowercased() == email && $0.status == .approved }
+    }
+
+    /// The Admin console is a demo shortcut in debug builds until staff sign-in (AUTH-4, #65).
+    private var showsAdminShortcut: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
+
+    @ViewBuilder private var sellingSection: some View {
+        if ownsApprovedBusiness || showsAdminShortcut {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("More").sectionLabel()
+                VStack(spacing: 0) {
+                    if ownsApprovedBusiness {
+                        SettingsRow(symbol: "storefront", title: "Switch to seller account") {
+                            withAnimation { mode = .merchant }
+                        }
+                    }
+                    if ownsApprovedBusiness && showsAdminShortcut {
+                        Divider().padding(.leading, 52)
+                    }
+                    if showsAdminShortcut {
+                        SettingsRow(symbol: "checkmark.shield", title: "Admin console", value: "Demo") {
+                            withAnimation { mode = .admin }
+                        }
+                    }
                 }
-                Divider().padding(.leading, 52)
-                SettingsRow(symbol: "checkmark.shield", title: "Admin console", value: "Waffer staff") {
-                    withAnimation { mode = .admin }
-                }
+                .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
             }
-            .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
-            .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         }
     }
 

@@ -16,6 +16,7 @@ struct AddToBasketSheet: View {
     @Environment(BasketStore.self) private var basket
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let item: MenuItem
     @State private var quantity = 1
@@ -31,29 +32,36 @@ struct AddToBasketSheet: View {
     private var hasOffer: Bool { unitPrice < item.price }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ArtworkView(symbol: item.symbol, cornerRadius: 16)
-                .frame(height: 200)
-            HStack(alignment: .firstTextBaseline) {
-                Text(item.name).font(.title3.weight(.bold))
-                Spacer()
-                Text(unitPrice.bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                ArtworkView(symbol: item.symbol, cornerRadius: 16)
+                    .frame(height: typeSize.isAccessibilitySize ? 120 : 200)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(item.name).font(.title3.weight(.bold))
+                    Spacer()
+                    Text(unitPrice.bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
+                }
+                Text(description)
+                    .font(.subheadline)
+                    .foregroundStyle(WafferTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                // Stepper and button side by side, or stacked at large text sizes.
+                let controls = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(spacing: 10))
+                controls {
+                    ItemQuantityStepper(itemName: item.name, value: $quantity, range: 1...BasketStore.maxQuantity)
+                        .padding(.horizontal, 8)
+                        .frame(minHeight: 50)
+                        .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
+                    Button("Add to basket · \((unitPrice * Double(quantity)).bd)", action: add)
+                        .buttonStyle(.wafferPrimary)
+                }
             }
-            Text(description)
-                .font(.subheadline)
-                .foregroundStyle(WafferTheme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
-                QuantityStepper(value: $quantity, range: 1...BasketStore.maxQuantity)
-                    .padding(.horizontal, 8)
-                    .frame(height: 50)
-                    .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
-                Button("Add to basket · \((unitPrice * Double(quantity)).bd)", action: add)
-                    .buttonStyle(.wafferPrimary)
-            }
+            .padding(20)
         }
-        .padding(20)
-        .presentationDetents([.height(480)])
+        // Scrolls and opens full height at large text sizes, so the button is never off screen.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(480), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
         .alert("Start a new basket?", isPresented: $confirmingReplace) {
@@ -89,14 +97,18 @@ struct AddToBasketSheet: View {
 /// "View basket · BD 14.300 · 4" at the bottom of the business page.
 struct BasketBar: View {
     @Environment(BasketStore.self) private var basket
+    @Environment(\.dynamicTypeSize) private var typeSize
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: "basket")
-                Text("View basket").fontWeight(.semibold)
-                Spacer()
+            // One line, or two at large text sizes so nothing is cut off.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                Label("View basket", systemImage: "basket").fontWeight(.semibold)
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text(basket.total.bd).fontWeight(.bold)
                 Text("\(basket.itemCount)")
                     .font(.caption.weight(.bold))
@@ -107,11 +119,12 @@ struct BasketBar: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 18)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .background(WafferTheme.red, in: .rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("View basket, \(basket.itemCount) items, \(basket.total.bd)")
+        .accessibilityLabel("View basket, \(basket.itemCount == 1 ? "1 item" : "\(basket.itemCount) items"), \(basket.total.bd)")
     }
 }
 
@@ -232,12 +245,17 @@ struct BasketView: View {
 
 private struct BasketLineRow: View {
     @Environment(BasketStore.self) private var basket
+    @Environment(\.dynamicTypeSize) private var typeSize
     let line: BasketLine
 
     var body: some View {
         let item = line.item
         let unit = basket.unitPrice(item)
-        HStack(alignment: .top, spacing: 12) {
+        // Picture, details and controls in a row, or stacked at large text sizes.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
             ArtworkView(symbol: item.symbol, cornerRadius: 10)
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
@@ -245,7 +263,7 @@ private struct BasketLineRow: View {
                 Text(basket.offerApplies(to: item) || line.quantity == 1 ? shortDetails(item) : "\(item.price.bd) each")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 HStack(spacing: 6) {
                     Text((unit * Double(line.quantity)).bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
                     if unit < item.price {
@@ -256,11 +274,12 @@ private struct BasketLineRow: View {
                     }
                 }
             }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 8) {
-                QuantityStepper(value: Binding(get: { line.quantity },
-                                               set: { basket.setQuantity($0, for: item) }),
-                                range: 1...BasketStore.maxQuantity)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 6) }
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 8) {
+                ItemQuantityStepper(itemName: item.name,
+                                    value: Binding(get: { line.quantity },
+                                                   set: { basket.setQuantity($0, for: item) }),
+                                    range: 1...BasketStore.maxQuantity)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
                     .background(WafferTheme.beige, in: .capsule)
@@ -310,5 +329,46 @@ struct BasketTotals: View {
         }
         .font(.subheadline)
         .wafferCard()
+    }
+}
+
+// MARK: - Quantity stepper with the item's name
+
+/// Like F03's QuantityStepper, but VoiceOver says which item it changes:
+/// "Quantity, Mathrooba pot, 2. Adjustable."
+struct ItemQuantityStepper: View {
+    let itemName: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+
+    var body: some View {
+        HStack(spacing: 14) {
+            stepButton("minus", enabled: value > range.lowerBound) { value -= 1 }
+            Text("\(value)").font(.headline).monospacedDigit().frame(minWidth: 16)
+            stepButton("plus", enabled: value < range.upperBound) { value += 1 }
+        }
+        .padding(5)
+        .background(WafferTheme.beige, in: .capsule)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Quantity, \(itemName)")
+        .accessibilityValue("\(value)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: if value < range.upperBound { value += 1 }
+            case .decrement: if value > range.lowerBound { value -= 1 }
+            @unknown default: break
+            }
+        }
+    }
+
+    private func stepButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.caption.weight(.bold))
+                .frame(width: 28, height: 28)
+                .background(WafferTheme.card, in: .circle)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
     }
 }

@@ -127,7 +127,7 @@ final class AccountStore {
         static let accounts = "account.accounts"
         static let current = "account.currentUserID"
         /// Read by F03 to show the customer's first name to the seller.
-        static let firstName = "profile.firstName"
+        static let firstName = ProfileKeys.firstName
     }
 
     enum AccountError: LocalizedError, Equatable {
@@ -190,6 +190,9 @@ final class AccountStore {
         guard !accounts.contains(where: { $0.email.lowercased() == email }) else { throw AccountError.emailTaken }
         guard !accounts.contains(where: { $0.mobile == signUp.mobile }) else { throw AccountError.mobileTaken }
         pendingSignUp = signUp
+        // A sign-up and a password reset never share one code (review on #77).
+        passwordResetEmail = nil
+        passwordResetVerified = false
         sendCode()
     }
 
@@ -252,6 +255,8 @@ final class AccountStore {
     func requestPasswordReset(email: String) throws {
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
         guard accounts.contains(where: { $0.email.lowercased() == normalised }) else { throw AccountError.unknownEmail }
+        // A reset and an unfinished sign-up never share one code (review on #77).
+        pendingSignUp = nil
         passwordResetEmail = normalised
         passwordResetVerified = false
         sendCode()

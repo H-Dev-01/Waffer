@@ -160,7 +160,6 @@ struct EditProfileView: View {
     @State private var saved = false
 
     private var nameError: String? { AccountValidation.isValidName(fullName) ? nil : "Enter your full name." }
-    private var emailError: String? { AccountValidation.isValidEmail(email) ? nil : "Enter a valid email address." }
     private var mobileError: String? {
         AccountValidation.isValidMobile(mobile) ? nil : "Enter an 8-digit Bahraini mobile number starting with 3 or 6."
     }
@@ -181,16 +180,17 @@ struct EditProfileView: View {
                     .background(WafferTheme.redSoft, in: .circle)
                     .frame(maxWidth: .infinity)
                 AuthField(label: "Full name", placeholder: "Your full name", text: $fullName,
-                          error: submitted ? nameError : nil, contentType: .name, autocapitalize: .words)
+                          error: submitted ? (nameError ?? serverError) : nil, contentType: .name, autocapitalize: .words)
+                // Email and mobile are read-only for now: both were checked at sign-up, the reset
+                // code goes to the email, and a new one would need a code too (review on #77).
                 AuthField(label: "Email", placeholder: "name@example.com", text: $email,
-                          error: submitted ? (emailError ?? serverError) : nil,
                           keyboard: .emailAddress, contentType: .emailAddress, autocapitalize: .never)
-                // Read-only for now: the mobile was verified with a code at sign-up, and a new
-                // number would need the same check (review on #77).
+                    .disabled(true)
+                    .accessibilityHint("Your email. It can't be changed here yet.")
                 MobileField(digits: $mobile, error: nil)
                     .disabled(true)
                     .accessibilityHint("Your verified mobile number. It can't be changed here yet.")
-                Text("Your mobile number was verified when you signed up, so it can't be changed here yet. Home businesses see your first name and mobile number only when you place an order.")
+                Text("Your email and mobile number were checked when you signed up, so they can't be changed here yet. Home businesses see your first name and mobile number only when you place an order.")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
                 if saved {
                     Label("Profile updated", systemImage: "checkmark.circle.fill")
@@ -210,16 +210,16 @@ struct EditProfileView: View {
             email = user.email
             mobile = user.mobile
         }
-        .onChange(of: email) { serverError = nil; saved = false }
-        .onChange(of: fullName) { saved = false }
+        .onChange(of: fullName) { serverError = nil; saved = false }
     }
 
     private func save() {
         submitted = true
-        guard nameError == nil, emailError == nil else { return }
+        guard nameError == nil else { return }
+        guard let user = account.currentUser else { return }
         do {
-            // The verified mobile is kept as it is.
-            try account.updateProfile(fullName: fullName, email: email, mobile: account.currentUser?.mobile ?? mobile)
+            // Only the name changes; the checked email and mobile are kept as they are.
+            try account.updateProfile(fullName: fullName, email: user.email, mobile: user.mobile)
             withAnimation { saved = true }
         } catch {
             serverError = (error as? LocalizedError)?.errorDescription

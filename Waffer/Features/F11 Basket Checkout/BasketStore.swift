@@ -94,3 +94,14 @@ final class BasketStore {
         offer = nil
     }
 }
+
+// MARK: - Order lines for F03
+
+extension OrderLine {
+    /// A basket line as F03 stores it: a copy of the item's name, picture and prices,
+    /// so an old order still reads correctly if the menu changes.
+    init(item: MenuItem, quantity: Int, unitPrice: Double) {
+        self.init(itemID: item.id, name: item.name, symbol: item.symbol,
+                  quantity: quantity, listPrice: item.price, unitPrice: unitPrice)
+    }
+}
