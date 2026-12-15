@@ -39,7 +39,7 @@ struct RewardCampaignsView: View {
                     if offers.liveOffers().isEmpty {
                         Label("You need a live offer before you can start a campaign.", systemImage: "info.circle")
                             .font(.caption)
-                            .foregroundStyle(WafferTheme.gold)
+                            .foregroundStyle(WafferTheme.goldDark)
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(WafferTheme.goldSoft, in: .rect(cornerRadius: 12))
@@ -120,7 +120,7 @@ struct CampaignStatusBadge: View {
     var body: some View {
         switch status {
         case .live: Pill(text: "Live", foreground: WafferTheme.green, background: WafferTheme.greenSoft)
-        case .paused: Pill(text: "Paused", foreground: WafferTheme.gold, background: WafferTheme.goldSoft)
+        case .paused: Pill(text: "Paused", foreground: WafferTheme.goldDark, background: WafferTheme.goldSoft)
         case .ended: Pill(text: "Ended", foreground: WafferTheme.muted, background: WafferTheme.beige)
         }
     }

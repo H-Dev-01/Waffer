@@ -118,12 +118,14 @@ struct MerchantDateField: View {
 /// A whole-number field ("100"). An empty field counts as 0, which the form's validation rejects.
 struct MerchantNumberField: View {
     @Binding var value: Int
+    /// What VoiceOver reads ("Winners cap"); the placeholder is only the grey hint.
+    var title = ""
     var placeholder = ""
 
     @State private var text = ""
 
     var body: some View {
-        TextField(placeholder, text: $text)
+        TextField(title.isEmpty ? placeholder : title, text: $text, prompt: Text(placeholder))
             .keyboardType(.numberPad)
             .onAppear { text = value == 0 ? "" : "\(value)" }
             .onChange(of: text) { _, newText in

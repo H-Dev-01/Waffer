@@ -14,6 +14,7 @@ struct CampaignFormView: View {
     @Environment(MerchantOfferStore.self) private var offers
     @Environment(MerchantRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// nil creates a new campaign.
     let campaignID: UUID?
@@ -23,7 +24,24 @@ struct CampaignFormView: View {
     @State private var loaded = false
 
     private var isEditing: Bool { campaignID != nil }
-    private var errors: [RewardCampaign.Field: String] { draft.validationErrors() }
+    /// The draft's rule errors plus the minimum order text, which the draft can't see:
+    /// "abc" must not be saved as BD 0.000 (review on #60, QA-F10 #50 step 7).
+    private var errors: [RewardCampaign.Field: String] {
+        var errors = draft.validationErrors()
+        let text = minimumOrderText.trimmingCharacters(in: .whitespaces)
+        if text.isEmpty {
+            errors[.minimumOrder] = "Enter a minimum order, or 0 for none."
+        } else if OfferFormView.parsePrice(text) == nil {
+            errors[.minimumOrder] = "Enter an amount in BD, like 2.000."
+        }
+        return errors
+    }
+
+    /// Two fields side by side, stacked at accessibility text sizes.
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
+                                     : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
 
     var body: some View {
         ScrollView {
@@ -61,7 +79,7 @@ struct CampaignFormView: View {
                 }
 
                 // 4 Prize and cap
-                HStack(alignment: .top, spacing: 12) {
+                rowLayout {
                     labeled("Top prize", error: nil) {
                         Picker("Top prize", selection: $draft.topPrizePercent) {
                             ForEach(RewardCampaign.prizeOptions, id: \.self) { percent in
@@ -73,17 +91,18 @@ struct CampaignFormView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     labeled("Winners cap", error: errors[.cap]) {
-                        MerchantNumberField(value: $draft.winnersCap, placeholder: "100")
+                        MerchantNumberField(value: $draft.winnersCap, title: "Winners cap", placeholder: "100")
                     }
                 }
 
                 // 5 Limits
-                HStack(alignment: .top, spacing: 12) {
+                rowLayout {
                     labeled("Plays per user / day", error: errors[.plays]) {
-                        MerchantNumberField(value: $draft.playsPerUserPerDay, placeholder: "2")
+                        MerchantNumberField(value: $draft.playsPerUserPerDay, title: "Plays per user per day",
+                                            placeholder: "2")
                     }
                     labeled("Min. order (BD)", error: errors[.minimumOrder]) {
-                        TextField("2.000", text: $minimumOrderText)
+                        TextField("Minimum order in BD", text: $minimumOrderText, prompt: Text("2.000"))
                             .keyboardType(.decimalPad)
                             .onChange(of: minimumOrderText) { _, text in
                                 draft.minimumOrder = OfferFormView.parsePrice(text) ?? 0
@@ -102,9 +121,12 @@ struct CampaignFormView: View {
                 if draft.linkedOfferID != nil {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "gift").foregroundStyle(WafferTheme.gold)
-                        Text("Most it can cost you: \(draft.winnersCap) winners × \(draft.prizeValue.bd) = \(draft.maximumCost.bd)")
+                        // goldDark: gold text on goldSoft was only 2.8:1 (QA-F10 #50 step 16).
+                        Text(draft.prizeValue > 0
+                             ? "Most it can cost you: \(draft.winnersCap) winners × \(draft.prizeValue.bd) = \(draft.maximumCost.bd)"
+                             : "Add a price to this offer to see what the campaign can cost you.")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(WafferTheme.gold)
+                            .foregroundStyle(WafferTheme.goldDark)
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,7 +144,7 @@ struct CampaignFormView: View {
                     }
                 }
                 .buttonStyle(.wafferPrimary)
-                .disabled(!draft.isValid())
+                .disabled(!errors.isEmpty)
 
             }
             .padding(16)

@@ -131,10 +131,23 @@ struct RewardCampaign: Identifiable, Hashable {
 
     func isValid(now: Date = .now) -> Bool { validationErrors(now: now).isEmpty }
 
+    // MARK: Eligibility (used by F04 through CampaignStore)
+
+    /// A customer can play while the campaign is live and they have plays left today.
+    func allowsPlay(playsToday: Int, now: Date = .now) -> Bool {
+        status(at: now) == .live && playsToday < playsPerUserPerDay
+    }
+
+    /// A won reward only applies to an order of at least the minimum order (compared in fils).
+    func rewardApplies(toOrderTotal total: Double) -> Bool {
+        Int((total * 1000).rounded()) >= Int((minimumOrder * 1000).rounded())
+    }
+
     mutating func link(to offer: MerchantOffer) {
         linkedOfferID = offer.id
         linkedOfferTitle = offer.title
         linkedOfferEnds = offer.endDate
-        linkedOfferPrice = offer.originalPrice ?? 0
+        // The full price is what a prize is worth; fall back to the offer price if it's the only one.
+        linkedOfferPrice = offer.originalPrice ?? offer.offerPrice ?? 0
     }
 }

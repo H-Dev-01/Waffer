@@ -12,6 +12,7 @@ import SwiftUI
 struct CampaignSummaryView: View {
     @Environment(CampaignStore.self) private var store
     @Environment(MerchantRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let campaignID: UUID
 
@@ -42,8 +43,9 @@ struct CampaignSummaryView: View {
                         .lineLimit(1)
                 }
 
-                // 4 Counters
-                HStack(spacing: 10) {
+                // 4 Counters (stacked at accessibility text sizes so "Issued" isn't split)
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
+                                              : AnyLayout(HStackLayout(spacing: 10))) {
                     counter(campaign.plays, "Plays")
                     counter(campaign.issued, "Issued")
                     counter(campaign.used, "Used")
@@ -51,11 +53,18 @@ struct CampaignSummaryView: View {
 
                 // 5 Cap progress
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Rewards issued").font(.subheadline.weight(.bold))
-                        Spacer()
-                        Text("\(campaign.issued) of \(campaign.winnersCap)").font(.subheadline.weight(.bold))
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Text("Rewards issued")
+                            Spacer()
+                            Text("\(campaign.issued) of \(campaign.winnersCap)")
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Rewards issued")
+                            Text("\(campaign.issued) of \(campaign.winnersCap)")
+                        }
                     }
+                    .font(.subheadline.weight(.bold))
                     CapProgressBar(progress: campaign.progress, dimmed: status == .ended)
                     Text(status == .ended && campaign.effectiveEndReason() == .capReached
                          ? "The cap was reached, so the campaign ended automatically."
@@ -143,7 +152,7 @@ struct CampaignSummaryView: View {
     private func counter(_ value: Int, _ label: String) -> some View {
         VStack(spacing: 4) {
             Text("\(value)")
-                .font(.system(size: 28, weight: .bold))
+                .font(.wafferNumber(28, weight: .bold))   // grows with the text size
                 .contentTransition(.numericText())
             Text(label).font(.caption).foregroundStyle(WafferTheme.muted)
         }

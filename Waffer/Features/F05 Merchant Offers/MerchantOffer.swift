@@ -134,6 +134,9 @@ struct MerchantOffer: Identifiable, Hashable {
         Offer(id: id, title: title, itemName: title, business: business,
               originalPrice: originalPrice ?? 0, discountPercent: discountPercent ?? 0,
               endsAt: endOfEndDate, symbol: category.symbol, pickupAvailable: pickupAvailable,
-              badge: badge, terms: terms)
+              badge: badge, terms: terms,
+              // The exact price the seller set: the rounded percent alone turned 7.000 → 5.000
+              // into BD 4.970 for customers (Abbas's review on #60, Offer.exactOfferPrice by Ali).
+              exactOfferPrice: offerPrice)
     }
 }

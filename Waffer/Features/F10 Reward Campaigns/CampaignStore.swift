@@ -65,6 +65,18 @@ final class CampaignStore {
         }
     }
 
+    /// Eligibility for F04 (review on #60): the campaign is live and the customer still has
+    /// plays left today. F04 counts the customer's plays and passes them in.
+    func canPlay(campaignID: UUID, playsToday: Int, now: Date = .now) -> Bool {
+        campaign(id: campaignID)?.allowsPlay(playsToday: playsToday, now: now) ?? false
+    }
+
+    /// Whether a reward won in this campaign can be used on an order of `orderTotal`
+    /// (the campaign's minimum order). F03/F04 call this before applying the voucher.
+    func rewardApplies(campaignID: UUID, orderTotal: Double) -> Bool {
+        campaign(id: campaignID)?.rewardApplies(toOrderTotal: orderTotal) ?? true
+    }
+
     /// Campaigns customers can play right now (F04, screen 4.6).
     func playableCampaigns(now: Date = .now) -> [RewardCampaign] {
         campaigns.filter { $0.status(at: now) == .live }
