@@ -7,7 +7,8 @@
 //
 //  Accounts are kept on this device until the app has a backend. Passwords are
 //  stored only as salted SHA-256 hashes, never as text. The demo account from
-//  the prototype is ahmed@example.com / waffer123.
+//  the prototype is ahmed@example.com / waffer123, and the demo staff account
+//  for the Admin console (AUTH-4) is staff@waffer.bh / waffer123.
 //
 
 import Foundation
@@ -38,6 +39,12 @@ struct UserAccount: Codable, Hashable, Identifiable {
     var areaID: String?
     var onboardingComplete: Bool
     var createdAt: Date
+    /// Waffer staff can open the Admin console (AUTH-4). Optional so accounts saved
+    /// before this field existed still load; only the demo staff account sets it
+    /// until staff accounts come from a backend.
+    var staff: Bool? = nil
+
+    var isStaff: Bool { staff == true }
 
     var firstName: String { fullName.split(separator: " ").first.map(String.init) ?? fullName }
 
@@ -158,6 +165,11 @@ final class AccountStore {
         let currentID = defaults.string(forKey: Keys.current).flatMap(UUID.init(uuidString:))
         currentUser = accounts.first { $0.id == currentID }
         saveFirstName()
+        // The demo staff account is added on every device, also where accounts were saved before AUTH-4.
+        if !accounts.contains(where: { $0.id == Self.staffAccountID }) {
+            accounts.append(Self.demoStaffAccount())
+            save()
+        }
     }
 
     var isSignedIn: Bool { currentUser != nil }
@@ -342,7 +354,9 @@ final class AccountStore {
     func deleteCurrentAccount() {
         guard let current = currentUser else { return }
         accounts.removeAll { $0.id == current.id }
-        if accounts.isEmpty { accounts = [Self.demoAccount()] }
+        // Keep a demo customer and the demo staff account on the device.
+        if !accounts.contains(where: { !$0.isStaff }) { accounts.insert(Self.demoAccount(), at: 0) }
+        if !accounts.contains(where: { $0.id == Self.staffAccountID }) { accounts.append(Self.demoStaffAccount()) }
         save()
         setCurrent(nil)
     }
@@ -405,5 +419,17 @@ final class AccountStore {
                            mobile: "33124821", passwordHash: hash("waffer123", salt: salt), salt: salt,
                            provider: .email, interests: [.homeFood, .sweets], areaID: Area.muharraq.id,
                            onboardingComplete: true, createdAt: .now)
+    }
+
+    static let staffAccountID = UUID.sample(602)
+
+    /// Demo Waffer staff account (AUTH-4): signs in on the normal Sign in screen and sees
+    /// "Admin console" on Profile. Customer accounts can't become staff in the app.
+    private static func demoStaffAccount() -> UserAccount {
+        let salt = "waffer-demo-staff-salt"
+        return UserAccount(id: staffAccountID, fullName: "Waffer Staff", email: "staff@waffer.bh",
+                           mobile: "36000000", passwordHash: hash("waffer123", salt: salt), salt: salt,
+                           provider: .email, interests: [], areaID: Area.muharraq.id,
+                           onboardingComplete: true, createdAt: .now, staff: true)
     }
 }

@@ -179,7 +179,7 @@ struct SignInView: View {
                     .buttonStyle(.wafferPrimary)
                     .disabled(email.isEmpty || password.isEmpty || isWorking)
                 #if DEBUG
-                InfoNote(text: "Demo account: ahmed@example.com · waffer123")
+                InfoNote(text: "Demo account: ahmed@example.com · waffer123. Waffer staff: staff@waffer.bh · waffer123")
                 #endif
 
                 OrDivider(text: "or continue with")

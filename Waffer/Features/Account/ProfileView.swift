@@ -227,33 +227,25 @@ struct ProfileView: View {
         return businessAccounts.applications.contains { $0.email.lowercased() == email && $0.status == .approved }
     }
 
-    /// The Admin console is a demo shortcut in debug builds until staff sign-in (AUTH-4, #65).
-    private var showsAdminShortcut: Bool {
-        #if DEBUG
-        true
-        #else
-        false
-        #endif
-    }
+    /// Only Waffer staff see the Admin console (AUTH-4, #65).
+    private var isStaff: Bool { account.currentUser?.isStaff == true }
 
     @ViewBuilder private var sellingSection: some View {
-        if ownsApprovedBusiness || showsAdminShortcut {
+        if ownsApprovedBusiness {
             VStack(alignment: .leading, spacing: 10) {
                 Text("More").sectionLabel()
-                VStack(spacing: 0) {
-                    if ownsApprovedBusiness {
-                        SettingsRow(symbol: "storefront", title: "Switch to seller account") {
-                            withAnimation { mode = .merchant }
-                        }
-                    }
-                    if ownsApprovedBusiness && showsAdminShortcut {
-                        Divider().padding(.leading, 52)
-                    }
-                    if showsAdminShortcut {
-                        SettingsRow(symbol: "checkmark.shield", title: "Admin console", value: "Demo") {
-                            withAnimation { mode = .admin }
-                        }
-                    }
+                SettingsRow(symbol: "storefront", title: "Switch to seller account") {
+                    withAnimation { mode = .merchant }
+                }
+                .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
+            }
+        }
+        if isStaff {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Waffer staff").sectionLabel()
+                SettingsRow(symbol: "checkmark.shield", title: "Admin console") {
+                    withAnimation { mode = .admin }
                 }
                 .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                 .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
