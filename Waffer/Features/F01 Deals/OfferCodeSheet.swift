@@ -14,7 +14,7 @@ enum RedemptionCode {
     static let lifetime: TimeInterval = 5 * 60
 
     /// e.g. "WFR-UMMA-2048". The letters name the business; the number depends on the offer too,
-    /// so two offers from the same business never show the same code at the same time.
+    /// so two offers from the same business almost always show different codes at the same time.
     static func code(for offer: Offer, at date: Date = .now) -> String {
         let window = UInt64(date.timeIntervalSince1970 / lifetime)
         let seed = (offer.business.name + "|" + offer.itemName + "|" + offer.title)
