@@ -252,14 +252,14 @@ struct BusinessPageView: View {
                 guard let offer = liveOffer() else { return }
                 codeOffer = offer
             }
-                .buttonStyle(.wafferPrimary)
-                .disabled(offer == nil)
-            if let offer {
+            .buttonStyle(.wafferPrimary)
+            .disabled(offer == nil)
+            if offer != nil {
                 Button("Order for pickup") {  // F03 (3.1)
                     guard let offer = liveOffer() else { return }
                     router.push(.reviewOrder(offer))
                 }
-                    .buttonStyle(.wafferSecondary)
+                .buttonStyle(.wafferSecondary)
                     .disabled(!canOrderForPickup)
                 if !canOrderForPickup {
                     Text(business.isTakingOrders ? "This offer isn't available for pickup."
