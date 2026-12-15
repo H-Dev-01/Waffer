@@ -92,6 +92,9 @@ struct DealCard: View {
                         .background(WafferTheme.red, in: .capsule)
                         .overlay(Capsule().stroke(.white.opacity(0.7), lineWidth: 1))
                         .padding(12)
+                        // The photo is a fixed 150 pt, so the badge stops growing at xxxLarge and
+                        // doesn't cover the picture; the offer title below says the same thing.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
 
             VStack(alignment: .leading, spacing: 6) {

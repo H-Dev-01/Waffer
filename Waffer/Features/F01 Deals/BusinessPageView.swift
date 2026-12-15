@@ -166,7 +166,8 @@ struct BusinessPageView: View {
                                 ArtworkView(symbol: item.symbol, cornerRadius: 10).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.name).font(.subheadline.weight(.semibold))
-                                    Text(item.details).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(2)
+                                    Text(item.details).font(.caption).foregroundStyle(WafferTheme.muted)
+                                        .lineLimit(isStacked ? nil : 2)
                                 }
                                 if !isStacked { Spacer() }
                                 Text(item.price.bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)

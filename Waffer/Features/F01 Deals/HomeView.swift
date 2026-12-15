@@ -14,6 +14,7 @@ struct HomeView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(LocationService.self) private var location
     @Environment(AppRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @AppStorage("profile.firstName") private var firstName = ""
 
@@ -157,7 +158,9 @@ struct HomeView: View {
             .font(.body)
             .foregroundStyle(WafferTheme.muted)
             .padding(.horizontal, 16)
-            .frame(height: 50)
+            // Grows with the text so the placeholder isn't cut off at the largest sizes.
+            .padding(.vertical, 8)
+            .frame(minHeight: 50)
             .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
@@ -186,16 +189,20 @@ struct HomeView: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
+                    // Cards get wider and names wrap at the largest text sizes, instead of "Math…".
+                    let isLarge = typeSize.isAccessibilitySize
+                    let cardWidth: CGFloat = isLarge ? 260 : 148
                     ForEach(discovery.favouriteItems) { item in
                         Button { selectedItem = item } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 ArtworkView(symbol: item.symbol)
-                                    .frame(width: 148, height: 148)
-                                Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                Text(item.business.name).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(1)
+                                    .frame(width: cardWidth, height: 148)
+                                Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(isLarge ? nil : 1)
+                                Text(item.business.name).font(.caption).foregroundStyle(WafferTheme.muted)
+                                    .lineLimit(isLarge ? nil : 1)
                                 Text(item.price.bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
                             }
-                            .frame(width: 148, alignment: .leading)
+                            .frame(width: cardWidth, alignment: .leading)
                             .foregroundStyle(WafferTheme.ink)
                         }
                         .buttonStyle(.plain)

@@ -14,6 +14,7 @@ struct SearchView: View {
     @Environment(LocationService.self) private var location
     @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var query = ""
     @State private var filters = DealFilters()
@@ -193,15 +194,19 @@ struct SearchView: View {
     }
 
     private func row(symbol: String, title: String, subtitle: String) -> some View {
-        HStack(spacing: 12) {
+        // Stacked, with the full subtitle, at the largest text sizes (no "…").
+        AdaptiveStack(spacing: 12) { isStacked in
             ArtworkView(symbol: symbol, cornerRadius: 10).frame(width: 50, height: 50)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                Text(subtitle).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(1)
+                Text(subtitle).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(isStacked ? nil : 1)
             }
-            Spacer()
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.muted)
+            if !isStacked {
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.muted)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

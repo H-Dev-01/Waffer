@@ -13,10 +13,12 @@ import SwiftUI
 enum RedemptionCode {
     static let lifetime: TimeInterval = 5 * 60
 
-    /// e.g. "WFR-UMMA-2048"
+    /// e.g. "WFR-UMMA-2048". The letters name the business; the number depends on the offer too,
+    /// so two offers from the same business never show the same code at the same time.
     static func code(for offer: Offer, at date: Date = .now) -> String {
         let window = UInt64(date.timeIntervalSince1970 / lifetime)
-        let seed = offer.business.name.unicodeScalars.reduce(UInt64(7)) { $0 &* 31 &+ UInt64($1.value) }
+        let seed = (offer.business.name + "|" + offer.itemName + "|" + offer.title)
+            .unicodeScalars.reduce(UInt64(7)) { $0 &* 31 &+ UInt64($1.value) }
         let number = (window &* 2_654_435_761 &+ seed) % 9000 + 1000
         let letters = offer.business.name.uppercased().filter(\.isLetter).prefix(4)
         return "WFR-\(letters)-\(number)"
