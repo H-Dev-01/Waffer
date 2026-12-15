@@ -89,6 +89,7 @@ struct ReportDetailView: View {
     @Environment(ModerationStore.self) private var moderation
     @Environment(ReelStore.self) private var reels
     @Environment(DiscoveryStore.self) private var discovery
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let caseID: UUID
 
@@ -127,23 +128,41 @@ struct ReportDetailView: View {
     // MARK: Sections
 
     private func preview(_ item: ReportCase) -> some View {
-        ZStack(alignment: .topLeading) {
-            ArtworkView(symbol: item.symbol, cornerRadius: WafferTheme.cornerRadius, symbolScale: 0.3)
+        let label = "Reported \(item.kindLabel.lowercased()) · \(item.business.name)"
+        return Group {
+            if typeSize.isAccessibilitySize {
+                // At accessibility sizes both texts go under the picture, so they can't overlap.
+                VStack(alignment: .leading, spacing: 8) {
+                    ArtworkView(symbol: item.symbol, cornerRadius: WafferTheme.cornerRadius, symbolScale: 0.3)
+                        .frame(height: 200)
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(WafferTheme.muted)
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundStyle(WafferTheme.ink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ZStack(alignment: .topLeading) {
+                    ArtworkView(symbol: item.symbol, cornerRadius: WafferTheme.cornerRadius, symbolScale: 0.3)
+                        .frame(height: 200)
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.black.opacity(0.6), in: .capsule)
+                        .padding(12)
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                }
                 .frame(height: 200)
-            Text("Reported \(item.kindLabel.lowercased()) · \(item.business.name)")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(.black.opacity(0.6), in: .capsule)
-                .padding(12)
-            Text(item.title)
-                .font(.headline)
-                .foregroundStyle(.white)
-                .padding(14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }
         }
-        .frame(height: 200)
         .accessibilityElement(children: .combine)
     }
 

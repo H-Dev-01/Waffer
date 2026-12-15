@@ -72,13 +72,17 @@ struct ReportCase: Identifiable, Hashable {
     }
 
     /// Reasons with counts, most reported first (screen 7.5, element 3).
+    /// Equal counts are sorted by name, so the order never changes.
     var groupedReasons: [(reason: ReportReason, count: Int, note: String?)] {
         var result: [(reason: ReportReason, count: Int, note: String?)] = []
         for (reason, items) in Dictionary(grouping: reports, by: { $0.reason }) {
             let note = items.map(\.details).first { !$0.isEmpty }
             result.append((reason: reason, count: items.count, note: note))
         }
-        return result.sorted { $0.count > $1.count }
+        return result.sorted {
+            if $0.count != $1.count { return $0.count > $1.count }
+            return $0.reason.shortTitle.localizedStandardCompare($1.reason.shortTitle) == .orderedAscending
+        }
     }
 
     var topReason: ReportReason? { groupedReasons.first?.reason }
