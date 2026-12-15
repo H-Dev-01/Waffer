@@ -2,60 +2,176 @@
 //  SampleData.swift
 //  Waffer
 //
-//  Demo businesses, offers and vouchers so F03 and F08 can be run and tested
-//  before the features they depend on (F01 offers, F04 vouchers, F09 merchant
-//  queue) are merged in.
+//  Demo catalogue (the home businesses from the Figma prototype), vouchers and
+//  pickup slots, used until the app is connected to a backend and the
+//  features that create this data are merged:
+//  F05 merchant offers, F04 vouchers and F09 pickup settings.
 //
 
 import Foundation
 
 enum SampleData {
+
+    // MARK: Businesses
+
     static let ummAli = Business(
-        name: "Umm Ali's Kitchen", category: "Home kitchen",
-        address: "House 1204, Road 3115, Muharraq",
-        latitude: 26.2572, longitude: 50.6119)
+        id: .sample(1), name: "Umm Ali's Kitchen", owner: "Umm Ali", category: .homeFood, area: .muharraq,
+        address: "Near Muharraq Souq, Shaikh Hamad Road, Muharraq", latitude: 26.2505, longitude: 50.6080,
+        sinceYear: 2016, rating: 4.9, reviewCount: 1400,
+        fulfilment: [.pickup, .delivery, .preOrder], symbol: "fork.knife")
+
+    static let baitAlHalwa = Business(
+        id: .sample(2), name: "Bait Al Halwa", owner: "Hajji Fatima", category: .sweets, area: .muharraq,
+        address: "Near Arad Fort, Arad, Muharraq", latitude: 26.2524, longitude: 50.6272,
+        sinceYear: 2012, rating: 4.8, reviewCount: 960,
+        fulfilment: [.pickup, .preOrder], symbol: "shippingbox")
 
     static let lugaimat = Business(
-        name: "Luqaimat Lulu", category: "Sweets",
-        address: "Building 221, Road 4012, Juffair",
-        latitude: 26.2154, longitude: 50.6034)
+        id: .sample(3), name: "Luqaimat Lulu", owner: "Lulwa", category: .sweets, area: .riffa,
+        address: "Near Riffa Fort, Riffa Al Sharqi, Riffa", latitude: 26.1177, longitude: 50.5630,
+        sinceYear: 2019, rating: 4.7, reviewCount: 530,
+        fulfilment: [.pickup, .delivery], symbol: "birthday.cake")
 
     static let noorBakhoor = Business(
-        name: "Noor Bakhoor", category: "Gifts",
-        address: "Shop 12, Road 1702, Riffa",
-        latitude: 26.1300, longitude: 50.5550)
+        id: .sample(4), name: "Noor Bakhoor", owner: "Noor", category: .bakhoor, area: .riffa,
+        address: "Riffa Avenue, Riffa Al Gharbi, Riffa", latitude: 26.1361, longitude: 50.5498,
+        sinceYear: 2017, rating: 4.6, reviewCount: 310,
+        fulfilment: [.pickup, .delivery], symbol: "flame")
+
+    static let saduByFatima = Business(
+        id: .sample(5), name: "Sadu by Fatima", owner: "Fatima", category: .crafts, area: .isaTown,
+        address: "Near Isa Town Market, Isa Town", latitude: 26.1702, longitude: 50.5533,
+        sinceYear: 2015, rating: 4.9, reviewCount: 220,
+        fulfilment: [.pickup, .preOrder], symbol: "bag")
 
     static let hennaHouse = Business(
-        name: "Henna by Maryam", category: "Beauty",
-        address: "Villa 88, Road 2810, Saar",
-        latitude: 26.1908, longitude: 50.4867)
+        id: .sample(6), name: "Henna by Maryam", owner: "Maryam", category: .henna, area: .budaiya,
+        address: "Budaiya Highway, Budaiya", latitude: 26.2152, longitude: 50.4561,
+        sinceYear: 2018, rating: 4.8, reviewCount: 410,
+        fulfilment: [.preOrder], symbol: "hand.raised")
+
+    static let saffronBreakfast = Business(
+        id: .sample(7), name: "Saffron Breakfast", owner: "Umm Hasan", category: .breakfast, area: .sitra,
+        address: "Near Sitra Mall, Sitra", latitude: 26.1693, longitude: 50.6009,
+        sinceYear: 2021, rating: 4.5, reviewCount: 140,
+        fulfilment: [.pickup, .delivery], symbol: "cup.and.saucer")
+
+    static let ranginaHouse = Business(
+        id: .sample(8), name: "Rangina House", owner: "Zainab", category: .sweets, area: .isaTown,
+        address: "Near Isa Town Sports City, Isa Town", latitude: 26.1749, longitude: 50.5488,
+        sinceYear: 2020, rating: 4.6, reviewCount: 190,
+        fulfilment: [.pickup], symbol: "takeoutbag.and.cup.and.straw")
+
+    static let mahashiCorner = Business(
+        id: .sample(9), name: "Mahashi Corner", owner: "Umm Yousif", category: .homeFood, area: .sitra,
+        address: "Sitra Industrial Road, Sitra", latitude: 26.1502, longitude: 50.6248,
+        sinceYear: 2022, rating: 4.4, reviewCount: 85,
+        fulfilment: [.pickup, .delivery], isTakingOrders: false, symbol: "leaf")
+
+    static let businesses: [Business] = [
+        ummAli, baitAlHalwa, lugaimat, noorBakhoor, saduByFatima,
+        hennaHouse, saffronBreakfast, ranginaHouse, mahashiCorner,
+    ]
+
+    // MARK: Offers
 
     static let machboos = Offer(
         title: "20% off any machboos tray", itemName: "Machboos tray",
         business: ummAli, originalPrice: 6.000, discountPercent: 20,
-        endsAt: .now.addingTimeInterval(2 * 86_400), symbol: "fork.knife")
+        endsAt: .now.addingTimeInterval(2 * 86_400), symbol: "fork.knife",
+        terms: "Order by 11 AM for lunch · Pickup or delivery · One per order",
+        quantityLeft: 6, featuredTag: "FRESH TODAY")
+
+    static let halwaSample = Offer(
+        title: "Free halwa sample box", itemName: "Halwa sample box",
+        business: baitAlHalwa, originalPrice: 1.500, discountPercent: 100,
+        endsAt: .now.addingTimeInterval(9 * 3600), symbol: "shippingbox",
+        badge: "FREE", terms: "With any order over BD 5 · While stocks last",
+        quantityLeft: 12, featuredTag: "TODAY ONLY")
 
     static let lugaimatBox = Offer(
         title: "Buy one date bites box, get one free", itemName: "Date bites box",
         business: lugaimat, originalPrice: 3.000, discountPercent: 50,
-        endsAt: .now.addingTimeInterval(5 * 3600), symbol: "birthday.cake")
+        endsAt: .now.addingTimeInterval(5 * 3600), symbol: "birthday.cake",
+        badge: "1+1", terms: "Fridays only · Pickup in Riffa",
+        quantityLeft: 9)
 
     static let bakhoor = Offer(
         title: "15% off handmade bakhoor sets", itemName: "Bakhoor set",
         business: noorBakhoor, originalPrice: 12.000, discountPercent: 15,
-        endsAt: .now.addingTimeInterval(6 * 86_400), symbol: "gift", pickupAvailable: true)
+        endsAt: .now.addingTimeInterval(6 * 86_400), symbol: "flame",
+        terms: "Gift wrapping included · Pickup or delivery")
+
+    static let saduBag = Offer(
+        title: "30% off a Sadu tote bag", itemName: "Sadu tote bag",
+        business: saduByFatima, originalPrice: 14.000, discountPercent: 30,
+        endsAt: .now.addingTimeInterval(4 * 86_400), symbol: "bag",
+        terms: "Handwoven · Made to order in 3 days", quantityLeft: 4,
+        featuredTag: "HANDMADE")
 
     static let henna = Offer(
         title: "Free kids' henna with a bridal booking", itemName: "Bridal henna",
         business: hennaHouse, originalPrice: 25.000, discountPercent: 0,
-        endsAt: .now.addingTimeInterval(-7 * 86_400), symbol: "hand.raised", pickupAvailable: false)
+        endsAt: .now.addingTimeInterval(-7 * 86_400), symbol: "hand.raised",
+        pickupAvailable: false, badge: "FREE", terms: "Home visits in Budaiya and Saar")
+
+    static let eidHenna = Offer(
+        title: "Eid henna, 2 hands for BD 8", itemName: "Eid henna",
+        business: hennaHouse, originalPrice: 10.000, discountPercent: 20,
+        endsAt: .now.addingTimeInterval(10 * 86_400), symbol: "hand.raised",
+        pickupAvailable: false, terms: "Book 2 days ahead · Home visits only")
+
+    static let karakBreakfast = Offer(
+        title: "Free karak with any breakfast tray", itemName: "Breakfast tray",
+        business: saffronBreakfast, originalPrice: 4.500, discountPercent: 10,
+        endsAt: .now.addingTimeInterval(14 * 3600), symbol: "cup.and.saucer",
+        badge: "FREE", terms: "7–11 AM · Pickup or delivery")
+
+    static let rangina = Offer(
+        title: "Rangina tray, 2 for BD 5", itemName: "Rangina tray",
+        business: ranginaHouse, originalPrice: 3.500, discountPercent: 28,
+        endsAt: .now.addingTimeInterval(3 * 86_400), symbol: "takeoutbag.and.cup.and.straw",
+        badge: "2 FOR 5", terms: "Pickup only")
 
     static let mathrooba = Offer(
         title: "10% off a mathrooba pot", itemName: "Mathrooba pot",
         business: ummAli, originalPrice: 5.000, discountPercent: 10,
-        endsAt: .now.addingTimeInterval(3 * 86_400), symbol: "frying.pan")
+        endsAt: .now.addingTimeInterval(3 * 86_400), symbol: "frying.pan",
+        terms: "Order a day ahead")
 
-    static let offers: [Offer] = [machboos, lugaimatBox, bakhoor, mathrooba, henna]
+    static let mahashi = Offer(
+        title: "Free mahashi with a family meal", itemName: "Family meal",
+        business: mahashiCorner, originalPrice: 9.000, discountPercent: 15,
+        endsAt: .now.addingTimeInterval(2 * 86_400), symbol: "leaf",
+        badge: "FREE", terms: "Back next week")
+
+    /// Every offer, including expired ones (F08 keeps expired saved offers visible).
+    static let offers: [Offer] = [
+        machboos, halwaSample, lugaimatBox, bakhoor, saduBag, henna,
+        eidHenna, karakBreakfast, rangina, mathrooba, mahashi,
+    ]
+
+    // MARK: Items made at home
+
+    static let items: [MenuItem] = [
+        MenuItem(name: "Mathrooba pot", price: 4.000, business: ummAli,
+                 details: "Slow-cooked wheat and chicken, finished with ghee.", symbol: "frying.pan"),
+        MenuItem(name: "Date bites box", price: 2.000, business: lugaimat,
+                 details: "Twenty bite-size date balls rolled in sesame.", symbol: "birthday.cake"),
+        MenuItem(name: "Mahashi", price: 1.500, business: ummAli,
+                 details: "Stuffed vegetables in a spiced tomato sauce.", symbol: "leaf"),
+        MenuItem(name: "Ramadhan Box, 1 kg", price: 5.000, business: baitAlHalwa,
+                 details: "Traditional Bahraini halwa with saffron and nuts.", symbol: "shippingbox"),
+        MenuItem(name: "Rangina tray", price: 3.500, business: ranginaHouse,
+                 details: "Dates layered with toasted flour, cardamom and butter.",
+                 symbol: "takeoutbag.and.cup.and.straw"),
+        MenuItem(name: "Oud bakhoor jar", price: 6.000, business: noorBakhoor,
+                 details: "Hand-mixed bakhoor with oud and rose.", symbol: "flame"),
+        MenuItem(name: "Balaleet breakfast", price: 2.500, business: saffronBreakfast,
+                 details: "Sweet saffron vermicelli with an omelette on top.", symbol: "cup.and.saucer"),
+    ]
+
+    // MARK: Vouchers (F04 – Abbas Naser)
 
     /// Vouchers the customer has won in the mini-game (F04 – Abbas Naser). The second one
     /// has a minimum order, so the "For orders of …" message can be tested in Review Order.
@@ -66,7 +182,9 @@ enum SampleData {
                 minimumOrder: 5.000),
     ]
 
-    /// Pickup slots for today, normally read from the seller's pickup settings (F09 – screen 9.5).
+    // MARK: Pickup slots (F09 – screen 9.5)
+
+    /// Pickup slots for today, normally read from the seller's pickup settings.
     static func pickupSlots(for business: Business, now: Date = .now) -> [PickupSlot] {
         let calendar = Calendar.current
         var start = calendar.date(bySettingHour: calendar.component(.hour, from: now) + 1,
@@ -78,5 +196,12 @@ enum SampleData {
             // The last slot is full, to show the "Time slot unavailable" state (screen 3.2).
             return PickupSlot(time: time, isFull: index == 3)
         }
+    }
+}
+
+extension UUID {
+    /// Stable identifiers for sample data, so favourites survive relaunches.
+    static func sample(_ number: Int) -> UUID {
+        UUID(uuidString: String(format: "5A3B1E00-0000-4000-8000-%012d", number))!
     }
 }

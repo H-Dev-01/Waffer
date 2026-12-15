@@ -2,9 +2,12 @@
 //  ContentView.swift
 //  Waffer
 //
-//  Root navigation. The list below is a TEMPORARY demo hub so F03 and F08 can
-//  be opened and tested; it will be replaced by Home (F01) and Profile (S.5)
-//  when the other features are merged. All routes are registered here.
+//  Root of the customer app: the tab bar (Home, Reels, Rewards, Profile) with
+//  one navigation stack per tab. Every screen that can be pushed is registered
+//  once in `wafferDestinations()`, so any tab can open any screen.
+//
+//  Reels (F02 – Hasan Abbas), Rewards (F04 – Abbas Naser) and Profile (S.5)
+//  are placeholders until those features are merged.
 //
 
 import SwiftUI
@@ -14,45 +17,29 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var router = router
-        NavigationStack(path: $router.path) {
-            List {
-                Section("Offers (placeholder for F01 Home)") {
-                    ForEach(SampleData.offers) { offer in
-                        NavigationLink(value: AppRoute.offerDetail(offer)) {
-                            HStack(spacing: 12) {
-                                OfferThumbnail(symbol: offer.symbol, size: 40, dimmed: offer.isExpired())
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(offer.title).font(.subheadline.weight(.semibold))
-                                    Text(offer.business.name).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-                Section("Profile (placeholder for S.5)") {
-                    NavigationLink(value: AppRoute.myOrders) {
-                        Label("My orders", systemImage: "bag")
-                    }
-                    NavigationLink(value: AppRoute.savedOffers) {
-                        Label("Saved offers", systemImage: "bookmark")
-                    }
-                    NavigationLink(value: AppRoute.notificationSettings) {
-                        Label("Notifications", systemImage: "bell")
-                    }
+        TabView(selection: $router.selectedTab) {
+            Tab("Home", systemImage: "house", value: AppTab.home) {
+                NavigationStack(path: $router.homePath) {
+                    HomeView().wafferDestinations()
                 }
             }
-            .navigationTitle("Waffer")
-            .navigationDestination(for: AppRoute.self) { route in
-                switch route {
-                case .offerDetail(let offer): OfferDetailPlaceholderView(offer: offer)
-                case .reviewOrder(let offer): ReviewOrderView(offer: offer)
-                case .reviewOrderWithVoucher(let offer, let voucher):
-                    ReviewOrderView(offer: offer, preselectedVoucher: voucher)
-                case .orderPlaced(let id): OrderPlacedView(orderID: id)
-                case .myOrders: MyOrdersView()
-                case .orderStatus(let id): OrderStatusView(orderID: id)
-                case .savedOffers: SavedOffersView()
-                case .notificationSettings: NotificationSettingsView()
+            Tab("Reels", systemImage: "play.circle", value: AppTab.reels) {
+                NavigationStack(path: $router.reelsPath) {
+                    ComingSoonView(title: "Reels", symbol: "play.rectangle",
+                                   message: "Short videos from home businesses arrive with F02.")
+                        .wafferDestinations()
+                }
+            }
+            Tab("Rewards", systemImage: "star", value: AppTab.rewards) {
+                NavigationStack(path: $router.rewardsPath) {
+                    ComingSoonView(title: "Rewards", symbol: "gift",
+                                   message: "Play & win and your voucher wallet arrive with F04.")
+                        .wafferDestinations()
+                }
+            }
+            Tab("Profile", systemImage: "person", value: AppTab.profile) {
+                NavigationStack(path: $router.profilePath) {
+                    ProfileView().wafferDestinations()
                 }
             }
         }
@@ -60,9 +47,87 @@ struct ContentView: View {
     }
 }
 
+extension View {
+    /// Registers every pushable screen of the customer app.
+    func wafferDestinations() -> some View {
+        navigationDestination(for: AppRoute.self) { route in
+            switch route {
+            // F01
+            case .offerDetail(let offer): BusinessPageView(business: offer.business, preferredOffer: offer)
+            case .business(let business): BusinessPageView(business: business)
+            case .search: SearchView()
+            // F03
+            case .reviewOrder(let offer): ReviewOrderView(offer: offer)
+            case .reviewOrderWithVoucher(let offer, let voucher):
+                ReviewOrderView(offer: offer, preselectedVoucher: voucher)
+            case .orderPlaced(let id): OrderPlacedView(orderID: id)
+            case .myOrders: MyOrdersView()
+            case .orderStatus(let id): OrderStatusView(orderID: id)
+            // F06
+            case .locationPermission: LocationPermissionView()
+            case .nearbyMap: NearbyMapView()
+            // F08
+            case .savedOffers: SavedOffersView()
+            case .notificationSettings: NotificationSettingsView()
+            }
+        }
+    }
+}
+
+/// Placeholder tab for a feature that hasn't been merged yet.
+private struct ComingSoonView: View {
+    let title: String
+    let symbol: String
+    let message: String
+
+    var body: some View {
+        ContentUnavailableView(title, systemImage: symbol, description: Text(message))
+            .background(WafferTheme.cream.ignoresSafeArea())
+            .navigationTitle(title)
+    }
+}
+
+/// TEMPORARY Profile (S.5): links to the features that live under Profile.
+private struct ProfileView: View {
+    @Environment(DiscoveryStore.self) private var discovery
+    @AppStorage("profile.firstName") private var firstName = ""
+
+    var body: some View {
+        List {
+            Section("Your name") {
+                TextField("First name", text: $firstName)
+                    .textContentType(.givenName)
+            }
+            Section("Activity") {
+                NavigationLink(value: AppRoute.myOrders) { Label("My orders", systemImage: "bag") }
+                NavigationLink(value: AppRoute.savedOffers) { Label("Saved offers", systemImage: "bookmark") }
+                NavigationLink(value: AppRoute.notificationSettings) { Label("Notifications", systemImage: "bell") }
+            }
+            Section("Favourite businesses") {
+                let favourites = discovery.businesses.filter { discovery.isFavourite($0) }
+                if favourites.isEmpty {
+                    Text("Tap the heart on a business page to add it here.")
+                        .font(.subheadline)
+                        .foregroundStyle(WafferTheme.muted)
+                }
+                ForEach(favourites) { business in
+                    NavigationLink(value: AppRoute.business(business)) {
+                        Label(business.name, systemImage: "heart.fill")
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(WafferTheme.cream.ignoresSafeArea())
+        .navigationTitle("Profile")
+    }
+}
+
 #Preview {
     ContentView()
         .environment(AppRouter())
+        .environment(DiscoveryStore())
+        .environment(LocationService())
         .environment(OrderStore())
         .environment(SavedOffersStore())
 }
