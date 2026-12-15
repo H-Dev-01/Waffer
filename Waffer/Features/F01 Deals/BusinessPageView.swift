@@ -260,7 +260,7 @@ struct BusinessPageView: View {
                     router.push(.reviewOrder(offer))
                 }
                 .buttonStyle(.wafferSecondary)
-                    .disabled(!canOrderForPickup)
+                .disabled(!canOrderForPickup)
                 if !canOrderForPickup {
                     Text(business.isTakingOrders ? "This offer isn't available for pickup."
                                                  : "\(business.name) isn't taking orders today.")
