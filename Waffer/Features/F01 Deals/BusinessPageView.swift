@@ -94,7 +94,7 @@ struct BusinessPageView: View {
             .font(.body.weight(.semibold))
             .foregroundStyle(tint)
             .frame(width: 44, height: 44)
-            .background(.white, in: .circle)
+            .background(WafferTheme.card, in: .circle)
             .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
     }
 
@@ -125,7 +125,7 @@ struct BusinessPageView: View {
             if business.isRegistered {
                 Label("Registered home business", systemImage: "checkmark.seal.fill")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(WafferTheme.gold)
+                    .foregroundStyle(WafferTheme.goldDark)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(WafferTheme.goldSoft, in: .rect(cornerRadius: 8))
@@ -185,7 +185,7 @@ struct BusinessPageView: View {
                     HStack(alignment: .top) {
                         Text(offer.badge)
                             .font(.caption.weight(.heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(WafferTheme.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(WafferTheme.red, in: .rect(cornerRadius: 6))
@@ -272,7 +272,7 @@ private struct FulfilmentLabelStyle: LabelStyle {
 private struct PointsLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) {
-            configuration.icon.foregroundStyle(Color(hex: 0xC9A227))
+            configuration.icon.foregroundStyle(WafferTheme.star)
             configuration.title
         }
     }

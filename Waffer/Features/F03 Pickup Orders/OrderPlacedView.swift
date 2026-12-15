@@ -15,6 +15,10 @@ struct OrderPlacedView: View {
 
     let orderID: UUID
 
+    /// Flipped once when the screen appears, so the success haptic fires
+    /// (`orderID` never changes, so it can't be the trigger – review fix).
+    @State private var celebrate = false
+
     var body: some View {
         ScrollView {
             if let order = store.order(id: orderID) {
@@ -41,15 +45,16 @@ struct OrderPlacedView: View {
         .background(WafferTheme.cream.ignoresSafeArea())
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
-        .sensoryFeedback(.success, trigger: orderID)
+        .sensoryFeedback(.success, trigger: celebrate)
+        .onAppear { celebrate = true }
     }
 
     // 1–2 Success icon, title and message
     private func header(_ order: PickupOrder) -> some View {
         VStack(spacing: 12) {
             Image(systemName: "checkmark")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(.white)
+                .font(.title.weight(.semibold))
+                .foregroundStyle(WafferTheme.white)
                 .frame(width: 72, height: 72)
                 .background(WafferTheme.red, in: .circle)
                 .accessibilityHidden(true)
@@ -66,7 +71,7 @@ struct OrderPlacedView: View {
         VStack(spacing: 8) {
             Text("Your pickup code").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.gold)
             Text(order.pickupCode.map(String.init).joined(separator: " "))
-                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .font(.wafferNumber(40))
                 .foregroundStyle(WafferTheme.ink)
                 .accessibilityLabel("Pickup code \(order.pickupCode.map(String.init).joined(separator: " "))")
             Text("Show this code when you collect").font(.caption).foregroundStyle(WafferTheme.ink.opacity(0.7))

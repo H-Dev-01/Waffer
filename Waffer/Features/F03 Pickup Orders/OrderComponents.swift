@@ -52,6 +52,8 @@ struct StatusTimeline: View {
                     Text(step.rawValue)
                         .font(.caption.weight(index == reachedIndex ? .bold : .regular))
                         .foregroundStyle(index == reachedIndex ? WafferTheme.ink : WafferTheme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -65,12 +67,12 @@ struct StatusTimeline: View {
     private func circle(done: Bool) -> some View {
         ZStack {
             Circle()
-                .fill(done ? WafferTheme.red : .white)
+                .fill(done ? WafferTheme.red : WafferTheme.card)
                 .overlay(Circle().stroke(done ? WafferTheme.red : WafferTheme.muted.opacity(0.5), lineWidth: 1.5))
             if done {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(WafferTheme.white)
             }
         }
         .frame(width: 24, height: 24)
@@ -93,12 +95,15 @@ struct PickupQRCode: View {
         }
     }
 
+    /// Created once and reused: a CIContext is expensive to make (review fix).
+    private static let context = CIContext()
+
     private static func makeImage(_ text: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         filter.correctionLevel = "M"
         guard let output = filter.outputImage,
-              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
+              let cgImage = context.createCGImage(output, from: output.extent) else { return nil }
         return UIImage(cgImage: cgImage)
     }
 }

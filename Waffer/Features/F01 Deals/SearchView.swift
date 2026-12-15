@@ -82,7 +82,7 @@ struct SearchView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 46)
-            .background(searchFocused ? Color.white : WafferTheme.beige, in: .rect(cornerRadius: 14))
+            .background(searchFocused ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14)
                 .stroke(searchFocused ? WafferTheme.red : .clear, lineWidth: 1.5))
 
@@ -135,7 +135,7 @@ struct SearchView: View {
                     if index < results.businesses.count - 1 { Divider().padding(.leading, 74) }
                 }
             }
-            .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+            .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         }
         if !results.items.isEmpty {
@@ -153,7 +153,7 @@ struct SearchView: View {
                     if index < results.items.count - 1 { Divider().padding(.leading, 74) }
                 }
             }
-            .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+            .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         }
     }
@@ -231,7 +231,7 @@ struct SearchView: View {
                             .foregroundStyle(WafferTheme.ink)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(.white, in: .capsule)
+                            .background(WafferTheme.card, in: .capsule)
                             .overlay(Capsule().stroke(WafferTheme.border))
                     }
                     .buttonStyle(.plain)
@@ -260,7 +260,7 @@ struct SearchView: View {
             .font(.body.weight(.semibold))
             .foregroundStyle(WafferTheme.ink)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(.white, in: .rect(cornerRadius: 14))
+            .background(WafferTheme.card, in: .rect(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
             .padding(.top, 4)
         }

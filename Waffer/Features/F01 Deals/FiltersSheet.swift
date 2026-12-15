@@ -54,7 +54,7 @@ struct FiltersSheet: View {
                         } label: {
                             Text(category.rawValue)
                                 .font(.subheadline.weight(selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? .white : WafferTheme.ink)
+                                .foregroundStyle(selected ? WafferTheme.white : WafferTheme.ink)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 8)
                                 .background(selected ? WafferTheme.red : WafferTheme.beige, in: .capsule)
@@ -72,7 +72,7 @@ struct FiltersSheet: View {
                     toggleRow("Ending today", detail: "Offers that end before midnight",
                               isOn: $draft.endingToday)
                 }
-                .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                 .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
 
                 // 6 Sort control

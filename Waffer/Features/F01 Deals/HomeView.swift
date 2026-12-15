@@ -99,7 +99,7 @@ struct HomeView: View {
             Button { router.selectedTab = .profile } label: {
                 Text(initials)
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(WafferTheme.white)
                     .frame(width: 44, height: 44)
                     .background(WafferTheme.red, in: .circle)
             }
@@ -299,14 +299,14 @@ struct BannerCarousel: View {
                     if let tag = offer.featuredTag {
                         Text(tag)
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(WafferTheme.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(Color(hex: 0xB8893A), in: .rect(cornerRadius: 6))
+                            .background(Color(hex: 0xB4873A), in: .rect(cornerRadius: 6))
                     }
                     Text("\(offer.title) from \(offer.business.name)")
                         .font(.wafferHeadline(22))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(WafferTheme.white)
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
                     Text(offer.business.isTakingOrders && offer.pickupAvailable ? "Order now" : "View offer")
@@ -314,7 +314,7 @@ struct BannerCarousel: View {
                         .foregroundStyle(WafferTheme.ink)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(.white, in: .capsule)
+                        .background(WafferTheme.card, in: .capsule)
                 }
                 .padding(18)
             }

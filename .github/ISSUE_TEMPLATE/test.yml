@@ -1,0 +1,55 @@
+name: Feature test
+description: The tester's card for testing a whole feature against its tasks' test guides.
+title: "Test Fxx: "
+labels: ["type: test"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Assign the **tester** from the design document. Link every task of the feature under *Relationships → Blocked by*, so testing starts only when they are done.
+  - type: input
+    id: feature
+    attributes:
+      label: Feature
+      placeholder: "F03 Customer Pickup Order Placement and Status"
+    validations:
+      required: true
+  - type: input
+    id: roles
+    attributes:
+      label: Tester · Developer
+      placeholder: "Tester @name · Developer @name"
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build tested
+      description: Commit or PR number and the simulator used.
+      placeholder: "main @ 9cc218a · iPhone 18 Pro (iOS 27)"
+  - type: textarea
+    id: results
+    attributes:
+      label: Test results
+      value: |
+        | # | Task / test step | Expected | Result | Evidence |
+        |---|---|---|---|---|
+        | 1 |  |  | ✅ Pass / ❌ Fail |  |
+    validations:
+      required: true
+  - type: checkboxes
+    id: coverage
+    attributes:
+      label: Coverage
+      options:
+        - label: Every acceptance criterion of the feature's tasks
+        - label: Errors and empty states
+        - label: Light and dark mode
+        - label: Largest text size and VoiceOver
+        - label: Links to other features (e.g. order → seller queue)
+  - type: textarea
+    id: bugs
+    attributes:
+      label: Bugs found
+      description: One bug issue per problem, assigned to the developer.
+      placeholder: "#41 Full slot can still be selected"

@@ -51,7 +51,7 @@ struct OfferCodeSheet: View {
                 PickupQRCode(text: code)
                     .frame(width: 150, height: 150)
                     .padding(8)
-                    .background(.white, in: .rect(cornerRadius: 12))
+                    .background(WafferTheme.card, in: .rect(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(WafferTheme.border))
                     .opacity(isRedeemed ? 0.3 : 1)
                     .overlay {

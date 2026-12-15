@@ -19,6 +19,7 @@ struct NearbyMapView: View {
     @State private var category: BusinessCategory?
     @State private var camera: MapCameraPosition = .automatic
     @State private var focusedID: UUID?          // the business card in view
+    @State private var keepCamera = false        // true while the app (not a swipe) changes the card
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
 
@@ -44,13 +45,15 @@ struct NearbyMapView: View {
             // 5 Business pins with offer badges
             ForEach(businesses) { business in
                 Annotation(business.name, coordinate: business.coordinate, anchor: .bottom) {
-                    Button { router.push(.business(business)) } label: {
+                    Button { select(business) } label: {
                         BusinessPin(business: business,
                                     badge: discovery.currentOffer(for: business)?.badge,
                                     isFocused: business.id == focusedID)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now")")
+                    .accessibilityHint("Shows its card")
+                    .accessibilityAddTraits(business.id == focusedID ? .isSelected : [])
                 }
                 .annotationTitles(.hidden)
             }
@@ -63,17 +66,22 @@ struct NearbyMapView: View {
         .onAppear {
             location.refresh()
             centre(on: discovery.referenceLocation(user: location.location).coordinate, animated: false)
-            focusedID = businesses.first?.id
+            selectFirstCard()   // selects the nearest card without zooming in
         }
         .onChange(of: discovery.selectedArea) { _, area in
             centre(on: area.coordinate)
-            focusedID = businesses.first?.id
+            selectFirstCard()
         }
         .onChange(of: category) { _, _ in
-            focusedID = businesses.first?.id
+            selectFirstCard()
             showAll()
         }
         .onChange(of: focusedID) { _, id in
+            // The app changed the card (filter, area): keep the camera where it is.
+            if keepCamera {
+                keepCamera = false
+                return
+            }
             // Swiping the cards moves the map to that business.
             guard let business = businesses.first(where: { $0.id == id }) else { return }
             centre(on: business.coordinate, span: 0.05)
@@ -109,7 +117,7 @@ struct NearbyMapView: View {
                     }
                     .padding(.horizontal, 14)
                     .frame(height: 44)
-                    .background(.white, in: .capsule)
+                    .background(WafferTheme.card, in: .capsule)
                     .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
                 }
                 .buttonStyle(.plain)
@@ -130,7 +138,7 @@ struct NearbyMapView: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(WafferTheme.ink)
                 .frame(width: 44, height: 44)
-                .background(.white, in: .circle)
+                .background(WafferTheme.card, in: .circle)
                 .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
         }
         .accessibilityLabel(label)
@@ -157,18 +165,43 @@ struct NearbyMapView: View {
         .contentMargins(.horizontal, 24, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $focusedID)
+        // A ScrollView takes all the height it is offered. Without this the card strip
+        // filled the screen, the map itself was 0 points tall, and every camera change
+        // fell back to showing the whole world.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, 8)
         .overlay {
             if businesses.isEmpty {
-                Text("No \(category?.rawValue.lowercased() ?? "") businesses in this area yet")
+                // The list covers all of Bahrain, so the message doesn't mention the area.
+                Text(category.map { "No \($0.rawValue.lowercased()) businesses yet" } ?? "No businesses yet")
                     .font(.subheadline.weight(.semibold))
                     .padding()
-                    .background(.white, in: .capsule)
+                    .background(WafferTheme.card, in: .capsule)
             }
         }
     }
 
     // MARK: Camera
+
+    /// A pin was tapped: bring its card into view and centre the map on it.
+    /// (The card strip's scroll position drives `focusedID`, so changing it scrolls the cards,
+    /// and `onChange(of: focusedID)` then centres the pin, the same as a swipe.)
+    private func select(_ business: Business) {
+        if focusedID == business.id {
+            centre(on: business.coordinate, span: 0.05)   // already selected: just re-centre
+        } else {
+            withAnimation(.snappy) { focusedID = business.id }
+        }
+    }
+
+    /// Selects the nearest business card without moving the map. Only a swipe by
+    /// the user should zoom in on a business.
+    private func selectFirstCard() {
+        let first = businesses.first?.id
+        guard first != focusedID else { return }
+        keepCamera = true
+        focusedID = first
+    }
 
     private func centre(on coordinate: CLLocationCoordinate2D, span: Double = 0.12, animated: Bool = true) {
         let region = MKCoordinateRegion(center: coordinate,
@@ -180,8 +213,23 @@ struct NearbyMapView: View {
         }
     }
 
+    /// Moves the map so every pin of the current filter is in view.
+    /// With one business it shows the streets around it (at least 0.05°).
     private func showAll() {
-        withAnimation(.easeInOut(duration: 0.6)) { camera = .automatic }
+        let coordinates = businesses.map(\.coordinate)
+        guard let first = coordinates.first else { return }
+        var minLat = first.latitude, maxLat = first.latitude
+        var minLon = first.longitude, maxLon = first.longitude
+        for c in coordinates {
+            minLat = min(minLat, c.latitude); maxLat = max(maxLat, c.latitude)
+            minLon = min(minLon, c.longitude); maxLon = max(maxLon, c.longitude)
+        }
+        // Extra room so pins aren't hidden under the top bar or the cards.
+        let region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2),
+            span: MKCoordinateSpan(latitudeDelta: max((maxLat - minLat) * 1.8, 0.05),
+                                   longitudeDelta: max((maxLon - minLon) * 1.8, 0.05)))
+        withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) }
     }
 
     private func locateMe() {
@@ -214,19 +262,19 @@ private struct BusinessPin: View {
                     .clipShape(.circle)
                 Text(badge ?? business.category.rawValue)
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(isFocused ? .white : WafferTheme.ink)
+                    .foregroundStyle(isFocused ? WafferTheme.white : WafferTheme.ink)
                     .fixedSize()
             }
             .padding(.leading, 4)
             .padding(.trailing, 10)
             .padding(.vertical, 4)
-            .background(isFocused ? WafferTheme.red : Color.white, in: .capsule)
+            .background(isFocused ? WafferTheme.red : WafferTheme.card, in: .capsule)
             .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
 
             Image(systemName: "triangle.fill")
                 .font(.system(size: 8))
                 .rotationEffect(.degrees(180))
-                .foregroundStyle(isFocused ? WafferTheme.red : Color.white)
+                .foregroundStyle(isFocused ? WafferTheme.red : WafferTheme.card)
                 .offset(y: -2)
         }
         .scaleEffect(isFocused ? 1.1 : 1)
@@ -250,7 +298,7 @@ private struct BusinessMapCard: View {
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
                     .lineLimit(1)
                 HStack(spacing: 4) {
-                    Image(systemName: "star.fill").foregroundStyle(Color(hex: 0xC9A227))
+                    Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
                     Text("\(business.ratingText) · \(business.area.name) · \(distance)")
                 }
                 .font(.caption)
@@ -259,7 +307,7 @@ private struct BusinessMapCard: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(.white, in: .rect(cornerRadius: 20))
+        .background(WafferTheme.card, in: .rect(cornerRadius: 20))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the business page")
