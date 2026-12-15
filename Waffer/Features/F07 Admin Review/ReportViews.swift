@@ -13,6 +13,7 @@ import SwiftUI
 
 struct ReportsQueueView: View {
     @Environment(ModerationStore.self) private var moderation
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     enum Segment: Hashable { case open, resolved }
     @State private var segment: Segment = .open
@@ -44,7 +45,7 @@ struct ReportsQueueView: View {
                             if index < cases.count - 1 { Divider() }
                         }
                     }
-                    .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                    .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                     .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
                 }
 
@@ -58,14 +59,16 @@ struct ReportsQueueView: View {
     }
 
     private func row(_ item: ReportCase) -> some View {
-        HStack(spacing: 12) {
+        AdaptiveRow(spacing: 12) {
             ArtworkView(symbol: item.symbol, cornerRadius: 10).frame(width: 46, height: 46)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(item.kindLabel) · \(item.title)")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink).lineLimit(1)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                 Text([item.isOpen ? item.topReason?.shortTitle : item.resolution?.rawValue, item.business.name]
                         .compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(1)
+                    .font(.caption).foregroundStyle(WafferTheme.muted)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             }
             Spacer(minLength: 8)
             let count = item.reports.count
@@ -73,6 +76,7 @@ struct ReportsQueueView: View {
                  foreground: count >= 3 ? WafferTheme.red : WafferTheme.gold,
                  background: count >= 3 ? WafferTheme.redSoft : WafferTheme.goldSoft)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
@@ -164,7 +168,7 @@ struct ReportDetailView: View {
                 if index < grouped.count - 1 { Divider() }
             }
         }
-        .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+        .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
     }
 
@@ -176,7 +180,7 @@ struct ReportDetailView: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(WafferTheme.ink)
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .background(.white, in: .rect(cornerRadius: 14))
+                .background(WafferTheme.card, in: .rect(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
             Button("Hide") { confirmingHide = true }             // 6
                 .buttonStyle(.wafferPrimary)

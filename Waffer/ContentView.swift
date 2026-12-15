@@ -79,6 +79,7 @@ extension View {
             case .orderStatus(let id): OrderStatusView(orderID: id)
             // F02
             case .savedReels: SavedReelsView()
+            case .savedReel(let id): SavedReelPlayerView(startAt: id)
             // F06
             case .locationPermission: LocationPermissionView()
             case .nearbyMap: NearbyMapView()

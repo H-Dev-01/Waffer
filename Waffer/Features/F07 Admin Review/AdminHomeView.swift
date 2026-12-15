@@ -40,26 +40,34 @@ struct AdminHomeView: View {
     @Environment(ModerationStore.self) private var moderation
     @Environment(MerchantOfferStore.self) private var merchantOffers
     @AppStorage("app.mode") private var mode: AppMode = .admin
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var confirmingSignOut = false
+
+    /// At accessibility text sizes the side-by-side parts stack (see AdaptiveRow).
+    private var isLarge: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 // 1 Title and sign out
-                HStack(alignment: .bottom) {
+                AdaptiveRow(spacing: 8, alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Waffer admin").font(.subheadline).foregroundStyle(WafferTheme.muted)
                         Text("Moderation").font(.wafferHeadline(30))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
-                    Spacer()
+                    // The screen title stops growing at the first accessibility size, so it fits on one line.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    if !isLarge { Spacer() }
                     Button("Sign out") { confirmingSignOut = true }
                         .fontWeight(.semibold)
                         .foregroundStyle(WafferTheme.red)
                 }
 
                 // 2 Work counters
-                HStack(spacing: 12) {
+                AdaptiveRow(spacing: 12) {
                     NavigationLink(value: AdminRoute.listings) {
                         counter(pendingCount, "Pending listings", background: WafferTheme.goldSoft)
                     }
@@ -82,12 +90,12 @@ struct AdminHomeView: View {
                             if index < recent.count - 1 { Divider() }
                         }
                     }
-                    .background(.white, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                    .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
                     .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
                 }
 
                 // 4–5 Shortcuts
-                HStack(spacing: 12) {
+                AdaptiveRow(spacing: 12) {
                     NavigationLink("Listings", value: AdminRoute.listings)
                         .buttonStyle(.wafferPrimary)
                     NavigationLink("Reports", value: AdminRoute.reports)
@@ -125,16 +133,19 @@ struct AdminHomeView: View {
     }
 
     private func actionRow(_ action: AdminAction) -> some View {
-        HStack(spacing: 12) {
-            ArtworkView(symbol: action.symbol, cornerRadius: 10).frame(width: 44, height: 44)
+        AdaptiveRow(spacing: 12) {
+            if !isLarge {
+                ArtworkView(symbol: action.symbol, cornerRadius: 10).frame(width: 44, height: 44)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(action.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(action.title).font(.subheadline.weight(.semibold)).lineLimit(isLarge ? nil : 2)
                 Text("\(action.business) · \(action.date.formatted(.relative(presentation: .named)))")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
-            Spacer(minLength: 8)
+            if !isLarge { Spacer(minLength: 8) }
             AdminActionBadge(kind: action.kind)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .accessibilityElement(children: .combine)
     }
@@ -160,4 +171,20 @@ struct AdminActionBadge: View {
         .environment(MerchantOfferStore())
         .environment(DiscoveryStore())
         .environment(ReelStore())
+}
+
+/// A row that sits side by side, and stacks (leading-aligned) at accessibility
+/// text sizes so no word is split across lines. Used by the F07 screens.
+struct AdaptiveRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var spacing: CGFloat = 12
+    var alignment: VerticalAlignment = .center
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
+    }
 }
