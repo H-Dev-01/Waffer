@@ -233,11 +233,12 @@ final class RewardsStore {
             ? (campaign.linkedOfferTitle.lowercased().hasPrefix("free") ? campaign.linkedOfferTitle
                                                                         : "Free item at \(businessName)")
             : "\(percent)% off at \(businessName)"
+        // One second before midnight, so dates show the campaign's last day, not the day after.
         return Voucher(title: title,
                        amount: campaign.linkedOfferPrice * Double(percent) / 100,
                        businessID: campaign.business?.id, businessName: campaign.business?.name,
                        code: "WFR-SPIN-\(Int.random(in: 1000...9999))",
-                       expiresAt: min(sevenDays, campaign.endOfValidity), campaignID: campaign.id)
+                       expiresAt: min(sevenDays, campaign.endOfValidity.addingTimeInterval(-1)), campaignID: campaign.id)
     }
 
     // MARK: Sample catalogue (Figma: Redeem points / Vouchers)

@@ -76,7 +76,7 @@ struct GameView: View {
                 .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
                 .wafferScreen(campaign.gameType == .spinWheel ? "Spin & win" : "Scratch & win")
                 // 4.9 No Win
-                .alert("No prize this time", isPresented: $showingNoWin) {
+                .alert("Not this time", isPresented: $showingNoWin) {
                     Button("OK") { resetScratch() }
                 } message: {
                     let remaining = rewards.playsLeft(in: campaign)
@@ -115,7 +115,8 @@ struct GameView: View {
     static func validityText(_ campaign: RewardCampaign, now: Date = .now) -> String {
         let sevenDays = Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now
         return campaign.endOfValidity < sevenDays
-            ? "until \(campaign.endOfValidity.formatted(.dateTime.day().month(.abbreviated)))"
+            // validUntil is the last day the seller picked; endOfValidity is midnight after it.
+            ? "until \(campaign.validUntil.formatted(.dateTime.day().month(.abbreviated)))"
             : "for 7 days"
     }
 
@@ -197,6 +198,12 @@ struct SpinWheel: View {
                         .fill(fill(index))
                     Text(segments[index].label)
                         .font(.caption.weight(.bold))
+                        // The wheel has a fixed size, so its labels stop growing at xxLarge and
+                        // shrink to fit their slice; VoiceOver reads them from accessibilityValue.
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(width: 64)
                         .foregroundStyle(segments[index] == .tryAgain ? WafferTheme.ink : .white)
                         .offset(y: -82)
                         .rotationEffect(.degrees(Double(index) * angle + angle / 2))
