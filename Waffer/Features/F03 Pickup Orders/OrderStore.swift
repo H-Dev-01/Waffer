@@ -132,7 +132,8 @@ final class OrderStore {
     /// Demo slots for a business without pickup settings: four slots, 30 minutes apart,
     /// from the next whole hour. The list moves forward when the hour
     /// changes: at 6:55 it is 7:00–8:30, at 7:01 it is 8:00–9:30. `bookableSlot(_:for:now:)`
-    /// therefore also accepts a slot from the previous hour's list while it is still ahead.
+    /// therefore also accepts a slot from the previous hour's list while it is still ahead,
+    /// when the current list no longer has it.
     static func upcomingSlotTimes(now: Date = .now, calendar: Calendar = .current) -> [Date] {
         let start = calendar.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(3600)
         return (0..<4).map { start.addingTimeInterval(Double($0) * 30 * 60) }
@@ -151,13 +152,14 @@ final class OrderStore {
     func bookableSlot(_ slot: PickupSlot, for business: Business, before end: Date = .distantFuture,
                       now: Date = .now) -> PickupSlot? {
         guard slot.time > now, slot.time < end else { return nil }
-        let matches = [now, now.addingTimeInterval(-3600)].compactMap { window in
-            slots(for: business, now: window).first { $0.time == slot.time }
+        // The current list decides whether a time is full. The previous hour's list is only
+        // a fallback for a time picked just before the hour changed. Checking both lists made
+        // the 2nd demo time look full, because it is the 4th (always full) time in the
+        // previous hour's list (Mohamed's test on #52 and #84).
+        if let current = slots(for: business, now: now).first(where: { $0.time == slot.time }) {
+            return current
         }
-        guard var match = matches.first else { return nil }
-        // Full in either list means full: a slot doesn't free up because the hour changed.
-        match.isFull = matches.contains { $0.isFull }
-        return match
+        return slots(for: business, now: now.addingTimeInterval(-3600)).first { $0.time == slot.time }
     }
 
     // MARK: Actions
