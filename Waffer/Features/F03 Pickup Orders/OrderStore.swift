@@ -206,7 +206,8 @@ final class OrderStore {
             customerName: customerName.trimmingCharacters(in: .whitespaces).isEmpty
                 ? PickupOrder.defaultCustomerName : customerName,
             status: .placed,
-            statusUpdatedAt: now)
+            statusUpdatedAt: now,
+            placedByCurrentUser: true)
 
         if let walletVoucher { vouchers.removeAll { $0.id == walletVoucher.id } }
         orders.insert(order, at: 0)
@@ -268,7 +269,8 @@ final class OrderStore {
             lines: basket,
             fulfilment: fulfilment,
             deliveryAddress: address,
-            payment: payment)
+            payment: payment,
+            placedByCurrentUser: true)
 
         orders.insert(order, at: 0)
         return order

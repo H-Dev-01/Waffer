@@ -187,7 +187,10 @@ struct PriceSummary: Hashable {
 
     init(offer: Offer, quantity: Int, voucher: Voucher?) {
         subtotal = offer.originalPrice * Double(quantity)
-        offerDiscount = subtotal * Double(offer.discountPercent) / 100
+        // The seller's exact offer price, not the rounded percent: an offer of 7.000 → 5.000
+        // is "29% off", which would give 4.970 (Abbas's F03 test on #84). Sample offers
+        // without an exact price still get theirs from the percent (`Offer.offerPrice`).
+        offerDiscount = max(0, offer.originalPrice - offer.offerPrice) * Double(quantity)
         voucherDiscount = min(voucher?.amount ?? 0, subtotal - offerDiscount)
     }
 
@@ -270,6 +273,9 @@ struct PickupOrder: Identifiable, Hashable {
     /// Where a delivery goes. Nil for pickup orders.
     var deliveryAddress: String?
     var payment: PaymentMethod = .cash
+    /// True for orders the customer placed in the app, false for the sample orders.
+    /// Privacy › Download my data exports only these (AUTH, #77).
+    var placedByCurrentUser = false
 
     static let defaultCustomerName = "Waffer customer"
 

@@ -533,3 +533,15 @@ enum Directions {
     .environment(AppRouter())
     .dynamicTypeSize(.accessibility3)
 }
+
+#Preview("Seller's exact price, 7.000 → 5.000") {
+    // A seller offer whose percent is rounded (29%): Pay at pickup must be BD 5.000, not 4.970.
+    let offer = Offer(title: "Mathrooba pot for BD 5", itemName: "Mathrooba pot",
+                      business: SampleData.ummAli, originalPrice: 7.000, discountPercent: 29,
+                      endsAt: .now.addingTimeInterval(3 * 86_400), exactOfferPrice: 5.000)
+    return NavigationStack {
+        ReviewOrderView(offer: offer)
+    }
+    .environment(OrderStore())
+    .environment(AppRouter())
+}
