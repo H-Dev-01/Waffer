@@ -172,6 +172,7 @@ struct SearchView: View {
                 ForEach(Array(results.items.enumerated()), id: \.element.id) { index, item in
                     Button {
                         discovery.recordSearch(query)
+                        searchFocused = false   // or iOS brings the keyboard back with the page (#95)
                         router.push(.business(item.business))
                     } label: {
                         row(symbol: item.symbol, title: item.name,
@@ -214,6 +215,7 @@ struct SearchView: View {
 
     private func open(_ result: BusinessResult) {
         discovery.recordSearch(query)
+        searchFocused = false   // or iOS brings the keyboard back with the page (#95)
         if let offer = result.offer {
             router.push(.offerDetail(offer))
         } else {

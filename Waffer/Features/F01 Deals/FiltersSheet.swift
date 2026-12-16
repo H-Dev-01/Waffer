@@ -43,7 +43,8 @@ struct FiltersSheet: View {
                         .autocorrectionDisabled()
                 }
                 .padding(.horizontal, 12)
-                .frame(height: 46)
+                .padding(.vertical, 8)
+                .frame(minHeight: 46)   // grows with the text at the largest sizes (#91)
                 .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
 
                 // 4 Category chips (multi-select)
