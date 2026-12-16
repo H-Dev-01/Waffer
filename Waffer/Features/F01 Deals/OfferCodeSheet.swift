@@ -41,6 +41,9 @@ struct OfferCodeSheet: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let code = RedemptionCode.code(for: offer, at: context.date)
             let remaining = RedemptionCode.secondsUntilRefresh(at: context.date)
+            // No code once the offer ends, even if the sheet was already open (#96).
+            // A code the seller has already scanned keeps showing as redeemed.
+            let hasEnded = !isRedeemed && offer.isExpired(at: context.date)
 
             // Scrolls when the text is too big for the sheet, so nothing is cut off (#91).
             ScrollView {
@@ -48,50 +51,64 @@ struct OfferCodeSheet: View {
                     // 1 Offer title
                     VStack(spacing: 4) {
                         Text(offer.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
-                        Text("\(offer.business.name). Show this code at pickup.")
+                        Text(hasEnded ? offer.business.name : "\(offer.business.name). Show this code at pickup.")
                             .font(.subheadline).foregroundStyle(WafferTheme.muted)
                     }
 
-                    // 2 QR code (reuses F03's generator)
-                    PickupQRCode(text: code)
-                        .frame(width: 150, height: 150)
-                        .padding(8)
-                        .background(WafferTheme.card, in: .rect(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(WafferTheme.border))
-                        .opacity(isRedeemed ? 0.3 : 1)
-                        .overlay {
+                    if hasEnded {
+                        VStack(spacing: 8) {
+                            Image(systemName: "clock.badge.xmark")
+                                .font(.system(size: 56))
+                                .foregroundStyle(WafferTheme.muted)
+                                .accessibilityHidden(true)
+                            Text("This offer has ended").font(.headline)
+                            Text("Its code can't be used any more.")
+                                .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                        }
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 40)
+                    } else {
+                        // 2 QR code (reuses F03's generator)
+                        PickupQRCode(text: code)
+                            .frame(width: 150, height: 150)
+                            .padding(8)
+                            .background(WafferTheme.card, in: .rect(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(WafferTheme.border))
+                            .opacity(isRedeemed ? 0.3 : 1)
+                            .overlay {
+                                if isRedeemed {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 56))
+                                        .foregroundStyle(WafferTheme.green)
+                                }
+                            }
+
+                        // 3 Text code and timer
+                        Text(code)
+                            .font(.system(.title3, design: .monospaced).weight(.bold))
+                            .kerning(2)
+                            // The code must always be shown whole: shrink it rather than truncate (#91).
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .contentTransition(.numericText())
+                            .animation(.default, value: code)
+                            .accessibilityLabel("Code \(code.map(String.init).joined(separator: " "))")
+                        Text("Code refreshes in \(remaining / 60):\(String(format: "%02d", remaining % 60)) · +50 points on every order")
+                            .font(.caption).foregroundStyle(WafferTheme.muted)
+                            .monospacedDigit()
+
+                        // 4 Waiting status
+                        HStack(spacing: 8) {
                             if isRedeemed {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 56))
-                                    .foregroundStyle(WafferTheme.green)
+                                Image(systemName: "checkmark.seal.fill").foregroundStyle(WafferTheme.green)
+                                Text("Redeemed · +50 points added").foregroundStyle(WafferTheme.green)
+                            } else {
+                                ProgressView().controlSize(.small).tint(WafferTheme.red)
+                                Text("Waiting for the seller to scan…").foregroundStyle(WafferTheme.muted)
                             }
                         }
-
-                    // 3 Text code and timer
-                    Text(code)
-                        .font(.system(.title3, design: .monospaced).weight(.bold))
-                        .kerning(2)
-                        // The code must always be shown whole: shrink it rather than truncate (#91).
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .contentTransition(.numericText())
-                        .animation(.default, value: code)
-                        .accessibilityLabel("Code \(code.map(String.init).joined(separator: " "))")
-                    Text("Code refreshes in \(remaining / 60):\(String(format: "%02d", remaining % 60)) · +50 points on every order")
-                        .font(.caption).foregroundStyle(WafferTheme.muted)
-                        .monospacedDigit()
-
-                    // 4 Waiting status
-                    HStack(spacing: 8) {
-                        if isRedeemed {
-                            Image(systemName: "checkmark.seal.fill").foregroundStyle(WafferTheme.green)
-                            Text("Redeemed · +50 points added").foregroundStyle(WafferTheme.green)
-                        } else {
-                            ProgressView().controlSize(.small).tint(WafferTheme.red)
-                            Text("Waiting for the seller to scan…").foregroundStyle(WafferTheme.muted)
-                        }
+                        .font(.subheadline.weight(.semibold))
                     }
-                    .font(.subheadline.weight(.semibold))
 
                     // 5 Done
                     Button("Done") { dismiss() }
@@ -100,7 +117,7 @@ struct OfferCodeSheet: View {
 
                     #if DEBUG
                     // Until the merchant app scans codes, the tester can play the seller.
-                    if !isRedeemed {
+                    if !isRedeemed, !hasEnded {
                         Button("Demo: simulate seller scan") {
                             withAnimation { isRedeemed = true }
                         }
@@ -131,9 +148,13 @@ struct ItemSheet: View {
     let item: MenuItem
     let onUseOffer: (Offer) -> Void
 
+    /// The time the offer is worked out for. Moved on when the shown offer ends, so an ended
+    /// offer can't still be used from a sheet that was left open (#96).
+    @State private var now = Date.now
+
     var body: some View {
         // The offer for this item, not just the business's soonest-ending one (#89).
-        let offer = discovery.offer(for: item)
+        let offer = discovery.offer(for: item, now: now)
         // Scrolls, and stacks its rows, at the largest text sizes so nothing is cut off (#91).
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -152,8 +173,15 @@ struct ItemSheet: View {
                     Button("Close") { dismiss() }
                         .buttonStyle(.wafferSecondary)
                     if let offer {
-                        Button("Use offer") { onUseOffer(offer) }
-                            .buttonStyle(.wafferPrimary)
+                        Button("Use offer") {
+                            // Checked again on tap, in case the offer ended since the sheet was drawn (#96).
+                            guard !offer.isExpired() else {
+                                now = .now
+                                return
+                            }
+                            onUseOffer(offer)
+                        }
+                        .buttonStyle(.wafferPrimary)
                     } else {
                         Button("View business") {
                             dismiss()
@@ -167,6 +195,14 @@ struct ItemSheet: View {
             .padding(20)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .task(id: offer?.id) {
+            // Wake up when the shown offer ends, so the sheet moves on (#96).
+            guard let endsAt = offer?.endsAt else { return }
+            let wait = endsAt.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled else { return }
+            now = .now
+        }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(480)])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
