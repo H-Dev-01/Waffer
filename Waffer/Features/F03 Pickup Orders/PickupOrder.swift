@@ -92,16 +92,80 @@ struct PickupSlot: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(time) }
 }
 
-/// A voucher from the customer's wallet (won in F04 – Mini-Game and Rewards).
+/// A voucher from the customer's wallet, won or redeemed in F04 (Mini-Game and Rewards).
+/// A voucher can be limited to one business, a minimum order and an expiry date.
+/// The F04 and F09 features read `code` and `campaignID`.
 struct Voucher: Identifiable, Hashable {
     let id: UUID
     var title: String
+    /// BD taken off the order.
     var amount: Double
+    /// The business it can be used at; nil means any home business.
+    var businessID: UUID?
+    var businessName: String?
+    /// Shown as text and as a QR code at pickup (F04 screen 4.4, F09 screen 9.4).
+    var code: String
+    var expiresAt: Date?
+    /// The F10 campaign it was won in, so F09 can count it as used when the order is collected.
+    var campaignID: UUID?
+    /// The smallest order it applies to, after the offer's discount; 0 means no minimum.
+    var minimumOrder: Double
 
-    init(id: UUID = UUID(), title: String, amount: Double) {
+    init(id: UUID = UUID(), title: String, amount: Double,
+         businessID: UUID? = nil, businessName: String? = nil,
+         code: String = Voucher.makeCode(), expiresAt: Date? = nil,
+         campaignID: UUID? = nil, minimumOrder: Double = 0) {
         self.id = id
         self.title = title
         self.amount = amount
+        self.businessID = businessID
+        self.businessName = businessName
+        self.code = code
+        self.expiresAt = expiresAt
+        self.campaignID = campaignID
+        self.minimumOrder = minimumOrder
+    }
+
+    /// "WFR-" and six characters that can't be confused when read aloud (no 0/O, 1/I).
+    static func makeCode() -> String {
+        let characters = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+        return "WFR-" + String((0..<6).map { _ in characters.randomElement()! })
+    }
+
+    /// BD as whole fils (1 BD = 1,000 fils).
+    private static func fils(_ amount: Double) -> Int { Int((amount * 1000).rounded()) }
+
+    func isExpired(at now: Date = .now) -> Bool { expiresAt.map { $0 <= now } ?? false }
+
+    /// Why the voucher can't be used on this order, or nil when it can.
+    /// `orderAmount` is the price after the offer's discount, before the voucher.
+    func issue(for offer: Offer, orderAmount: Double, now: Date = .now) -> VoucherIssue? {
+        if isExpired(at: now) { return .expired }
+        if let businessID, businessID != offer.business.id {
+            return .otherBusiness(businessName ?? "another business")
+        }
+        // Compared in whole fils, so BD 5.000 made of several prices still counts as 5.000.
+        if Self.fils(orderAmount) < Self.fils(minimumOrder) { return .belowMinimum(minimumOrder) }
+        return nil
+    }
+}
+
+/// The reason a wallet voucher doesn't apply to an order (screen 3.1, element 6).
+/// `nonisolated` so its Equatable conformance and `message` can be used anywhere, including
+/// `PlaceOrderError.recoverySuggestion` (Swift 6 warning seen in Abbas's #76 test build).
+nonisolated enum VoucherIssue: Hashable {
+    case expired
+    case otherBusiness(String)
+    case belowMinimum(Double)
+
+    var message: String {
+        switch self {
+        case .expired: "This voucher has expired."
+        case .otherBusiness(let name): "Only for orders from \(name)."
+        // Same format as `Double.bd` ("BD 5.000"), written out because `bd` is main-actor.
+        case .belowMinimum(let amount):
+            "For orders of BD \(amount.formatted(.number.precision(.fractionLength(3)))) or more."
+        }
     }
 }
 
@@ -133,9 +197,15 @@ struct PickupOrder: Identifiable, Hashable {
     let voucher: Voucher?
     let price: PriceSummary
     let placedAt: Date
+    /// The name the seller sees in the order queue (F09 screens 9.2 and 9.3).
+    var customerName: String = PickupOrder.defaultCustomerName
     var status: OrderStatus
+    /// When the status last changed, for sorting the seller's Done list (F09 screen 9.2).
+    var statusUpdatedAt: Date?
     var rejectionReason: String?
     var voucherReturned = false
+
+    static let defaultCustomerName = "Waffer customer"
 
     var business: Business { offer.business }
     var itemLine: String { "\(quantity) × \(offer.itemName)" }
