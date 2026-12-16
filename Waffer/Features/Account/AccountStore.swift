@@ -8,7 +8,7 @@
 //  Accounts are kept on this device until the app has a backend. Passwords are
 //  stored only as salted SHA-256 hashes, never as text. The demo account from
 //  the prototype is ahmed@example.com / waffer123, and the demo staff account
-//  for the Admin console (AUTH-4) is staff@waffer.bh / waffer123.
+//  for the Admin console (AUTH-4, debug builds) is staff@waffer.bh / waffer123.
 //
 
 import Foundation
@@ -162,14 +162,16 @@ final class AccountStore {
         } else {
             accounts = [Self.demoAccount()]
         }
+        // The demo staff account is added in debug builds only (like the demo seller), also where
+        // accounts were saved before AUTH-4; an older copy is replaced so it has the current details.
+        accounts.removeAll { $0.id == Self.staffAccountID }
+        #if DEBUG
+        accounts.append(Self.demoStaffAccount())
+        #endif
         let currentID = defaults.string(forKey: Keys.current).flatMap(UUID.init(uuidString:))
         currentUser = accounts.first { $0.id == currentID }
         saveFirstName()
-        // The demo staff account is added on every device, also where accounts were saved before AUTH-4.
-        if !accounts.contains(where: { $0.id == Self.staffAccountID }) {
-            accounts.append(Self.demoStaffAccount())
-            save()
-        }
+        save()
     }
 
     var isSignedIn: Bool { currentUser != nil }
@@ -356,7 +358,9 @@ final class AccountStore {
         accounts.removeAll { $0.id == current.id }
         // Keep a demo customer and the demo staff account on the device.
         if !accounts.contains(where: { !$0.isStaff }) { accounts.insert(Self.demoAccount(), at: 0) }
+        #if DEBUG
         if !accounts.contains(where: { $0.id == Self.staffAccountID }) { accounts.append(Self.demoStaffAccount()) }
+        #endif
         save()
         setCurrent(nil)
     }
@@ -425,10 +429,12 @@ final class AccountStore {
 
     /// Demo Waffer staff account (AUTH-4): signs in on the normal Sign in screen and sees
     /// "Admin console" on Profile. Customer accounts can't become staff in the app.
+    /// Debug builds only. Its mobile isn't a valid Bahrain number, so it never blocks a real
+    /// sign-up with "mobile taken"; staff sign in with the email.
     private static func demoStaffAccount() -> UserAccount {
         let salt = "waffer-demo-staff-salt"
         return UserAccount(id: staffAccountID, fullName: "Waffer Staff", email: "staff@waffer.bh",
-                           mobile: "36000000", passwordHash: hash("waffer123", salt: salt), salt: salt,
+                           mobile: "00000000", passwordHash: hash("waffer123", salt: salt), salt: salt,
                            provider: .email, interests: [], areaID: Area.muharraq.id,
                            onboardingComplete: true, createdAt: .now, staff: true)
     }

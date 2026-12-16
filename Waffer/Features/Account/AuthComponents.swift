@@ -60,7 +60,8 @@ struct AuthField: View {
                     } else {
                         TextField(placeholder, text: $text)
                             .keyboardType(keyboard)
-                            .textInputAutocapitalization(autocapitalize)
+                            // A shown password must stay as typed (review on #77: waffer123 became Waffer123).
+                            .textInputAutocapitalization(isSecure ? .never : autocapitalize)
                     }
                 }
                 .textContentType(contentType)

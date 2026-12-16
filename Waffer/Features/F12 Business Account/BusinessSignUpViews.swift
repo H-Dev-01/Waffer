@@ -15,16 +15,21 @@ import SwiftUI
 
 struct AccountTypeSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let onPersonal: () -> Void
     let onBusiness: () -> Void
     let onSignIn: () -> Void
 
     var body: some View {
+        // Scrolls, so the title is never cut off (review on #77: iPad landscape) and large text fits.
+        ScrollView {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Create an account").font(.wafferHeadline(26))
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("How will you use Waffer? You can't switch an account between the two later.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             option(title: "Personal account", badge: nil,
                    detail: "Order from home businesses near you, collect points and redeem vouchers.",
@@ -42,7 +47,9 @@ struct AccountTypeSheet: View {
             .frame(maxWidth: .infinity)
         }
         .padding(20)
-        .presentationDetents([.height(440)])
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(440), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
     }

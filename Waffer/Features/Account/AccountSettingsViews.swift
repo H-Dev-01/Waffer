@@ -325,9 +325,7 @@ struct PrivacyView: View {
         }
         .scrollContentBackground(.hidden)
         .wafferScreen("Privacy")
-        .onChange(of: personalisedOffers) { _, isOn in
-            discovery.preferredCategories = isOn ? Set(account.currentUser?.interests ?? []) : []
-        }
+        .syncPersonalisedOffers()   // also attached at the root of the app, so it's set at launch
         .task { exportURL = makeExport() }
     }
 
