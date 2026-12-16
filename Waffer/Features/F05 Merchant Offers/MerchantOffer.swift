@@ -129,6 +129,14 @@ struct MerchantOffer: Identifiable, Hashable {
 
     func isValid(now: Date = .now) -> Bool { validationErrors(now: now).isEmpty }
 
+    /// Why a draft can't be saved: a draft may leave a price empty, but it can't keep
+    /// wrong prices (an offer price that isn't lower than the original, or a zero
+    /// or negative price). nil when the prices are fine or not both filled in yet.
+    var draftPriceError: String? {
+        guard originalPrice != nil, offerPrice != nil else { return nil }
+        return validationErrors()[.prices]
+    }
+
     /// The customer-facing offer published once an admin approves it.
     func customerOffer(business: Business) -> Offer {
         Offer(id: id, title: title, itemName: title, business: business,

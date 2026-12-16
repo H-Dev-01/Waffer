@@ -52,7 +52,10 @@ final class MerchantOfferStore {
 
     /// Saves the form as a draft (screen 5.2, "Save draft").
     /// Editing a live or pending offer keeps its status until it is resubmitted.
-    func saveDraft(_ offer: MerchantOffer) {
+    /// Refuses wrong prices, so a live offer can't be changed to a higher offer price.
+    @discardableResult
+    func saveDraft(_ offer: MerchantOffer) -> Bool {
+        guard offer.draftPriceError == nil else { return false }
         var offer = offer
         if let index = offers.firstIndex(where: { $0.id == offer.id }) {
             offer.storedStatus = offers[index].storedStatus
@@ -61,6 +64,7 @@ final class MerchantOfferStore {
             offer.storedStatus = .draft
             offers.append(offer)
         }
+        return true
     }
 
     func updateMedia(_ media: OfferMedia?, for id: UUID) {

@@ -25,6 +25,8 @@ struct OfferFormView: View {
     /// Turned on by Next: every error shows, even on fields that weren't edited.
     @State private var showErrors = false
     @State private var touched: Set<MerchantOffer.Field> = []
+    /// Set by Save draft when the prices are wrong: scrolls to them and buzzes.
+    @State private var refusedDraft = 0
     @FocusState private var focused: FocusField?
 
     private enum FocusField: Hashable { case title, original, offer, terms }
@@ -150,7 +152,11 @@ struct OfferFormView: View {
                 .padding(16)
             }
             .scrollDismissesKeyboard(.interactively)
+            .onChange(of: refusedDraft) {
+                withAnimation { proxy.scrollTo(MerchantOffer.Field.prices, anchor: .top) }
+            }
         }
+        .sensoryFeedback(.error, trigger: refusedDraft)
         .wafferScreen(offerID == nil ? "New offer" : "Edit offer", trailing: saveDraftButton)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -225,10 +231,7 @@ struct OfferFormView: View {
 
     private var saveDraftButton: AnyView {
         AnyView(
-            Button("Save draft") {
-                store.saveDraft(draft)
-                dismiss()
-            }
+            Button("Save draft", action: saveDraft)
             .font(.body.weight(.semibold))
             // Faded when disabled: a plain red foreground would hide the disabled look.
             .foregroundStyle(canSaveDraft ? WafferTheme.red : WafferTheme.red.opacity(0.45))
@@ -281,6 +284,20 @@ struct OfferFormView: View {
             touched = []
             showErrors = existing.storedStatus == .rejected
         }
+    }
+
+    /// Saves an unfinished form. Empty fields are fine, but wrong prices aren't:
+    /// it shows the red price error instead of saving them.
+    private func saveDraft() {
+        if let problem = draft.draftPriceError {
+            focused = nil
+            touched.insert(.prices)
+            refusedDraft += 1
+            AccessibilityNotification.Announcement("Draft not saved. \(problem)").post()
+            return
+        }
+        store.saveDraft(draft)
+        dismiss()
     }
 
     /// Saves the form and opens Add Media (5.3). The record is kept as a draft
