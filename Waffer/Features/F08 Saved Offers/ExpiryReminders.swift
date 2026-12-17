@@ -9,6 +9,8 @@
 //  1 day before each saved offer ends ("Saved home businesses").
 //  The "Voucher expiry" switch is read by F04 (wallet vouchers – Abbas Naser),
 //  which knows each voucher's end date: check `ReminderSetting.voucherExpiry.isOn`.
+//  The "Points updates" switch is read by the account notifications (Hussain Mohammed):
+//  check `ReminderSetting.pointsUpdates.isOn` before telling the customer about points.
 //
 
 import Foundation
@@ -18,6 +20,7 @@ enum ReminderSetting: String, CaseIterable, Identifiable {
     case newOffersNearby = "settings.notify.newOffersNearby"
     case savedBusinesses = "settings.notify.savedBusinesses"
     case voucherExpiry = "settings.notify.voucherExpiry"
+    case pointsUpdates = "settings.notify.pointsUpdates"
     case followedReels = "settings.notify.followedReels"
 
     var id: Self { self }
@@ -27,6 +30,7 @@ enum ReminderSetting: String, CaseIterable, Identifiable {
         case .newOffersNearby: "New offers nearby"
         case .savedBusinesses: "Saved home businesses"
         case .voucherExpiry: "Voucher expiry reminders"
+        case .pointsUpdates: "Points updates"
         case .followedReels: "Reels from followed businesses"
         }
     }
@@ -36,6 +40,7 @@ enum ReminderSetting: String, CaseIterable, Identifiable {
         case .newOffersNearby: "When a home business near you posts an offer."
         case .savedBusinesses: "Offers from your favourites, and a reminder 1 day before a saved offer ends."
         case .voucherExpiry: "A reminder 3 days before a voucher in your wallet ends."
+        case .pointsUpdates: "When you earn points for a collected order."
         case .followedReels: "When a business you follow posts a new reel."
         }
     }
@@ -45,15 +50,16 @@ enum ReminderSetting: String, CaseIterable, Identifiable {
         case .newOffersNearby: "location"
         case .savedBusinesses: "heart"
         case .voucherExpiry: "ticket"
+        case .pointsUpdates: "star.circle"
         case .followedReels: "play.rectangle"
         }
     }
 
-    /// Defaults: the two F08 reminders are on, the rest off.
+    /// Defaults: the two F08 reminders are on, the rest off (onboarding can turn them on).
     var defaultValue: Bool {
         switch self {
         case .savedBusinesses, .voucherExpiry: true
-        case .newOffersNearby, .followedReels: false
+        case .newOffersNearby, .followedReels, .pointsUpdates: false
         }
     }
 
