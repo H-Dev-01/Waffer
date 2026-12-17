@@ -50,7 +50,7 @@ struct OfferFormView: View {
 
                     // 3 Offer title
                     field("Offer title", error: error(.title)) {
-                        TextField("20% off any machboos tray", text: $draft.title)
+                        TextField("Offer title", text: $draft.title, prompt: placeholder("20% off any machboos tray"))
                             .focused($focused, equals: .title)
                             .submitLabel(.next)
                             .onSubmit { focused = .original }
@@ -85,7 +85,7 @@ struct OfferFormView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         pairLayout {
                             field("Original price (BD)", error: nil, hasError: originalPriceHasError) {
-                                TextField("6.000", text: $originalText)
+                                TextField("Original price", text: $originalText, prompt: placeholder("6.000"))
                                     .keyboardType(.decimalPad)
                                     .focused($focused, equals: .original)
                                     .onChange(of: originalText) { _, text in
@@ -95,7 +95,7 @@ struct OfferFormView: View {
                                     .accessibilityLabel("Original price in Bahraini dinars")
                             }
                             field("Offer price (BD)", error: nil, hasError: offerPriceHasError) {
-                                TextField("4.800", text: $offerText)
+                                TextField("Offer price", text: $offerText, prompt: placeholder("4.800"))
                                     .keyboardType(.decimalPad)
                                     .focused($focused, equals: .offer)
                                     .onChange(of: offerText) { _, text in
@@ -113,7 +113,8 @@ struct OfferFormView: View {
 
                     // 6 Dates – the error sits under Ends, as in the Figma frame
                     pairLayout {
-                        MerchantDateField(label: "Starts", date: $draft.startDate) { touched.insert(.dates) }
+                        MerchantDateField(label: "Starts", date: $draft.startDate, error: error(.startDate),
+                                          earliest: earliestStart) { touched.formUnion([.startDate, .dates]) }
                         MerchantDateField(label: "Ends", date: $draft.endDate, error: error(.dates),
                                           earliest: draft.startDate) { touched.insert(.dates) }
                     }
@@ -272,6 +273,13 @@ struct OfferFormView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// The first day the Starts calendar offers: today, or the day a live or pending offer already started.
+    private var earliestStart: Date {
+        let today = Calendar.current.startOfDay(for: .now)
+        guard !draft.mustStartFromToday, let saved = store.offer(id: draft.id)?.startDate else { return today }
+        return min(saved, today)
+    }
+
     // MARK: Actions
 
     private func load() {
@@ -307,9 +315,10 @@ struct OfferFormView: View {
         showErrors = true
         let problems = errors
         guard problems.isEmpty else {
-            let order: [MerchantOffer.Field] = [.title, .prices, .dates]
+            let order: [MerchantOffer.Field] = [.title, .prices, .startDate, .dates]
             if let first = order.first(where: { problems[$0] != nil }) {
-                withAnimation { proxy.scrollTo(first, anchor: .top) }
+                // Both date errors sit in the same row.
+                withAnimation { proxy.scrollTo(first == .startDate ? .dates : first, anchor: .top) }
                 AccessibilityNotification.Announcement("Check the form: \(problems[first] ?? "")").post()
             }
             return
@@ -317,6 +326,12 @@ struct OfferFormView: View {
         focused = nil
         store.saveDraft(draft)
         router.push(.offerMedia(draft.id))
+    }
+
+    /// Grey hint in an empty field, the same tone in every field as in Figma
+    /// (the system's own placeholder grey is fainter).
+    private func placeholder(_ text: String) -> Text {
+        Text(text).foregroundStyle(WafferTheme.muted)
     }
 
     static let termsPlaceholder = "One per order. Pickup only. Not with other offers."

@@ -71,7 +71,7 @@ struct MerchantDateField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(MerchantStyle.label).foregroundStyle(WafferTheme.ink)
-            Button { isPicking = true } label: {
+            Button(action: openCalendar) {
                 MerchantFieldBox(hasError: hasError || error != nil) {
                     Text(date.formatted(.dateTime.day().month(.abbreviated).year()))
                 }
@@ -102,6 +102,16 @@ struct MerchantDateField: View {
             }
             .presentationDetents([.medium, .large])
         }
+    }
+
+    /// The calendar shows a date before `earliest` as `earliest`, but doesn't save it, and tapping
+    /// that day does nothing (Ali's F05 test on #60). So it is saved when the calendar opens.
+    private func openCalendar() {
+        if let earliest {
+            let firstDay = Calendar.current.startOfDay(for: earliest)
+            if date < firstDay { date = firstDay }
+        }
+        isPicking = true
     }
 
     @ViewBuilder
