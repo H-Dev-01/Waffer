@@ -97,7 +97,7 @@ struct MerchantOffer: Identifiable, Hashable {
 
     // MARK: Validation (screen 5.2)
 
-    enum Field: Hashable { case title, prices, dates }
+    enum Field: Hashable { case title, prices, startDate, dates }
 
     /// Problems with the form, keyed by the field they appear under.
     func validationErrors(now: Date = .now) -> [Field: String] {
@@ -119,6 +119,9 @@ struct MerchantOffer: Identifiable, Hashable {
             errors[.prices] = "The offer price can't be negative."
         }
 
+        if mustStartFromToday, startDate < Calendar.current.startOfDay(for: now) {
+            errors[.startDate] = "Must be today or later."
+        }
         if endDate < startDate {
             errors[.dates] = "Must be on or after the start date."
         } else if endOfEndDate <= now {
@@ -126,6 +129,10 @@ struct MerchantOffer: Identifiable, Hashable {
         }
         return errors
     }
+
+    /// A draft or rejected offer hasn't run yet, so it can't start in the past
+    /// (Ali's F05 test on #60). A live or pending one keeps the day it started.
+    var mustStartFromToday: Bool { storedStatus == .draft || storedStatus == .rejected }
 
     func isValid(now: Date = .now) -> Bool { validationErrors(now: now).isEmpty }
 
