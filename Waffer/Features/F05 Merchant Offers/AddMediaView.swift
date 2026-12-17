@@ -271,8 +271,8 @@ struct OfferSubmittedView: View {
                     .wafferCard(padding: 12)
                 }
 
-                // 4 Back to my offers
-                Button("Back to my offers") { router.popToRoot() }
+                // 4 Back to my offers, or to My posts when the offer was started there (F13)
+                Button(router.selectedTab == .posts ? "Back to my posts" : "Back to my offers") { router.popToRoot() }
                     .buttonStyle(.wafferPrimary)
             }
             .padding(16)

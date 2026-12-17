@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "saffron-tray.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

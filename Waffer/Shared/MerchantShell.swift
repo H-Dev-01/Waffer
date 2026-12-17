@@ -7,7 +7,7 @@
 //  from Profile (customer) or the seller header (merchant).
 //
 //  Offers – F05 (Mohamed Aswad) · Rewards – F10 (Mohamed Aswad)
-//  Orders – F09 (Abbas Naser) and Posts are placeholders until merged.
+//  Posts – F13 (Mohamed Aswad) · Orders – F09 (Abbas Naser) is a placeholder until merged.
 //
 
 import SwiftUI
@@ -30,6 +30,8 @@ enum MerchantRoute: Hashable {
     // F10
     case campaignForm(UUID?)     // 10.2 – nil for a new campaign
     case campaignSummary(UUID)   // 10.3
+    // F13
+    case postInsights(UUID)      // 13.3 / 13.4
 }
 
 @Observable
@@ -83,8 +85,7 @@ struct MerchantRootView: View {
             }
             Tab("Posts", systemImage: "play.circle", value: MerchantTab.posts) {
                 NavigationStack(path: $router.postsPath) {
-                    MerchantComingSoon(title: "Posts", symbol: "play.rectangle",
-                                       message: "Reels and photo posts for your business are coming soon.")
+                    MyPostsView().merchantDestinations()
                 }
             }
             Tab("Rewards", systemImage: "gift", value: MerchantTab.rewards) {
@@ -120,6 +121,7 @@ extension View {
                 case .offerSubmitted(let id): OfferSubmittedView(offerID: id)
                 case .campaignForm(let id): CampaignFormView(campaignID: id)
                 case .campaignSummary(let id): CampaignSummaryView(campaignID: id)
+                case .postInsights(let id): PostInsightsView(postID: id)
                 }
             }
             .toolbarVisibility(.hidden, for: .tabBar)   // the seller tab bar is drawn by MerchantRootView

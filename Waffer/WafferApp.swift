@@ -17,6 +17,7 @@ struct WafferApp: App {
     @State private var merchantRouter = MerchantRouter()      // seller app
     @State private var merchantOfferStore = MerchantOfferStore() // F05
     @State private var campaignStore = CampaignStore()        // F10
+    @State private var merchantPostStore = MerchantPostStore() // F13
 
     var body: some Scene {
         WindowGroup {
@@ -31,6 +32,7 @@ struct WafferApp: App {
                 .environment(merchantRouter)
                 .environment(merchantOfferStore)
                 .environment(campaignStore)
+                .environment(merchantPostStore)
                 .onAppear {
                     // F08: keep expiry reminders in step with the saved list.
                     savedOffersStore.onChange = { items in
