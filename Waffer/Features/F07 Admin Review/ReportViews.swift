@@ -179,8 +179,9 @@ struct ReportDetailView: View {
                     Spacer()
                     Text("\(entry.count)")
                         .font(.caption.weight(.bold))
-                        .frame(width: 28, height: 28)
-                        .background(WafferTheme.beige, in: .circle)
+                        .padding(.horizontal, 8)
+                        .frame(minWidth: 28, minHeight: 28)   // grows with the text size
+                        .background(WafferTheme.beige, in: .capsule)
                         .accessibilityLabel("\(entry.count) reports")
                 }
                 .padding(12)
@@ -192,7 +193,10 @@ struct ReportDetailView: View {
     }
 
     private func actions(_ item: ReportCase) -> some View {
-        HStack(spacing: 10) {
+        // Stacked at accessibility text sizes so "Dismiss", "Warn" and "Hide" aren't split mid-word.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
+                                                  : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             Button("Dismiss") { resolve(item, .dismissed) }      // 4
                 .buttonStyle(.wafferSecondary)
             Button("Warn") { resolve(item, .warned) }            // 5
