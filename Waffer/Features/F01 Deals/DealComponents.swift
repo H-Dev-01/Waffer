@@ -109,9 +109,18 @@ struct DealCard: View {
                     .multilineTextAlignment(.leading)
                 // Side by side normally; stacked at the largest text sizes so words don't break (#91).
                 AdaptiveStack(spacing: 6) { isStacked in
-                    HStack(spacing: 6) {
-                        Label(offer.business.area.name, systemImage: "mappin.and.ellipse")
-                        if let distance { Text("· \(distance)") }
+                    // Stacked: area and distance get their own lines, so a long area name
+                    // like "Muharraq" wraps whole instead of breaking mid-word (#111).
+                    if isStacked {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(offer.business.area.name, systemImage: "mappin.and.ellipse")
+                            if let distance { Label(distance, systemImage: "location") }
+                        }
+                    } else {
+                        HStack(spacing: 6) {
+                            Label(offer.business.area.name, systemImage: "mappin.and.ellipse")
+                            if let distance { Text("· \(distance)") }
+                        }
                     }
                     if !isStacked { Spacer() }
                     Label(offer.expiryText(), systemImage: "clock")
