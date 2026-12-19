@@ -13,24 +13,25 @@ struct RewardCampaignsView: View {
     @Environment(CampaignStore.self) private var store
     @Environment(MerchantOfferStore.self) private var offers
     @Environment(MerchantRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Text("Rewards").font(.wafferHeadline(30))
-                        Spacer()
-                        // 1 New campaign
-                        Button { router.push(.campaignForm(nil)) } label: {
-                            Label("New", systemImage: "plus")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .background(WafferTheme.red, in: .capsule)
+                    // At accessibility text sizes the title and New get their own lines,
+                    // so neither splits mid-word ("Rewar-ds", "Ne-w": QA-F10 #50, bug #109).
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 10) {
+                            title
+                            newButton
                         }
-                        .accessibilityLabel("New campaign")
+                    } else {
+                        HStack {
+                            title
+                            Spacer()
+                            newButton
+                        }
                     }
                     Text("Run spin and scratch games on your live offers. You set the prize, the cap and the rules.")
                         .font(.subheadline)
@@ -65,27 +66,59 @@ struct RewardCampaignsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .animation(.default, value: store.campaigns)
     }
+
+    private var title: some View {
+        Text("Rewards").font(.wafferHeadline(30))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    // 1 New campaign
+    private var newButton: some View {
+        Button { router.push(.campaignForm(nil)) } label: {
+            Label("New", systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(WafferTheme.red, in: .capsule)
+        }
+        .accessibilityLabel("New campaign")
+    }
 }
 
 private struct CampaignCard: View {
     let campaign: RewardCampaign
     let now: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var status: CampaignStatus { campaign.status(at: now) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "gift").foregroundStyle(WafferTheme.gold)
-                Text(campaign.title).font(.subheadline.weight(.bold)).lineLimit(1)
-                Spacer()
-                CampaignStatusBadge(status: status)   // 3
+            if typeSize.isAccessibilitySize {
+                // Largest text: the whole name with the badge under it, so
+                // campaigns aren't all cut to "Spin &…" (bug #109).
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "gift").foregroundStyle(WafferTheme.gold)
+                        Text(campaign.title).font(.subheadline.weight(.bold))
+                    }
+                    CampaignStatusBadge(status: status)   // 3
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: "gift").foregroundStyle(WafferTheme.gold)
+                    Text(campaign.title).font(.subheadline.weight(.bold)).lineLimit(1)
+                    Spacer()
+                    CampaignStatusBadge(status: status)   // 3
+                }
             }
             // 4 Cap progress
             CapProgressBar(progress: campaign.progress, dimmed: status == .ended)
-            HStack {
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                          : AnyLayout(HStackLayout())) {
                 Text("Issued \(campaign.issued) / \(campaign.winnersCap)").fontWeight(.semibold)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text(trailingText)
             }
             .font(.caption)

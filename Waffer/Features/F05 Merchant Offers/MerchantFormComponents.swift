@@ -137,6 +137,9 @@ struct MerchantNumberField: View {
     var body: some View {
         TextField(title.isEmpty ? placeholder : title, text: $text, prompt: Text(placeholder))
             .keyboardType(.numberPad)
+            // The TextField's own title isn't read once the field has a value, so VoiceOver
+            // said only "100, Text field" (bug #110). Now: "Winners cap, 100, Text field".
+            .accessibilityLabel(title.isEmpty ? placeholder : title)
             .onAppear { text = value == 0 ? "" : "\(value)" }
             .onChange(of: text) { _, newText in
                 let digits = String(newText.filter(\.isNumber).prefix(6))
@@ -154,14 +157,17 @@ struct MerchantSegmented<Option: Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let title: (Option) -> String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 0) {
+        // Stacked at accessibility text sizes, so "Scratch card" isn't split mid-word.
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))) {
             ForEach(options, id: \.self) { option in
                 let isSelected = option == selection
                 Button { withAnimation(.snappy(duration: 0.2)) { selection = option } } label: {
+                    // subheadline is 15 pt at the default size and grows with Dynamic Type (bug #109).
                     Text(title(option))
-                        .font(.system(size: 15, weight: isSelected ? .semibold : .regular))
+                        .font(.subheadline.weight(isSelected ? .semibold : .regular))
                         .foregroundStyle(isSelected ? WafferTheme.ink : WafferTheme.muted)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {
