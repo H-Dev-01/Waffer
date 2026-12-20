@@ -50,24 +50,19 @@ enum BackendSeeder {
             let reference = Backend.collection(FirestorePath.businesses)
                 .document(item.business.id.uuidString)
                 .collection(FirestorePath.menu)
-                .document(seedID(group: 3, index: index))
+                .document(UUID.sample(index + 1, group: 3).uuidString)
             try batch.setData(from: MenuItemRecord(item), forDocument: reference)
             written += 1
         }
 
-        for (index, offer) in SampleData.offers.enumerated() {
-            let reference = Backend.collection(FirestorePath.offers).document(seedID(group: 2, index: index))
+        for offer in SampleData.offers {
+            let reference = Backend.collection(FirestorePath.offers).document(offer.id.uuidString)
             try batch.setData(from: OfferRecord(offer), forDocument: reference)
             written += 1
         }
 
         try await batch.commit()
         return written
-    }
-
-    /// Fixed ids for seeded documents, in the same style as `UUID.sample(_:)`.
-    private static func seedID(group: Int, index: Int) -> String {
-        String(format: "5A3B1E00-%04d-4000-8000-%012d", group, index + 1)
     }
 }
 #endif

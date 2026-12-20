@@ -44,6 +44,8 @@ enum FirestorePath {
     static let activity = "activity"
     /// businesses/{id}/menu: items the business makes (Ali F01).
     static let menu = "menu"
+    /// businesses/{id}/slots/{epochSeconds}: how many pickup orders each time has (Husain F03).
+    static let slots = "slots"
     /// reels/{id}/comments (Hasan F02).
     static let comments = "comments"
     /// campaigns/{id}/plays: game plays and winners (Mohamed F10, Abbas F04).

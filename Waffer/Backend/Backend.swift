@@ -39,7 +39,7 @@ enum Backend {
     /// for example for a demo on a phone with no internet.
     static let demoModeKey = "waffer.backend.demoMode"
 
-    static let log = Logger(subsystem: "Husain.Waffer", category: "Backend")
+    nonisolated static let log = Logger(subsystem: "Husain.Waffer", category: "Backend")
 
     /// Call once when the app starts (WafferApp.init).
     static func configure(bundle: Bundle = .main) {
@@ -87,4 +87,41 @@ enum Backend {
         log.info("Signed in anonymously.")
         return uid
     }
+}
+
+// MARK: - Live updates
+
+extension Backend {
+
+    /// Follows a Firestore query live. Each change is turned into plain values by
+    /// `transform` (run where Firestore delivers it) and handed to the `for await` loop.
+    /// The listener is removed when the loop's task ends, e.g. when a `.task` view goes away.
+    ///
+    ///     for await offers in Backend.listen(to: query, { snapshot in
+    ///         snapshot.documents.compactMap { try? $0.data(as: OfferRecord.self) }
+    ///     }) { … }
+    static func listen<Value: Sendable>(to query: Query,
+                                        _ transform: @escaping @Sendable (QuerySnapshot) -> Value) -> AsyncStream<Value> {
+        AsyncStream { continuation in
+            let registration = query.addSnapshotListener { snapshot, error in
+                if let error {
+                    Backend.log.error("Listener failed: \(error.localizedDescription, privacy: .public)")
+                    return
+                }
+                guard let snapshot else { return }
+                continuation.yield(transform(snapshot))
+            }
+            let listener = ListenerHandle(registration)
+            continuation.onTermination = { _ in listener.remove() }
+        }
+    }
+}
+
+/// Lets the stream remove its Firestore listener when it ends.
+nonisolated final class ListenerHandle: @unchecked Sendable {
+    private let registration: ListenerRegistration
+
+    init(_ registration: ListenerRegistration) { self.registration = registration }
+
+    func remove() { registration.remove() }
 }
