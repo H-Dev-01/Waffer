@@ -38,9 +38,7 @@ struct WafferApp: App {
                 }
                 .task {
                     // Until BE-1 adds real accounts, sign in anonymously so Firestore rules allow access.
-                    guard Backend.isLive else { return }
-                    do { try await Backend.ensureSignedIn() }
-                    catch { Backend.log.error("Sign-in failed: \(error.localizedDescription, privacy: .public)") }
+                    await Backend.signInIfLive()
                 }
         }
     }

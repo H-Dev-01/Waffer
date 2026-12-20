@@ -13,6 +13,7 @@
 
 #if DEBUG
 import Foundation
+import OSLog
 import FirebaseFirestore
 
 enum BackendSeeder {

@@ -62,14 +62,29 @@ enum Backend {
         isLive ? Auth.auth().currentUser?.uid : nil
     }
 
+    /// Signs in when the app is live, and logs a failure instead of throwing (used at app start).
+    static func signInIfLive() async {
+        guard isLive else { return }
+        do { try await ensureSignedIn() }
+        catch { log.error("Sign-in failed: \(error.localizedDescription, privacy: .public)") }
+    }
+
     /// Makes sure someone is signed in so Firestore rules allow reads and writes.
     /// Until BE-1 adds real accounts this signs in anonymously; after BE-1, a real
     /// signed-in account is kept and nothing changes.
+    /// Two callers at app start (the app and the seeder) share one sign-in, so only one
+    /// anonymous user is created.
+    private static var signInTask: Task<String, Error>?
+
     @discardableResult
     static func ensureSignedIn() async throws -> String {
         if let user = Auth.auth().currentUser { return user.uid }
-        let result = try await Auth.auth().signInAnonymously()
+        if let signInTask { return try await signInTask.value }
+        let task = Task { try await Auth.auth().signInAnonymously().user.uid }
+        signInTask = task
+        defer { signInTask = nil }
+        let uid = try await task.value
         log.info("Signed in anonymously.")
-        return result.user.uid
+        return uid
     }
 }
