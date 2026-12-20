@@ -40,6 +40,9 @@ struct WafferApp: App {
                     // Until BE-1 adds real accounts, sign in anonymously so Firestore rules allow access.
                     await Backend.signInIfLive()
                 }
+                // BE-4: the customer's orders, wallet and saved offers, live from Firestore.
+                .task { await orderStore.follow() }
+                .task { await savedOffersStore.follow() }
         }
     }
 }

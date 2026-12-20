@@ -194,6 +194,14 @@ struct PriceSummary: Hashable {
         voucherDiscount = min(voucher?.amount ?? 0, subtotal - offerDiscount)
     }
 
+    /// Prices as saved with an order (BE-4), so a stored order shows exactly what was charged.
+    init(subtotal: Double, offerDiscount: Double, voucherDiscount: Double, deliveryFee: Double = 0) {
+        self.subtotal = subtotal
+        self.offerDiscount = offerDiscount
+        self.voucherDiscount = voucherDiscount
+        self.deliveryFee = deliveryFee
+    }
+
     /// Prices for a basket order (F11): list prices, what today's offer took off, and the fee.
     init(lines: [OrderLine], deliveryFee: Double) {
         subtotal = lines.reduce(0) { $0 + $1.listPrice * Double($1.quantity) }
@@ -276,6 +284,9 @@ struct PickupOrder: Identifiable, Hashable {
     /// True for orders the customer placed in the app, false for the sample orders.
     /// Privacy › Download my data exports only these (AUTH, #77).
     var placedByCurrentUser = false
+    /// The customer's account (users/{uid}) once the order is saved in Firestore (BE-4).
+    /// Nil for sample orders and in demo mode.
+    var customerUID: String?
 
     static let defaultCustomerName = "Waffer customer"
 

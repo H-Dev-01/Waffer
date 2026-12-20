@@ -27,6 +27,8 @@ struct ReviewOrderView: View {
     @State private var showingVoucherPicker = false
     @State private var unavailableSlot: PickupSlot?   // drives screen 3.2
     @State private var errorMessage: String?
+    /// True while a live order is being saved, so it can't be placed twice.
+    @State private var isPlacing = false
 
     private let maxQuantity = 10
 
@@ -69,6 +71,9 @@ struct ReviewOrderView: View {
             loadSlots()
             useWalletCopyOfVoucher()
         }
+        // BE-4: live booking counts, so a time another customer just filled shows as full.
+        .task(id: offer.business.id) { await store.followSlots(for: offer.business) }
+        .onChange(of: store.bookingCounts(for: offer.business)) { loadSlots() }
         .alert("That time just filled up",
                isPresented: Binding(get: { unavailableSlot != nil },
                                     set: { if !$0 { unavailableSlot = nil } }),
@@ -295,7 +300,7 @@ struct ReviewOrderView: View {
         VStack(spacing: 12) {
             Button("Place pickup order", action: placeOrder)
                 .buttonStyle(.wafferPrimary)
-                .disabled(selectedSlot == nil)
+                .disabled(selectedSlot == nil || isPlacing)
             Text(selectedSlot == nil
                  ? "Choose a pickup time to continue."
                  : "No card needed. Pay at the door when you collect. You can cancel until the seller accepts.")
@@ -337,11 +342,19 @@ struct ReviewOrderView: View {
     }
 
     private func placeOrder() {
-        guard let slot = selectedSlot else { return }
+        guard let slot = selectedSlot, !isPlacing else { return }
+        isPlacing = true
+        Task {
+            defer { isPlacing = false }
+            await place(slot: slot)
+        }
+    }
+
+    private func place(slot: PickupSlot) async {
         do {
-            let order = try store.placeOrder(offer: offer, quantity: quantity,
-                                             slot: slot, voucher: selectedVoucher,
-                                             customerName: firstName)
+            let order = try await store.placeOrder(offer: offer, quantity: quantity,
+                                                   slot: slot, voucher: selectedVoucher,
+                                                   customerName: firstName)
             router.reset(to: [.orderPlaced(order.id)])
         } catch PlaceOrderError.slotFull {
             unavailableSlot = slot
