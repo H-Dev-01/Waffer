@@ -105,6 +105,15 @@ final class DiscoveryStore {
         offers[index].isApproved = false
     }
 
+    /// Adds or replaces an offer once an admin approves it (F05 -> F07 -> customers).
+    func publish(_ offer: Offer) {
+        if let index = offers.firstIndex(where: { $0.id == offer.id }) {
+            offers[index] = offer
+        } else {
+            offers.append(offer)
+        }
+    }
+
     // MARK: Search (1.3 – 1.5)
 
     func search(_ query: String, filters: DealFilters, from reference: CLLocation, now: Date = .now) -> SearchResults {

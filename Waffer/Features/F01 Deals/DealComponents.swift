@@ -62,7 +62,7 @@ struct CategoryPills: View {
         } label: {
             Text(title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? .white : WafferTheme.ink)
+                .foregroundStyle(isSelected ? WafferTheme.white : WafferTheme.ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
                 .background(isSelected ? WafferTheme.red : (style == .white ? WafferTheme.card : WafferTheme.beige),
@@ -86,7 +86,7 @@ struct DealCard: View {
                 .overlay(alignment: .topLeading) {
                     Text(offer.badge)
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(WafferTheme.white)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(WafferTheme.red, in: .capsule)

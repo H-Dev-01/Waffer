@@ -45,13 +45,15 @@ struct NearbyMapView: View {
             // 5 Business pins with offer badges
             ForEach(businesses) { business in
                 Annotation(business.name, coordinate: business.coordinate, anchor: .bottom) {
-                    Button { router.push(.business(business)) } label: {
+                    Button { select(business) } label: {
                         BusinessPin(business: business,
                                     badge: discovery.currentOffer(for: business)?.badge,
                                     isFocused: business.id == focusedID)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now")")
+                    .accessibilityHint("Shows its card")
+                    .accessibilityAddTraits(business.id == focusedID ? .isSelected : [])
                 }
                 .annotationTitles(.hidden)
             }
@@ -181,6 +183,17 @@ struct NearbyMapView: View {
 
     // MARK: Camera
 
+    /// A pin was tapped: bring its card into view and centre the map on it.
+    /// (The card strip's scroll position drives `focusedID`, so changing it scrolls the cards,
+    /// and `onChange(of: focusedID)` then centres the pin, the same as a swipe.)
+    private func select(_ business: Business) {
+        if focusedID == business.id {
+            centre(on: business.coordinate, span: 0.05)   // already selected: just re-centre
+        } else {
+            withAnimation(.snappy) { focusedID = business.id }
+        }
+    }
+
     /// Selects the nearest business card without moving the map. Only a swipe by
     /// the user should zoom in on a business.
     private func selectFirstCard() {
@@ -249,7 +262,7 @@ private struct BusinessPin: View {
                     .clipShape(.circle)
                 Text(badge ?? business.category.rawValue)
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(isFocused ? .white : WafferTheme.ink)
+                    .foregroundStyle(isFocused ? WafferTheme.white : WafferTheme.ink)
                     .fixedSize()
             }
             .padding(.leading, 4)
