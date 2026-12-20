@@ -44,6 +44,11 @@ final class DiscoveryStore {
     private(set) var favouriteBusinessIDs: Set<UUID>
     private(set) var recentSearches: [String]
 
+    /// Categories the customer wants first (AUTH-2 onboarding interests), set by
+    /// Privacy › Personalised offers in #77. Empty means no preference. Home doesn't
+    /// use it yet.
+    var preferredCategories: Set<BusinessCategory> = []
+
     private let defaults: UserDefaults
 
     private enum Keys {
