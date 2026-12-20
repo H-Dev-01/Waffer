@@ -156,7 +156,7 @@ struct CheckoutView: View {
                                   symbol: "banknote")
 
                     BasketTotals(subtotal: basket.subtotal, itemCount: basket.itemCount,
-                                 offerPercent: basket.offer?.discountPercent, offerDiscount: basket.offerDiscount,
+                                 offerLabel: basket.offerLabel, offerDiscount: basket.offerDiscount,
                                  fee: fulfilment == .pickup ? (label: "Pickup", amount: 0.0) : (label: "Delivery", amount: fee),
                                  totalLabel: payment == .cash ? (fulfilment == .pickup ? "Pay at pickup" : "Pay on delivery")
                                                               : "Total to pay",
@@ -312,7 +312,7 @@ struct CheckoutView: View {
             let firstName = UserDefaults.standard.string(forKey: ProfileKeys.firstName) ?? ""
             do {
                 let order = try orders.placeBasketOrder(
-                    business: business, lines: basket.orderLines, offer: basket.offer,
+                    business: business, lines: basket.orderLines, offer: basket.referenceOffer,
                     slot: orderFulfilment == .pickup ? selectedSlot : nil,
                     fulfilment: orderFulfilment,
                     deliveryAddress: orderFulfilment == .delivery ? trimmedAddress : nil,
@@ -498,7 +498,7 @@ struct BasketOrderPlacedView: View {
                             DetailRow(label: order.fulfilment == .pickup ? "Pay in cash at pickup" : "Pay in cash on delivery",
                                       value: order.price.total.bd)
                         }
-                        DetailRow(label: "Points on collection", value: "+\(order.price.points)", valueColor: WafferTheme.green)
+                        DetailRow(label: order.pointsLabel, value: "+\(order.price.points)", valueColor: WafferTheme.green)
                     }
                     .font(.subheadline)
                     .wafferCard()

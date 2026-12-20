@@ -22,10 +22,11 @@ struct AddToBasketSheet: View {
     @State private var quantity = 1
     @State private var confirmingReplace = false
 
-    private var offer: Offer? { discovery.currentOffer(for: item.business) }
+    /// This item's live offer (#89), not just the business's first-ending one.
+    private var offer: Offer? { discovery.offer(for: item) }
 
     private var unitPrice: Double {
-        guard let offer, offer.itemName.localizedCaseInsensitiveCompare(item.name) == .orderedSame else { return item.price }
+        guard BasketStore.offer(offer, isFor: item), let offer else { return item.price }
         return item.price * Double(100 - offer.discountPercent) / 100
     }
 
@@ -110,11 +111,15 @@ struct BasketBar: View {
                 Label("View basket", systemImage: "basket").fontWeight(.semibold)
                 if !typeSize.isAccessibilitySize { Spacer() }
                 Text(basket.total.bd).fontWeight(.bold)
+                // A capsule grows with the number at large text sizes; a single digit at
+                // normal size is still a 24 pt circle.
                 Text("\(basket.itemCount)")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(WafferTheme.red)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
                     .frame(minWidth: 24, minHeight: 24)
-                    .background(Color.white, in: .circle)
+                    .background(Color.white, in: .capsule)
                     .contentTransition(.numericText())
             }
             .foregroundStyle(.white)
@@ -199,7 +204,7 @@ struct BasketView: View {
                 .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
 
                 BasketTotals(subtotal: basket.subtotal, itemCount: basket.itemCount,
-                             offerPercent: basket.offer?.discountPercent, offerDiscount: basket.offerDiscount,
+                             offerLabel: basket.offerLabel, offerDiscount: basket.offerDiscount,
                              fee: nil, totalLabel: "Total", total: basket.total)
 
                 Text("Choose pickup or delivery and how to pay on the next step.")
@@ -250,7 +255,7 @@ private struct BasketLineRow: View {
 
     var body: some View {
         let item = line.item
-        let unit = basket.unitPrice(item)
+        let unit = basket.unitPrice(line)
         // Picture, details and controls in a row, or stacked at large text sizes.
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
@@ -260,18 +265,25 @@ private struct BasketLineRow: View {
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.subheadline.weight(.semibold))
-                Text(basket.offerApplies(to: item) || line.quantity == 1 ? shortDetails(item) : "\(item.price.bd) each")
+                Text(basket.liveOffer(for: line) != nil || line.quantity == 1 ? shortDetails(item) : "\(item.price.bd) each")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                HStack(spacing: 6) {
-                    Text((unit * Double(line.quantity)).bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
-                    if unit < item.price {
-                        Text((item.price * Double(line.quantity)).bd)
-                            .font(.caption)
-                            .strikethrough()
-                            .foregroundStyle(WafferTheme.muted)
+                // The price never breaks inside "BD 2.000": side by side, or the old price
+                // under the new one when there's no room (Mohamed's F11 test).
+                let price = Text((unit * Double(line.quantity)).bd)
+                    .font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
+                    .lineLimit(1).fixedSize()
+                let oldPrice = Text((item.price * Double(line.quantity)).bd)
+                    .font(.caption).strikethrough().foregroundStyle(WafferTheme.muted)
+                    .lineLimit(1).fixedSize()
+                if unit < item.price {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { price; oldPrice }
+                        VStack(alignment: .leading, spacing: 0) { price; oldPrice }
                     }
+                } else {
+                    price
                 }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 6) }
@@ -306,7 +318,8 @@ private struct BasketLineRow: View {
 struct BasketTotals: View {
     let subtotal: Double
     let itemCount: Int
-    let offerPercent: Int?
+    /// "Today's offer (10% off)", or "Today's offers (2)" when items have different offers.
+    let offerLabel: String
     let offerDiscount: Double
     /// Pickup ("Free") or delivery fee; nil hides the row.
     let fee: (label: String, amount: Double)?
@@ -317,7 +330,7 @@ struct BasketTotals: View {
         VStack(spacing: 8) {
             DetailRow(label: "Subtotal (\(itemCount) \(itemCount == 1 ? "item" : "items"))", value: subtotal.bd)
             if offerDiscount > 0 {
-                DetailRow(label: "Today's offer (\(offerPercent ?? 0)% off)", value: "− " + offerDiscount.bd,
+                DetailRow(label: offerLabel, value: "− " + offerDiscount.bd,
                           valueColor: WafferTheme.green)
             }
             if let fee {
