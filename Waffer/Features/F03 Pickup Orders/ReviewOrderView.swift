@@ -108,7 +108,7 @@ struct ReviewOrderView: View {
             OfferThumbnail(symbol: offer.symbol, size: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text(offer.itemName).font(.headline)
-                Text("\(offer.business.name) · \(offer.discountPercent)% off")
+                Text("\(offer.business.name) · \(offerShortLabel)")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
                 priceLine
             }
@@ -149,6 +149,21 @@ struct ReviewOrderView: View {
         } else {
             prices.fixedSize()
         }
+    }
+
+    /// True when the offer is a plain "x% off". Offers with their own badge ("FREE", "1+1",
+    /// "2 FOR 5") still take their price off as a percent, but say it in their own words.
+    private var isPercentOffer: Bool { offer.badge == "\(offer.discountPercent)% OFF" }
+
+    /// Under the item name: "10% off", or the badge the business page shows ("FREE").
+    private var offerShortLabel: String {
+        isPercentOffer ? "\(offer.discountPercent)% off" : offer.badge
+    }
+
+    /// In the price summary: "10% off", or the offer itself ("Free karak with any breakfast
+    /// tray"), so it matches the offer card the customer tapped on the business page.
+    private var offerSummaryLabel: String {
+        isPercentOffer ? "\(offer.discountPercent)% off" : offer.title
     }
 
     // MARK: 3–4 Pickup time slots
@@ -262,7 +277,7 @@ struct ReviewOrderView: View {
         VStack(spacing: 10) {
             DetailRow(label: "Subtotal", value: price.subtotal.bd)
             if price.offerDiscount > 0 {
-                DetailRow(label: "Today's offer (\(offer.discountPercent)% off)",
+                DetailRow(label: "Today's offer (\(offerSummaryLabel))",
                           value: "− " + price.offerDiscount.bd, valueColor: WafferTheme.green)
             }
             DetailRow(label: "Voucher",
@@ -532,4 +547,25 @@ enum Directions {
     .environment(OrderStore())
     .environment(AppRouter())
     .dynamicTypeSize(.accessibility3)
+}
+
+#Preview("Seller's exact price, 7.000 → 5.000") {
+    // A seller offer whose percent is rounded (29%): Pay at pickup must be BD 5.000, not 4.970.
+    let offer = Offer(title: "Mathrooba pot for BD 5", itemName: "Mathrooba pot",
+                      business: SampleData.ummAli, originalPrice: 7.000, discountPercent: 29,
+                      endsAt: .now.addingTimeInterval(3 * 86_400), exactOfferPrice: 5.000)
+    return NavigationStack {
+        ReviewOrderView(offer: offer)
+    }
+    .environment(OrderStore())
+    .environment(AppRouter())
+}
+
+#Preview("Offer with its own badge (FREE)") {
+    // "Free karak with any breakfast tray": the summary names the offer, not "10% off".
+    NavigationStack {
+        ReviewOrderView(offer: SampleData.karakBreakfast)
+    }
+    .environment(OrderStore())
+    .environment(AppRouter())
 }

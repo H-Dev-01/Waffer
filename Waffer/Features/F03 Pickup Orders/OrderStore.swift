@@ -28,6 +28,10 @@ enum PlaceOrderError: LocalizedError, Equatable {
     case voucherUnavailable
     /// The voucher can't be used on this order: expired, another business or below its minimum.
     case voucherNotApplicable(VoucherIssue)
+    /// A basket order (F11) with no items.
+    case emptyBasket
+    /// A delivery order (F11) without an address.
+    case deliveryAddressMissing
 
     var errorDescription: String? {
         switch self {
@@ -37,6 +41,8 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .offerExpired: "Offer ended"
         case .voucherUnavailable: "Voucher unavailable"
         case .voucherNotApplicable: "Voucher can't be used"
+        case .emptyBasket: "Your basket is empty"
+        case .deliveryAddressMissing: "Add a delivery address"
         }
     }
 
@@ -48,6 +54,8 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .offerExpired: "This offer has ended, so it can't be ordered any more."
         case .voucherUnavailable: "This voucher is no longer in your wallet. Remove it or choose another one."
         case .voucherNotApplicable(let issue): "\(issue.message) Remove it or choose another one."
+        case .emptyBasket: "Add at least one item before checking out."
+        case .deliveryAddressMissing: "Enter the address the order should be delivered to."
         }
     }
 }
@@ -101,8 +109,9 @@ final class OrderStore {
             // The seller's own times: a slot is full once it has as many orders as the seller
             // allows. Collected orders still count; only rejected or cancelled ones free a place.
             return schedule.times.map { time in
+                // Only pickup orders take a pickup place; a delivery at the same time doesn't.
                 let booked = orders.filter {
-                    $0.business.id == business.id && $0.pickupTime == time
+                    $0.business.id == business.id && $0.pickupTime == time && $0.fulfilment == .pickup
                         && $0.status != .rejected && $0.status != .cancelled
                 }.count
                 let isFull = booked >= schedule.maxOrdersPerSlot || fullSlots[business.id]?.contains(time) == true
@@ -124,7 +133,8 @@ final class OrderStore {
     /// Demo slots for a business without pickup settings: four slots, 30 minutes apart,
     /// from the next whole hour. The list moves forward when the hour
     /// changes: at 6:55 it is 7:00–8:30, at 7:01 it is 8:00–9:30. `bookableSlot(_:for:now:)`
-    /// therefore also accepts a slot from the previous hour's list while it is still ahead.
+    /// therefore also accepts a slot from the previous hour's list while it is still ahead,
+    /// when the current list no longer has it.
     static func upcomingSlotTimes(now: Date = .now, calendar: Calendar = .current) -> [Date] {
         let start = calendar.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(3600)
         return (0..<4).map { start.addingTimeInterval(Double($0) * 30 * 60) }
@@ -135,14 +145,22 @@ final class OrderStore {
     /// the previous hour's list. A slot picked at 6:55 for 7:30 is still bookable at 7:01,
     /// even though the list has moved on to 8:00–9:30 (re-review fix).
     func bookableSlot(_ slot: PickupSlot, for offer: Offer, now: Date = .now) -> PickupSlot? {
-        guard slot.time > now, slot.time < offer.endsAt else { return nil }
-        let matches = [now, now.addingTimeInterval(-3600)].compactMap { window in
-            slots(for: offer, now: window).first { $0.time == slot.time }
+        bookableSlot(slot, for: offer.business, before: offer.endsAt, now: now)
+    }
+
+    /// The same check for a business, used by basket orders (F11), which aren't tied to
+    /// one offer's end time.
+    func bookableSlot(_ slot: PickupSlot, for business: Business, before end: Date = .distantFuture,
+                      now: Date = .now) -> PickupSlot? {
+        guard slot.time > now, slot.time < end else { return nil }
+        // The current list decides whether a time is full. The previous hour's list is only
+        // a fallback for a time picked just before the hour changed. Checking both lists made
+        // the 2nd demo time look full, because it is the 4th (always full) time in the
+        // previous hour's list (Mohamed's test on #52 and #84).
+        if let current = slots(for: business, now: now).first(where: { $0.time == slot.time }) {
+            return current
         }
-        guard var match = matches.first else { return nil }
-        // Full in either list means full: a slot doesn't free up because the hour changed.
-        match.isFull = matches.contains { $0.isFull }
-        return match
+        return slots(for: business, now: now.addingTimeInterval(-3600)).first { $0.time == slot.time }
     }
 
     // MARK: Actions
@@ -188,11 +206,91 @@ final class OrderStore {
             customerName: customerName.trimmingCharacters(in: .whitespaces).isEmpty
                 ? PickupOrder.defaultCustomerName : customerName,
             status: .placed,
-            statusUpdatedAt: now)
+            statusUpdatedAt: now,
+            placedByCurrentUser: true)
 
         if let walletVoucher { vouchers.removeAll { $0.id == walletVoucher.id } }
         orders.insert(order, at: 0)
         return order
+    }
+
+    /// Places a basket order from F11 checkout (Hussain Mohammed). The lines already carry the
+    /// prices after today's offer; `offer` is that offer, if one applies. Pickup orders re-check
+    /// the slot like `placeOrder`. Delivery orders need an address and get the time of the slot
+    /// passed in, or one hour from now. Vouchers aren't used on basket orders yet.
+    @discardableResult
+    func placeBasketOrder(business: Business, lines: [OrderLine], offer: Offer?, slot: PickupSlot?,
+                          fulfilment: OrderFulfilment, deliveryAddress: String? = nil,
+                          deliveryFee: Double = 0, payment: PaymentMethod,
+                          customerName: String = PickupOrder.defaultCustomerName,
+                          now: Date = .now) throws -> PickupOrder {
+        // Line prices are taken as passed in by the basket (F11). Unlike vouchers, the store
+        // doesn't re-check them against the menu; that moves to the backend later.
+        // A line set to 0 is left out, and a basket with nothing left is empty.
+        let basket = lines.filter { $0.quantity > 0 }
+        guard !basket.isEmpty else { throw PlaceOrderError.emptyBasket }
+        let time: Date
+        let address: String?
+        switch fulfilment {
+        case .pickup:
+            guard let slot, let current = bookableSlot(slot, for: business, now: now) else {
+                throw PlaceOrderError.slotExpired
+            }
+            guard !current.isFull else { throw PlaceOrderError.slotFull }
+            time = current.time
+            address = nil
+        case .delivery:
+            let trimmed = deliveryAddress?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !trimmed.isEmpty else { throw PlaceOrderError.deliveryAddressMissing }
+            // A chosen delivery time must still be ahead; without one, about an hour from now.
+            if let slot {
+                guard slot.time > now else { throw PlaceOrderError.slotExpired }
+                time = slot.time
+            } else {
+                time = now.addingTimeInterval(3600)
+            }
+            address = trimmed
+        }
+
+        let order = PickupOrder(
+            id: UUID(),
+            number: nextOrderNumber(),
+            pickupCode: String(format: "%04d", Int.random(in: 0...9999)),
+            offer: Self.referenceOffer(for: business, lines: basket, todaysOffer: offer, now: now),
+            quantity: basket.reduce(0) { $0 + $1.quantity },
+            pickupTime: time,
+            voucher: nil,
+            price: PriceSummary(lines: basket, deliveryFee: fulfilment == .delivery ? deliveryFee : 0),
+            placedAt: now,
+            customerName: customerName.trimmingCharacters(in: .whitespaces).isEmpty
+                ? PickupOrder.defaultCustomerName : customerName,
+            status: .placed,
+            statusUpdatedAt: now,
+            lines: basket,
+            fulfilment: fulfilment,
+            deliveryAddress: address,
+            payment: payment,
+            placedByCurrentUser: true)
+
+        orders.insert(order, at: 0)
+        return order
+    }
+
+    /// The order number the next order will get, shown on the BenefitPay screen (F11)
+    /// before the order is placed.
+    var previewNextOrderNumber: String { "W-\(lastOrderNumber + 1)" }
+
+    /// Every order has an `offer` (F09 and the order screens read its business and photo).
+    /// A basket order uses today's offer when it is still running for this business;
+    /// otherwise a reference offer for the business with no discount.
+    private static func referenceOffer(for business: Business, lines: [OrderLine],
+                                       todaysOffer: Offer?, now: Date) -> Offer {
+        if let todaysOffer, todaysOffer.business.id == business.id, !todaysOffer.isExpired(at: now) {
+            return todaysOffer
+        }
+        return Offer(title: "Basket order", itemName: lines[0].name, business: business,
+                     originalPrice: lines[0].listPrice, discountPercent: 0,
+                     endsAt: .distantFuture, symbol: lines[0].symbol)
     }
 
     /// Customer cancels before the seller accepts. The voucher goes back to the wallet.
@@ -217,9 +315,9 @@ final class OrderStore {
         return true
     }
 
-    /// Called by the seller with a reason (F09, screen 9.3). Nothing is charged
-    /// and the voucher returns to the wallet (screen 3.6). Only a placed or accepted
-    /// order can be rejected.
+    /// Called by the seller with a reason (F09, screen 9.3). A cash order was never charged,
+    /// a BenefitPay order is refunded, and the voucher returns to the wallet (screen 3.6).
+    /// Only a placed or accepted order can be rejected.
     @discardableResult
     func reject(orderID: UUID, reason: String) -> Bool {
         guard let index = orders.firstIndex(where: { $0.id == orderID }),

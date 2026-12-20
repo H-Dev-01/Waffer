@@ -28,7 +28,8 @@ enum SavedOfferSort: String, CaseIterable, Identifiable {
 final class SavedOffersStore {
     private(set) var items: [SavedOffer] = []
 
-    /// The last removal, kept so it can be undone from the toast (screen 8.1, element 8).
+    /// Offers removed while the undo toast is showing, so they can be put back together
+    /// (screen 8.1, element 8). Cleared when the toast goes away.
     private(set) var lastRemoved: [SavedOffer] = []
 
     /// Called whenever the saved list changes, so expiry reminders can be rescheduled.
@@ -70,21 +71,30 @@ final class SavedOffersStore {
         guard !isSaved(offer) else { return }
         items.append(SavedOffer(offer: offer, savedAt: .now))
         onChange?(items)
+        // The first save is when a reminder starts to matter, so ask for permission then
+        // (only once, and only while the reminder is on). Once allowed, schedule again so
+        // this offer's reminder isn't skipped (F08 test on #52, point 1).
+        guard ReminderSetting.savedBusinesses.isOn else { return }
+        Task {
+            if await ExpiryReminderScheduler.requestPermissionIfNeeded() { onChange?(items) }
+        }
     }
 
     func toggle(_ offer: Offer) {
-        if isSaved(offer) { remove(ids: [offer.id]) } else { save(offer) }
+        // Unsaving from an offer page or reel has no undo toast, so it isn't kept for UNDO.
+        if isSaved(offer) { remove(ids: [offer.id], undoable: false) } else { save(offer) }
     }
 
-    func remove(ids: Set<UUID>) {
+    func remove(ids: Set<UUID>, undoable: Bool = true) {
         let removed = items.filter { ids.contains($0.id) }
         guard !removed.isEmpty else { return }
         items.removeAll { ids.contains($0.id) }
-        lastRemoved = removed
+        // A second removal while the toast shows adds to it, so UNDO puts back both.
+        if undoable { lastRemoved += removed }
         onChange?(items)
     }
 
-    /// Puts back the offers removed last time.
+    /// Puts back the offers removed while the toast was showing.
     func undoRemove() {
         let restore = lastRemoved.filter { saved in !items.contains { $0.id == saved.id } }
         items.append(contentsOf: restore)

@@ -58,7 +58,7 @@ struct OrderPlacedView: View {
                 .frame(width: 72, height: 72)
                 .background(WafferTheme.red, in: .circle)
                 .accessibilityHidden(true)
-            Text("Order placed").font(.wafferHeadline())
+            Text("Order placed").wafferHeadlineFont()
             Text("Order #\(order.number) was sent to \(order.business.name). We'll tell you when they accept it.")
                 .font(.subheadline)
                 .foregroundStyle(WafferTheme.muted)
@@ -69,12 +69,12 @@ struct OrderPlacedView: View {
     // 3 Pickup code
     private func pickupCode(_ order: PickupOrder) -> some View {
         VStack(spacing: 8) {
-            Text("Your pickup code").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.gold)
+            Text(order.isDelivery ? "Your delivery code" : "Your pickup code").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.gold)
             Text(order.pickupCode.map(String.init).joined(separator: " "))
-                .font(.wafferNumber(40))
+                .wafferNumberFont(40)
                 .foregroundStyle(WafferTheme.ink)
-                .accessibilityLabel("Pickup code \(order.pickupCode.map(String.init).joined(separator: " "))")
-            Text("Show this code when you collect").font(.caption).foregroundStyle(WafferTheme.ink.opacity(0.7))
+                .accessibilityLabel("\(order.isDelivery ? "Delivery" : "Pickup") code \(order.pickupCode.map(String.init).joined(separator: " "))")
+            Text(order.isDelivery ? "Give this code to the driver" : "Show this code when you collect").font(.caption).foregroundStyle(WafferTheme.ink.opacity(0.7))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 22)
@@ -85,18 +85,37 @@ struct OrderPlacedView: View {
     private func summary(_ order: PickupOrder) -> some View {
         VStack(spacing: 10) {
             DetailRow(label: "Status", value: order.status.rawValue, valueColor: order.status.badgeForeground)
-            DetailRow(label: "Pickup", value: order.friendlyPickupTime)
-            DetailRow(label: "Pay at pickup", value: order.price.total.bd)
-            DetailRow(label: "Points on collection", value: "+\(order.price.points)", valueColor: WafferTheme.green)
+            if order.isBasketOrder {
+                DetailRow(label: order.itemsLabel, value: order.itemLine)
+            }
+            DetailRow(label: order.fulfilmentLabel, value: order.friendlyPickupTime)
+            DetailRow(label: order.paymentLabel, value: order.price.total.bd,
+                      valueColor: order.isPaid ? WafferTheme.green : WafferTheme.ink)
+            DetailRow(label: order.pointsLabel, value: "+\(order.price.points)", valueColor: WafferTheme.green)
         }
         .wafferCard()
     }
 }
 
-#Preview {
+#Preview("Offer order") {
     let store = OrderStore()
     let order = try! store.placeOrder(offer: SampleData.machboos, quantity: 1,
                                       slot: store.slots(for: SampleData.ummAli)[0], voucher: nil)
+    return NavigationStack {
+        OrderPlacedView(orderID: order.id)
+    }
+    .environment(store)
+    .environment(AppRouter())
+}
+
+#Preview("Basket order, delivery, paid (F11)") {
+    let store = OrderStore()
+    let order = try! store.placeBasketOrder(
+        business: SampleData.ummAli,
+        lines: [OrderLine(itemID: UUID(), name: "Machboos tray", symbol: "fork.knife", quantity: 2, listPrice: 6, unitPrice: 4.8),
+                OrderLine(itemID: UUID(), name: "Luqaimat (12 pcs)", quantity: 1, listPrice: 1.5)],
+        offer: SampleData.machboos, slot: nil, fulfilment: .delivery,
+        deliveryAddress: "Flat 4, Building 210, Road 3803, Block 338, Adliya", deliveryFee: 1, payment: .benefitPay)
     return NavigationStack {
         OrderPlacedView(orderID: order.id)
     }
