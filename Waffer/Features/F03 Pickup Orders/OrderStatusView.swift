@@ -62,7 +62,7 @@ struct OrderStatusView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(order.isDelivery ? "Delivery code" : "Pickup code").font(.subheadline).foregroundStyle(WafferTheme.muted)
                 Text(order.pickupCode)
-                    .font(.wafferNumber(36))
+                    .wafferNumberFont(36)
                     .kerning(3)
                 Text(order.isDelivery ? "Give this code to the driver when your order arrives."
                                        : "The seller enters this code to hand over your order.")

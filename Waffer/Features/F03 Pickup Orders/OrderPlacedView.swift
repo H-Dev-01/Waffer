@@ -58,7 +58,7 @@ struct OrderPlacedView: View {
                 .frame(width: 72, height: 72)
                 .background(WafferTheme.red, in: .circle)
                 .accessibilityHidden(true)
-            Text("Order placed").font(.wafferHeadline())
+            Text("Order placed").wafferHeadlineFont()
             Text("Order #\(order.number) was sent to \(order.business.name). We'll tell you when they accept it.")
                 .font(.subheadline)
                 .foregroundStyle(WafferTheme.muted)
@@ -71,7 +71,7 @@ struct OrderPlacedView: View {
         VStack(spacing: 8) {
             Text(order.isDelivery ? "Your delivery code" : "Your pickup code").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.gold)
             Text(order.pickupCode.map(String.init).joined(separator: " "))
-                .font(.wafferNumber(40))
+                .wafferNumberFont(40)
                 .foregroundStyle(WafferTheme.ink)
                 .accessibilityLabel("\(order.isDelivery ? "Delivery" : "Pickup") code \(order.pickupCode.map(String.init).joined(separator: " "))")
             Text(order.isDelivery ? "Give this code to the driver" : "Show this code when you collect").font(.caption).foregroundStyle(WafferTheme.ink.opacity(0.7))
