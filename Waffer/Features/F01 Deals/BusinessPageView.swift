@@ -117,7 +117,7 @@ struct BusinessPageView: View {
 
             // 3 Name and rating
             VStack(alignment: .leading, spacing: 6) {
-                Text(business.name).font(.wafferHeadline(30)).foregroundStyle(WafferTheme.ink)
+                Text(business.name).wafferHeadlineFont(30).foregroundStyle(WafferTheme.ink)
                 Text("By \(business.owner) · since \(String(business.sinceYear))")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
                 // Stacked at the largest text sizes so the line doesn't break letter by letter (#91).
