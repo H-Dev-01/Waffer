@@ -10,8 +10,9 @@
 //  Rules for every screen:
 //  • Use WafferTheme colours, never .white / .black / Color(hex:) for
 //    surfaces or text. Cards and sheets use WafferTheme.card.
-//  • Use Font.waffer(_:) or the system text styles so text grows with
-//    the user's text size.
+//  • Use .wafferFont(_:) (or .wafferHeadlineFont / .wafferNumberFont) or
+//    the system text styles, so text grows and shrinks with the user's
+//    text size, also when it is changed while the app is open.
 //
 
 import SwiftUI
@@ -108,35 +109,98 @@ enum WafferTextStyle {
     }
 }
 
+// Until the Inter and Fraunces files are in the project, the system fallback is a UIFont
+// scaled to one text size. SwiftUI keeps that exact size until the view is drawn again, so
+// a text-size change made while the app is open left some text (all Waffer buttons, for
+// example) at the old size. The view modifiers below read the text size from the
+// environment, so SwiftUI redraws the text at the new size straight away.
+
 extension Font {
-    /// A Figma text style, e.g. `.font(.waffer(.h2))`.
+    /// A Figma text style at the current text size. Prefer `.wafferFont(.h2)` in views:
+    /// it also follows text-size changes made while the app is open.
     static func waffer(_ style: WafferTextStyle) -> Font {
-        let spec = style.spec
-        return scaled(fontName: spec.font, size: spec.size, weight: spec.weight,
-                      serif: spec.serif, relativeTo: spec.relativeTo)
+        waffer(style, traits: nil)
     }
 
     /// Serif headline for success and empty states ("Order placed"); Figma Display/H1 is 27 pt.
+    /// Prefer `.wafferHeadlineFont(_:)` in views.
     static func wafferHeadline(_ size: CGFloat = 27) -> Font {
-        scaled(fontName: "Fraunces-Bold", size: size, weight: .bold, serif: true, relativeTo: .title1)
+        wafferHeadline(size, traits: nil)
     }
 
     /// A number that should stand out (pickup codes, balances) and still grows with text size.
+    /// Prefer `.wafferNumberFont(_:weight:)` in views.
     static func wafferNumber(_ size: CGFloat, weight: UIFont.Weight = .heavy) -> Font {
+        wafferNumber(size, weight: weight, traits: nil)
+    }
+
+    fileprivate static func waffer(_ style: WafferTextStyle, traits: UITraitCollection?) -> Font {
+        let spec = style.spec
+        return scaled(fontName: spec.font, size: spec.size, weight: spec.weight,
+                      serif: spec.serif, relativeTo: spec.relativeTo, traits: traits)
+    }
+
+    fileprivate static func wafferHeadline(_ size: CGFloat, traits: UITraitCollection?) -> Font {
+        scaled(fontName: "Fraunces-Bold", size: size, weight: .bold, serif: true,
+               relativeTo: .title1, traits: traits)
+    }
+
+    fileprivate static func wafferNumber(_ size: CGFloat, weight: UIFont.Weight,
+                                         traits: UITraitCollection?) -> Font {
         let base = UIFont.systemFont(ofSize: size, weight: weight)
         let rounded = base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? base
-        return Font(UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: rounded))
+        return Font(UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: rounded, compatibleWith: traits))
     }
 
     private static func scaled(fontName: String, size: CGFloat, weight: UIFont.Weight,
-                               serif: Bool, relativeTo textStyle: UIFont.TextStyle) -> Font {
+                               serif: Bool, relativeTo textStyle: UIFont.TextStyle,
+                               traits: UITraitCollection?) -> Font {
         if UIFont(name: fontName, size: size) != nil {
             return .custom(fontName, size: size, relativeTo: Font.TextStyle(textStyle))
         }
         let system = UIFont.systemFont(ofSize: size, weight: weight)
         let base = serif ? (system.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? system)
                          : system
-        return Font(UIFontMetrics(forTextStyle: textStyle).scaledFont(for: base))
+        return Font(UIFontMetrics(forTextStyle: textStyle).scaledFont(for: base, compatibleWith: traits))
+    }
+}
+
+/// Which Waffer font a view uses; resolved at the text size in the environment.
+private enum WafferFontKind: Equatable {
+    case style(WafferTextStyle)
+    case headline(CGFloat)
+    case number(CGFloat, UIFont.Weight)
+}
+
+private struct WafferFontModifier: ViewModifier {
+    let kind: WafferFontKind
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
+        let font: Font = switch kind {
+        case .style(let style): .waffer(style, traits: traits)
+        case .headline(let size): .wafferHeadline(size, traits: traits)
+        case .number(let size, let weight): .wafferNumber(size, weight: weight, traits: traits)
+        }
+        return content.font(font)
+    }
+}
+
+extension View {
+    /// A Figma text style that follows the user's text size, e.g. `.wafferFont(.h2)`.
+    func wafferFont(_ style: WafferTextStyle) -> some View {
+        modifier(WafferFontModifier(kind: .style(style)))
+    }
+
+    /// Serif headline for success and empty states; Figma Display/H1 is 27 pt.
+    func wafferHeadlineFont(_ size: CGFloat = 27) -> some View {
+        modifier(WafferFontModifier(kind: .headline(size)))
+    }
+
+    /// A number that should stand out (pickup codes, balances).
+    func wafferNumberFont(_ size: CGFloat, weight: UIFont.Weight = .heavy) -> some View {
+        modifier(WafferFontModifier(kind: .number(size, weight)))
     }
 }
 
@@ -172,7 +236,7 @@ extension View {
 
     /// Small uppercase section heading ("PICKUP TIME · TODAY").
     func sectionLabel() -> some View {
-        font(.waffer(.captionStrong))
+        wafferFont(.captionStrong)
             .foregroundStyle(WafferTheme.muted)
             .textCase(.uppercase)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -251,7 +315,7 @@ struct WafferButtonBody: View {
 
     var body: some View {
         configuration.label
-            .font(.waffer(.button))
+            .wafferFont(.button)
             .foregroundStyle(isEnabled ? kind.foreground : WafferTheme.muted)
             .frame(maxWidth: .infinity, minHeight: 48)
             .padding(.horizontal, 18)
@@ -329,7 +393,7 @@ struct Pill: View {
 
     var body: some View {
         Text(text)
-            .font(.waffer(.captionStrong))
+            .wafferFont(.captionStrong)
             .foregroundStyle(foreground)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
@@ -346,7 +410,7 @@ struct ChoicePill: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.waffer(.body))
+                .wafferFont(.body)
                 .foregroundStyle(isOn ? WafferTheme.white : WafferTheme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
@@ -396,7 +460,7 @@ struct WafferEmptyState: View {
                 .background(WafferTheme.redSoft, in: .circle)
                 .accessibilityHidden(true)
             Text(title)
-                .font(.wafferHeadline(24))
+                .wafferHeadlineFont(24)
                 .foregroundStyle(WafferTheme.ink)
                 .multilineTextAlignment(.center)
             Text(message)
