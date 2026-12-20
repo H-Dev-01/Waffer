@@ -13,6 +13,7 @@ struct MyOffersView: View {
     @Environment(MerchantOfferStore.self) private var store
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(MerchantRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var filter: MerchantOfferStatus?
     @State private var rejecting: MerchantOffer?
@@ -25,9 +26,12 @@ struct MyOffersView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     SellerHeader(business: store.business)          // 1
 
-                    HStack {
+                    // Title and New on their own lines at accessibility text sizes, so "New"
+                    // isn't split into "Ne-w" (same fix as F10's Rewards list, bug #109).
+                    (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                                  : AnyLayout(HStackLayout())) {
                         Text("My offers").font(.wafferHeadline(30))
-                        Spacer()
+                        if !typeSize.isAccessibilitySize { Spacer() }
                         Button { router.push(.offerForm(nil)) } label: {   // 2
                             Label("New", systemImage: "plus")
                                 .font(.subheadline.weight(.semibold))

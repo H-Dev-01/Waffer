@@ -30,17 +30,36 @@ struct CampaignSummaryView: View {
         }
     }
 
+    /// One rules row. At accessibility text sizes the label goes above the value, so
+    /// "Rewards valid until" isn't split and "Minimum order" doesn't run into the value
+    /// (bug #109). A local row, because the shared DetailRow is used by many screens.
+    @ViewBuilder
+    private func rule(_ label: String, _ value: String) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).foregroundStyle(WafferTheme.muted)
+                Text(value).fontWeight(.semibold).foregroundStyle(WafferTheme.ink)
+            }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        } else {
+            DetailRow(label: label, value: value)
+        }
+    }
+
     private func content(_ campaign: RewardCampaign) -> some View {
         let status = campaign.status()
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 // 3 Status and linked offer
-                HStack(spacing: 8) {
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                              : AnyLayout(HStackLayout(spacing: 8))) {
                     CampaignStatusBadge(status: status)
                     Text("\(campaign.linkedOfferTitle) · ends \(campaign.validUntil.formatted(.dateTime.day().month(.abbreviated)))")
                         .font(.subheadline)
                         .foregroundStyle(WafferTheme.muted)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
 
                 // 4 Counters (stacked at accessibility text sizes so "Issued" isn't split)
@@ -76,17 +95,19 @@ struct CampaignSummaryView: View {
 
                 // 6 Rules summary (read-only)
                 VStack(spacing: 10) {
-                    DetailRow(label: "Prizes", value: campaign.prizeLadderText)
-                    DetailRow(label: "Plays", value: "\(campaign.playsPerUserPerDay) per user per day")
-                    DetailRow(label: "Minimum order", value: campaign.minimumOrder.bd)
-                    DetailRow(label: "Rewards valid until",
-                              value: campaign.validUntil.formatted(.dateTime.day().month(.abbreviated).year()))
+                    rule("Prizes", campaign.prizeLadderText)
+                    rule("Plays", "\(campaign.playsPerUserPerDay) per user per day")
+                    rule("Minimum order", campaign.minimumOrder.bd)
+                    rule("Rewards valid until",
+                         campaign.validUntil.formatted(.dateTime.day().month(.abbreviated).year()))
                 }
                 .wafferCard()
 
                 // 7–8 Pause and End
                 if status != .ended {
-                    HStack(spacing: 12) {
+                    // Stacked at accessibility text sizes, so "End campaign" isn't split mid-word.
+                    (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12))
+                                                  : AnyLayout(HStackLayout(spacing: 12))) {
                         Button(status == .paused ? "Resume" : "Pause") {
                             store.togglePause(id: campaign.id)
                         }

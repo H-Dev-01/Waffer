@@ -51,6 +51,7 @@ struct CampaignFormView: View {
                     if isEditing {
                         Text(draft.linkedOfferTitle).foregroundStyle(WafferTheme.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel("Linked offer, \(draft.linkedOfferTitle)")
                     } else {
                         Menu {
                             ForEach(offers.liveOffers()) { offer in
@@ -60,12 +61,16 @@ struct CampaignFormView: View {
                             HStack {
                                 Text(draft.linkedOfferID == nil ? "Choose a live offer" : draft.linkedOfferTitle)
                                     .foregroundStyle(draft.linkedOfferID == nil ? WafferTheme.muted : WafferTheme.ink)
+                                    .multilineTextAlignment(.leading)
                                 Spacer()
                                 Image(systemName: "chevron.up.chevron.down").font(.caption)
                                     .foregroundStyle(WafferTheme.muted)
                             }
                         }
                         .disabled(offers.liveOffers().isEmpty)
+                        // VoiceOver read only the offer's name as a pop up button (bug #110).
+                        .accessibilityLabel("Linked offer")
+                        .accessibilityValue(draft.linkedOfferID == nil ? "Choose a live offer" : draft.linkedOfferTitle)
                     }
                 }
                 if offers.liveOffers().isEmpty && !isEditing {
@@ -104,6 +109,7 @@ struct CampaignFormView: View {
                     labeled("Min. order (BD)", error: errors[.minimumOrder]) {
                         TextField("Minimum order in BD", text: $minimumOrderText, prompt: Text("2.000"))
                             .keyboardType(.decimalPad)
+                            .accessibilityLabel("Minimum order in BD")   // bug #110
                             .onChange(of: minimumOrderText) { _, text in
                                 draft.minimumOrder = OfferFormView.parsePrice(text) ?? 0
                             }
