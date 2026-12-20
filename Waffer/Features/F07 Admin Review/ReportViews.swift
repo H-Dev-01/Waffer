@@ -182,7 +182,7 @@ struct ReportDetailView: View {
                         .padding(.horizontal, 8)
                         .frame(minWidth: 28, minHeight: 28)   // grows with the text size
                         .background(WafferTheme.beige, in: .capsule)
-                        .accessibilityLabel("\(entry.count) reports")
+                        .accessibilityLabel(entry.count == 1 ? "1 report" : "\(entry.count) reports")
                 }
                 .padding(12)
                 if index < grouped.count - 1 { Divider() }
@@ -199,12 +199,16 @@ struct ReportDetailView: View {
         return layout {
             Button("Dismiss") { resolve(item, .dismissed) }      // 4
                 .buttonStyle(.wafferSecondary)
-            Button("Warn") { resolve(item, .warned) }            // 5
-                .font(.body.weight(.semibold))
-                .foregroundStyle(WafferTheme.ink)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(WafferTheme.card, in: .rect(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
+            Button { resolve(item, .warned) } label: {           // 5
+                // Frame and background on the label, so the whole box can be tapped.
+                Text("Warn")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(WafferTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(WafferTheme.card, in: .rect(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
+                    .contentShape(.rect(cornerRadius: 14))
+            }
             Button("Hide") { confirmingHide = true }             // 6
                 .buttonStyle(.wafferPrimary)
         }
