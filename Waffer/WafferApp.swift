@@ -13,6 +13,14 @@ struct WafferApp: App {
     @State private var discoveryStore = DiscoveryStore()     // F01 / F06
     @State private var locationService = LocationService()   // F06
 
+    init() {
+        // BE-0: Firebase and Cloudinary. Without GoogleService-Info.plist the app runs on sample data.
+        Backend.configure()
+        #if DEBUG
+        BackendSeeder.seedIfRequested()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -27,6 +35,12 @@ struct WafferApp: App {
                         ExpiryReminderScheduler.reschedule(savedOffers: items)
                     }
                     ExpiryReminderScheduler.reschedule(savedOffers: savedOffersStore.items)
+                }
+                .task {
+                    // Until BE-1 adds real accounts, sign in anonymously so Firestore rules allow access.
+                    guard Backend.isLive else { return }
+                    do { try await Backend.ensureSignedIn() }
+                    catch { Backend.log.error("Sign-in failed: \(error.localizedDescription, privacy: .public)") }
                 }
         }
     }

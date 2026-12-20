@@ -1,0 +1,75 @@
+//
+//  Backend.swift
+//  Waffer
+//
+//  BE-0 shared setup: starts Firebase, decides between live data and demo
+//  (sample) data, and signs the phone in so Firestore rules see a user.
+//  Every feature's backend card (BE-1 to BE-7) builds on this file.
+//
+//  Rules for every feature:
+//  • Check `Backend.isLive` before reading or writing Firestore. In demo mode
+//    keep using SampleData, so demos never break (no internet, no plist).
+//  • Use `FirestorePath` for collection names, never a typed string.
+//  • Upload photos and videos with `CloudinaryUploader`, never with an API secret.
+//  • Shared records (Records.swift) and this folder change only through BE-0:
+//    ask Husain if you need a new field.
+//
+
+import Foundation
+import OSLog
+import FirebaseCore
+import FirebaseAuth
+import FirebaseFirestore
+
+enum Backend {
+
+    enum Mode: String {
+        /// Firestore and Cloudinary are used.
+        case live
+        /// Only SampleData is used: no plist in the app, or demo mode turned on.
+        case demo
+    }
+
+    /// Set once by `configure()`.
+    private(set) static var mode: Mode = .demo
+
+    static var isLive: Bool { mode == .live }
+
+    /// Set this UserDefaults key to true to force demo mode (sample data only),
+    /// for example for a demo on a phone with no internet.
+    static let demoModeKey = "waffer.backend.demoMode"
+
+    static let log = Logger(subsystem: "Husain.Waffer", category: "Backend")
+
+    /// Call once when the app starts (WafferApp.init).
+    static func configure(bundle: Bundle = .main) {
+        guard FirebaseApp.app() == nil else { return }
+        guard bundle.path(forResource: "GoogleService-Info", ofType: "plist") != nil else {
+            mode = .demo
+            log.notice("GoogleService-Info.plist is missing: running on sample data (demo mode).")
+            return
+        }
+        FirebaseApp.configure()
+        mode = UserDefaults.standard.bool(forKey: demoModeKey) ? .demo : .live
+        log.info("Firebase configured. Mode: \(Backend.mode.rawValue, privacy: .public)")
+    }
+
+    /// The shared Firestore database. Only use it when `isLive` is true.
+    static var db: Firestore { Firestore.firestore() }
+
+    /// The signed-in user's id, if anyone is signed in.
+    static var currentUserID: String? {
+        isLive ? Auth.auth().currentUser?.uid : nil
+    }
+
+    /// Makes sure someone is signed in so Firestore rules allow reads and writes.
+    /// Until BE-1 adds real accounts this signs in anonymously; after BE-1, a real
+    /// signed-in account is kept and nothing changes.
+    @discardableResult
+    static func ensureSignedIn() async throws -> String {
+        if let user = Auth.auth().currentUser { return user.uid }
+        let result = try await Auth.auth().signInAnonymously()
+        log.info("Signed in anonymously.")
+        return result.user.uid
+    }
+}
