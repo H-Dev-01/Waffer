@@ -76,71 +76,71 @@ enum SampleData {
     // MARK: Offers
 
     static let machboos = Offer(
-        title: "20% off any machboos tray", itemName: "Machboos tray",
+        id: .sample(1, group: 2), title: "20% off any machboos tray", itemName: "Machboos tray",
         business: ummAli, originalPrice: 6.000, discountPercent: 20,
         endsAt: .now.addingTimeInterval(2 * 86_400), symbol: "fork.knife",
         terms: "Order by 11 AM for lunch · Pickup or delivery · One per order",
         quantityLeft: 6, featuredTag: "FRESH TODAY")
 
     static let halwaSample = Offer(
-        title: "Free halwa sample box", itemName: "Halwa sample box",
+        id: .sample(2, group: 2), title: "Free halwa sample box", itemName: "Halwa sample box",
         business: baitAlHalwa, originalPrice: 1.500, discountPercent: 100,
         endsAt: .now.addingTimeInterval(9 * 3600), symbol: "shippingbox",
         badge: "FREE", terms: "With any order over BD 5 · While stocks last",
         quantityLeft: 12, featuredTag: "TODAY ONLY")
 
     static let lugaimatBox = Offer(
-        title: "Buy one date bites box, get one free", itemName: "Date bites box",
+        id: .sample(3, group: 2), title: "Buy one date bites box, get one free", itemName: "Date bites box",
         business: lugaimat, originalPrice: 3.000, discountPercent: 50,
         endsAt: .now.addingTimeInterval(5 * 3600), symbol: "birthday.cake",
         badge: "1+1", terms: "Fridays only · Pickup in Riffa",
         quantityLeft: 9)
 
     static let bakhoor = Offer(
-        title: "15% off handmade bakhoor sets", itemName: "Bakhoor set",
+        id: .sample(4, group: 2), title: "15% off handmade bakhoor sets", itemName: "Bakhoor set",
         business: noorBakhoor, originalPrice: 12.000, discountPercent: 15,
         endsAt: .now.addingTimeInterval(6 * 86_400), symbol: "flame",
         terms: "Gift wrapping included · Pickup or delivery")
 
     static let saduBag = Offer(
-        title: "30% off a Sadu tote bag", itemName: "Sadu tote bag",
+        id: .sample(5, group: 2), title: "30% off a Sadu tote bag", itemName: "Sadu tote bag",
         business: saduByFatima, originalPrice: 14.000, discountPercent: 30,
         endsAt: .now.addingTimeInterval(4 * 86_400), symbol: "bag",
         terms: "Handwoven · Made to order in 3 days", quantityLeft: 4,
         featuredTag: "HANDMADE")
 
     static let henna = Offer(
-        title: "Free kids' henna with a bridal booking", itemName: "Bridal henna",
+        id: .sample(6, group: 2), title: "Free kids' henna with a bridal booking", itemName: "Bridal henna",
         business: hennaHouse, originalPrice: 25.000, discountPercent: 0,
         endsAt: .now.addingTimeInterval(-7 * 86_400), symbol: "hand.raised",
         pickupAvailable: false, badge: "FREE", terms: "Home visits in Budaiya and Saar")
 
     static let eidHenna = Offer(
-        title: "Eid henna, 2 hands for BD 8", itemName: "Eid henna",
+        id: .sample(7, group: 2), title: "Eid henna, 2 hands for BD 8", itemName: "Eid henna",
         business: hennaHouse, originalPrice: 10.000, discountPercent: 20,
         endsAt: .now.addingTimeInterval(10 * 86_400), symbol: "hand.raised",
         pickupAvailable: false, terms: "Book 2 days ahead · Home visits only")
 
     static let karakBreakfast = Offer(
-        title: "Free karak with any breakfast tray", itemName: "Breakfast tray",
+        id: .sample(8, group: 2), title: "Free karak with any breakfast tray", itemName: "Breakfast tray",
         business: saffronBreakfast, originalPrice: 4.500, discountPercent: 10,
         endsAt: .now.addingTimeInterval(14 * 3600), symbol: "cup.and.saucer",
         badge: "FREE", terms: "7–11 AM · Pickup or delivery")
 
     static let rangina = Offer(
-        title: "Rangina tray, 2 for BD 5", itemName: "Rangina tray",
+        id: .sample(9, group: 2), title: "Rangina tray, 2 for BD 5", itemName: "Rangina tray",
         business: ranginaHouse, originalPrice: 3.500, discountPercent: 28,
         endsAt: .now.addingTimeInterval(3 * 86_400), symbol: "takeoutbag.and.cup.and.straw",
         badge: "2 FOR 5", terms: "Pickup only")
 
     static let mathrooba = Offer(
-        title: "10% off a mathrooba pot", itemName: "Mathrooba pot",
+        id: .sample(10, group: 2), title: "10% off a mathrooba pot", itemName: "Mathrooba pot",
         business: ummAli, originalPrice: 5.000, discountPercent: 10,
         endsAt: .now.addingTimeInterval(3 * 86_400), symbol: "frying.pan",
         terms: "Order a day ahead")
 
     static let mahashi = Offer(
-        title: "Free mahashi with a family meal", itemName: "Family meal",
+        id: .sample(11, group: 2), title: "Free mahashi with a family meal", itemName: "Family meal",
         business: mahashiCorner, originalPrice: 9.000, discountPercent: 15,
         endsAt: .now.addingTimeInterval(2 * 86_400), symbol: "leaf",
         badge: "FREE", terms: "Back next week")
@@ -202,6 +202,13 @@ enum SampleData {
 extension UUID {
     /// Stable identifiers for sample data, so favourites survive relaunches.
     static func sample(_ number: Int) -> UUID {
-        UUID(uuidString: String(format: "5A3B1E00-0000-4000-8000-%012d", number))!
+        sample(number, group: 0)
+    }
+
+    /// Stable identifiers by kind (BE-0): group 0 businesses, 2 offers, 3 menu items.
+    /// The same ids are used for the demo data in Firestore, so a saved offer or an order
+    /// points at the same offer in demo mode and live.
+    static func sample(_ number: Int, group: Int) -> UUID {
+        UUID(uuidString: String(format: "5A3B1E00-%04d-4000-8000-%012d", group, number))!
     }
 }
