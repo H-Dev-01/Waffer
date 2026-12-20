@@ -185,12 +185,15 @@ struct ReviewOrderView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(slots) { slot in
-                        SlotChip(slot: slot, isSelected: slot == selectedSlot,
+                        SlotChip(slot: slot, isFull: slot.isFull,
+                                 isSelected: slot == selectedSlot && !slot.isFull,
                                  dayTag: dayTag(for: slot)) {
-                            if slot.isFull {
-                                unavailableSlot = slot
+                            // Read the time as it stands now: it may have filled up live (BE-4).
+                            let current = slots.first { $0 == slot } ?? slot
+                            if current.isFull {
+                                unavailableSlot = current
                             } else {
-                                selectedSlot = slot
+                                selectedSlot = current
                             }
                         }
                     }
@@ -378,6 +381,9 @@ struct ReviewOrderView: View {
 
 private struct SlotChip: View {
     let slot: PickupSlot
+    /// Passed on its own: PickupSlot compares by time only, so without this SwiftUI wouldn't
+    /// redraw a chip whose time just filled up (BE-4 test: "Full" appeared only after a tap).
+    let isFull: Bool
     let isSelected: Bool
     /// "Tomorrow" when the slot falls after midnight; nil for the same day as the section.
     var dayTag: String?
@@ -386,7 +392,7 @@ private struct SlotChip: View {
     private var title: String {
         var parts = [slot.label]
         if let dayTag { parts.append(dayTag) }
-        if slot.isFull { parts.append("Full") }
+        if isFull { parts.append("Full") }
         return parts.joined(separator: " · ")
     }
 
@@ -394,10 +400,10 @@ private struct SlotChip: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? WafferTheme.white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
+                .foregroundStyle(isSelected ? WafferTheme.white : isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(isSelected ? WafferTheme.red : slot.isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
+                .background(isSelected ? WafferTheme.red : isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
                             in: .capsule)
         }
         .buttonStyle(.plain)

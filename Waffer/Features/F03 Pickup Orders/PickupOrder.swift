@@ -288,7 +288,8 @@ struct PickupOrder: Identifiable, Hashable {
     /// Nil for sample orders and in demo mode.
     var customerUID: String?
 
-    static let defaultCustomerName = "Waffer customer"
+    /// `nonisolated` so it can be a default argument of the `async` placeOrder (BE-4).
+    nonisolated static let defaultCustomerName = "Waffer customer"
 
     var business: Business { offer.business }
     var isBasketOrder: Bool { !lines.isEmpty }

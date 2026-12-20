@@ -411,7 +411,7 @@ final class OrderStore {
         guard !vouchers.contains(where: { $0.id == voucher.id }) else { return }
         vouchers.append(voucher)
         if Backend.isLive, let uid = Backend.currentUserID {
-            try? walletDocument(uid, voucher.id).setData(from: VoucherRecord(voucher))
+            _ = try? walletDocument(uid, voucher.id).setData(from: VoucherRecord(voucher))
         }
     }
 
@@ -531,7 +531,7 @@ final class OrderStore {
               snapshot.get("demoVouchersAdded") as? Bool != true else { return }
         let batch = Backend.db.batch()
         for voucher in SampleData.vouchers {
-            try? batch.setData(from: VoucherRecord(voucher), forDocument: walletDocument(uid, UUID()))
+            _ = try? batch.setData(from: VoucherRecord(voucher), forDocument: walletDocument(uid, UUID()))
         }
         batch.setData(["demoVouchersAdded": true], forDocument: user, merge: true)
         do { try await batch.commit() } catch {
@@ -559,56 +559,48 @@ final class OrderStore {
     }
 
     /// Saves a new offer order in one transaction: books the slot only if it still has room
-    /// and uses the voucher only if it is still in the wallet.
+    /// and uses the voucher only if it is still in the wallet. Firestore runs the body on its
+    /// own queue, so it only uses the values copied in below. All reads come before the
+    /// writes, as Firestore requires.
     private func saveNewOrderInTransaction(_ order: PickupOrder) async throws {
         let uid = try await Backend.ensureSignedIn()
-        let update = Self.placeOrderTransaction(
-            order: OrderRecord(order, customerUID: uid),
-            orderDocument: Backend.collection(FirestorePath.orders).document(order.id.uuidString),
-            slotDocument: order.fulfilment == .pickup ? slotDocument(order.business.id, order.pickupTime) : nil,
-            capacity: slotCapacity(for: order.business),
-            voucherDocument: order.voucher.map { walletDocument(uid, $0.id) })
+        let record = OrderRecord(order, customerUID: uid)
+        let orderRef = Backend.collection(FirestorePath.orders).document(order.id.uuidString)
+        let slotRef = order.fulfilment == .pickup ? slotDocument(order.business.id, order.pickupTime) : nil
+        let capacity = slotCapacity(for: order.business)
+        let voucherRef = order.voucher.map { walletDocument(uid, $0.id) }
+        let errorDomain = Self.errorDomain
         do {
-            _ = try await Backend.db.runTransaction(update)
-        } catch let error as NSError where error.domain == Self.errorDomain {
-            throw error.code == Self.slotFullCode ? PlaceOrderError.slotFull : PlaceOrderError.voucherUnavailable
+            _ = try await Backend.db.runTransaction { transaction, errorPointer in
+                do {
+                    let booked = try slotRef.map { try transaction.getDocument($0).get("booked") as? Int ?? 0 } ?? 0
+                    let voucherExists = try voucherRef.map { try transaction.getDocument($0).exists } ?? true
+                    if slotRef != nil, booked >= capacity {
+                        errorPointer?.pointee = NSError(domain: errorDomain, code: 1)
+                        return nil
+                    }
+                    if !voucherExists {
+                        errorPointer?.pointee = NSError(domain: errorDomain, code: 2)
+                        return nil
+                    }
+                    if let slotRef {
+                        transaction.setData(["time": record.pickupTime, "booked": booked + 1],
+                                            forDocument: slotRef, merge: true)
+                    }
+                    if let voucherRef { transaction.deleteDocument(voucherRef) }
+                    try transaction.setData(from: record, forDocument: orderRef)
+                } catch {
+                    errorPointer?.pointee = error as NSError
+                }
+                return nil
+            }
+        } catch let error as NSError where error.domain == errorDomain {
+            // 1: the time filled up; 2: the voucher left the wallet.
+            throw error.code == 1 ? PlaceOrderError.slotFull : PlaceOrderError.voucherUnavailable
         }
     }
 
     nonisolated private static let errorDomain = "Waffer.PlaceOrder"
-    nonisolated private static let slotFullCode = 1
-    nonisolated private static let voucherGoneCode = 2
-
-    /// The transaction's body. Built outside the main actor, because Firestore runs it
-    /// on its own queue. All reads come before the writes, as Firestore requires.
-    nonisolated private static func placeOrderTransaction(
-        order: OrderRecord, orderDocument: DocumentReference, slotDocument: DocumentReference?,
-        capacity: Int, voucherDocument: DocumentReference?
-    ) -> (Transaction, NSErrorPointer) -> Any? {
-        { transaction, errorPointer in
-            do {
-                let booked = try slotDocument.map { try transaction.getDocument($0).get("booked") as? Int ?? 0 } ?? 0
-                let voucherExists = try voucherDocument.map { try transaction.getDocument($0).exists } ?? true
-                if slotDocument != nil, booked >= capacity {
-                    errorPointer?.pointee = NSError(domain: errorDomain, code: slotFullCode)
-                    return nil
-                }
-                if !voucherExists {
-                    errorPointer?.pointee = NSError(domain: errorDomain, code: voucherGoneCode)
-                    return nil
-                }
-                if let slotDocument {
-                    transaction.setData(["time": order.pickupTime, "booked": booked + 1],
-                                        forDocument: slotDocument, merge: true)
-                }
-                if let voucherDocument { transaction.deleteDocument(voucherDocument) }
-                try transaction.setData(from: order, forDocument: orderDocument)
-            } catch {
-                errorPointer?.pointee = error as NSError
-            }
-            return nil
-        }
-    }
 
     /// Saves a status change. A rejected or cancelled pickup order gives its slot place back.
     private func saveStatus(of order: PickupOrder, freesSlot: Bool) {

@@ -20,6 +20,10 @@ import Foundation
 
 // MARK: - orders/{orderID}
 
+/// Rounds an amount to whole fils (3 decimals), so a stored price reads 1.2, not
+/// 1.2000000000000002 (6.000 × 20% worked out in binary).
+nonisolated func roundedToFils(_ amount: Double) -> Double { (amount * 1000).rounded() / 1000 }
+
 nonisolated struct OrderRecord: Codable, Sendable {
     var number: String
     var pickupCode: String
@@ -78,9 +82,9 @@ extension OrderRecord {
                   offerID: order.offer.id.uuidString, offer: OfferRecord(order.offer),
                   quantity: order.quantity, pickupTime: order.pickupTime,
                   voucherID: order.voucher?.id.uuidString, voucher: order.voucher.map(VoucherRecord.init),
-                  subtotal: order.price.subtotal, offerDiscount: order.price.offerDiscount,
-                  voucherDiscount: order.price.voucherDiscount, deliveryFee: order.price.deliveryFee,
-                  total: order.price.total, points: order.price.points,
+                  subtotal: roundedToFils(order.price.subtotal), offerDiscount: roundedToFils(order.price.offerDiscount),
+                  voucherDiscount: roundedToFils(order.price.voucherDiscount), deliveryFee: roundedToFils(order.price.deliveryFee),
+                  total: roundedToFils(order.price.total), points: order.price.points,
                   placedAt: order.placedAt, status: order.status.rawValue,
                   statusUpdatedAt: order.statusUpdatedAt, rejectionReason: order.rejectionReason,
                   voucherReturned: order.voucherReturned,
@@ -125,7 +129,7 @@ extension OrderLineRecord {
     init(_ line: OrderLine) {
         self.init(id: line.id.uuidString, itemID: line.itemID.uuidString, name: line.name,
                   symbol: line.symbol, quantity: line.quantity,
-                  listPrice: line.listPrice, unitPrice: line.unitPrice)
+                  listPrice: roundedToFils(line.listPrice), unitPrice: roundedToFils(line.unitPrice))
     }
 
     func line() -> OrderLine? {
