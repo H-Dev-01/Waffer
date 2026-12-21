@@ -352,8 +352,7 @@ private struct BusinessMapCard: View {
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
                     .lineLimit(3)
                 // One Text, so at large sizes the line wraps with the star kept next to the rating.
-                (Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)
-                    + Text(" \(business.ratingText) · \(business.area.name) · \(distance)"))
+                Text("\(Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)) \(business.ratingText) · \(business.area.name) · \(distance)")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
             }
