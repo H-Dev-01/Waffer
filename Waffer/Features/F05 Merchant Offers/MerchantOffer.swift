@@ -136,11 +136,13 @@ struct MerchantOffer: Identifiable, Hashable {
 
     func isValid(now: Date = .now) -> Bool { validationErrors(now: now).isEmpty }
 
-    /// Why a draft can't be saved: a draft may leave a price empty, but it can't keep
+    /// Why "Save draft" is refused: a draft may leave a price empty, but it can't keep
     /// wrong prices (an offer price that isn't lower than the original, or a zero
-    /// or negative price). nil when the prices are fine or not both filled in yet.
+    /// or negative price). A live or pending offer keeps its status when saved,
+    /// so it always needs both prices (bug #121). nil when the prices are fine.
     var draftPriceError: String? {
-        guard originalPrice != nil, offerPrice != nil else { return nil }
+        let needsBothPrices = storedStatus == .live || storedStatus == .pending
+        guard needsBothPrices || (originalPrice != nil && offerPrice != nil) else { return nil }
         return validationErrors()[.prices]
     }
 

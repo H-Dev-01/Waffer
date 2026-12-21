@@ -294,10 +294,19 @@ struct OfferFormView: View {
         }
     }
 
+    /// A price that was typed but can't be read as a number, like "5.5.5". Without this
+    /// check Save draft kept the offer and silently lost what was typed (bug #120).
+    private var unreadablePriceError: String? {
+        let isUnreadable = [originalText, offerText].contains {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Self.parsePrice($0) == nil
+        }
+        return isUnreadable ? draft.validationErrors()[.prices] : nil
+    }
+
     /// Saves an unfinished form. Empty fields are fine, but wrong prices aren't:
     /// it shows the red price error instead of saving them.
     private func saveDraft() {
-        if let problem = draft.draftPriceError {
+        if let problem = draft.draftPriceError ?? unreadablePriceError {
             focused = nil
             touched.insert(.prices)
             refusedDraft += 1

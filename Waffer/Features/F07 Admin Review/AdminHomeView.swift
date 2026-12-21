@@ -118,7 +118,7 @@ struct AdminHomeView: View {
 
     private func counter(_ value: Int, _ label: String, background: Color) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(value)").font(.system(size: 36, weight: .bold, design: .rounded)).contentTransition(.numericText())
+            Text("\(value)").font(.wafferNumber(36, weight: .bold)).contentTransition(.numericText())
             HStack {
                 Text(label).font(.subheadline.weight(.semibold))
                 Spacer()

@@ -92,6 +92,9 @@ struct DealCard: View {
                         .background(WafferTheme.red, in: .capsule)
                         .overlay(Capsule().stroke(.white.opacity(0.7), lineWidth: 1))
                         .padding(12)
+                        // The photo is a fixed 150 pt, so the badge stops growing at xxxLarge and
+                        // doesn't cover the picture; the offer title below says the same thing.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -104,10 +107,22 @@ struct DealCard: View {
                     .font(.headline)
                     .foregroundStyle(WafferTheme.ink)
                     .multilineTextAlignment(.leading)
-                HStack(spacing: 6) {
-                    Label(offer.business.area.name, systemImage: "mappin.and.ellipse")
-                    if let distance { Text("· \(distance)") }
-                    Spacer()
+                // Side by side normally; stacked at the largest text sizes so words don't break (#91).
+                AdaptiveStack(spacing: 6) { isStacked in
+                    // Stacked: area and distance get their own lines, so a long area name
+                    // like "Muharraq" wraps whole instead of breaking mid-word (#111).
+                    if isStacked {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(offer.business.area.name, systemImage: "mappin.and.ellipse")
+                            if let distance { Label(distance, systemImage: "location") }
+                        }
+                    } else {
+                        HStack(spacing: 6) {
+                            Label(offer.business.area.name, systemImage: "mappin.and.ellipse")
+                            if let distance { Text("· \(distance)") }
+                        }
+                    }
+                    if !isStacked { Spacer() }
                     Label(offer.expiryText(), systemImage: "clock")
                         .foregroundStyle(offer.isEndingSoon() ? WafferTheme.red : WafferTheme.muted)
                 }
@@ -152,13 +167,34 @@ struct SectionHeader<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack {
-            Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(WafferTheme.gold)
-            Text(title).font(.title3.weight(.bold))
-            Spacer()
+        // At the largest text sizes the trailing button moves under the title (#91).
+        AdaptiveStack { isStacked in
+            HStack {
+                Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(WafferTheme.gold)
+                Text(title).font(.title3.weight(.bold))
+            }
+            if !isStacked { Spacer() }
             trailing
         }
         .padding(.horizontal, 16)
+    }
+}
+
+/// An HStack that becomes a leading-aligned VStack at the accessibility text sizes,
+/// so rows wrap by line instead of breaking words letter by letter (#91).
+/// The content gets `true` when stacked, to leave out spacers.
+struct AdaptiveStack<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat?
+    @ViewBuilder var content: (Bool) -> Content
+
+    var body: some View {
+        let isStacked = typeSize.isAccessibilitySize
+        let layout = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content(isStacked) }
     }
 }
 

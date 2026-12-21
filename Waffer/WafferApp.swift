@@ -19,6 +19,14 @@ struct WafferApp: App {
     @State private var campaignStore = CampaignStore()        // F10
     @State private var merchantPostStore = MerchantPostStore() // F13
 
+    init() {
+        // BE-0: Firebase and Cloudinary. Without GoogleService-Info.plist the app runs on sample data.
+        Backend.configure()
+        #if DEBUG
+        BackendSeeder.seedIfRequested()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -42,6 +50,10 @@ struct WafferApp: App {
                 }
                 // F02: a shared reel link (waffer://reel/<id>) opens that reel.
                 .onOpenURL { router.open($0) }
+                .task {
+                    // Until BE-1 adds real accounts, sign in anonymously so Firestore rules allow access.
+                    await Backend.signInIfLive()
+                }
         }
     }
 }

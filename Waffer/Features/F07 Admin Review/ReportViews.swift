@@ -89,6 +89,7 @@ struct ReportDetailView: View {
     @Environment(ModerationStore.self) private var moderation
     @Environment(ReelStore.self) private var reels
     @Environment(DiscoveryStore.self) private var discovery
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let caseID: UUID
 
@@ -127,23 +128,41 @@ struct ReportDetailView: View {
     // MARK: Sections
 
     private func preview(_ item: ReportCase) -> some View {
-        ZStack(alignment: .topLeading) {
-            ArtworkView(symbol: item.symbol, cornerRadius: WafferTheme.cornerRadius, symbolScale: 0.3)
+        let label = "Reported \(item.kindLabel.lowercased()) · \(item.business.name)"
+        return Group {
+            if typeSize.isAccessibilitySize {
+                // At accessibility sizes both texts go under the picture, so they can't overlap.
+                VStack(alignment: .leading, spacing: 8) {
+                    ArtworkView(symbol: item.symbol, cornerRadius: WafferTheme.cornerRadius, symbolScale: 0.3)
+                        .frame(height: 200)
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(WafferTheme.muted)
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundStyle(WafferTheme.ink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ZStack(alignment: .topLeading) {
+                    ArtworkView(symbol: item.symbol, cornerRadius: WafferTheme.cornerRadius, symbolScale: 0.3)
+                        .frame(height: 200)
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.black.opacity(0.6), in: .capsule)
+                        .padding(12)
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                }
                 .frame(height: 200)
-            Text("Reported \(item.kindLabel.lowercased()) · \(item.business.name)")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(.black.opacity(0.6), in: .capsule)
-                .padding(12)
-            Text(item.title)
-                .font(.headline)
-                .foregroundStyle(.white)
-                .padding(14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }
         }
-        .frame(height: 200)
         .accessibilityElement(children: .combine)
     }
 
@@ -160,9 +179,10 @@ struct ReportDetailView: View {
                     Spacer()
                     Text("\(entry.count)")
                         .font(.caption.weight(.bold))
-                        .frame(width: 28, height: 28)
-                        .background(WafferTheme.beige, in: .circle)
-                        .accessibilityLabel("\(entry.count) reports")
+                        .padding(.horizontal, 8)
+                        .frame(minWidth: 28, minHeight: 28)   // grows with the text size
+                        .background(WafferTheme.beige, in: .capsule)
+                        .accessibilityLabel(entry.count == 1 ? "1 report" : "\(entry.count) reports")
                 }
                 .padding(12)
                 if index < grouped.count - 1 { Divider() }
@@ -173,15 +193,22 @@ struct ReportDetailView: View {
     }
 
     private func actions(_ item: ReportCase) -> some View {
-        HStack(spacing: 10) {
+        // Stacked at accessibility text sizes so "Dismiss", "Warn" and "Hide" aren't split mid-word.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
+                                                  : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             Button("Dismiss") { resolve(item, .dismissed) }      // 4
                 .buttonStyle(.wafferSecondary)
-            Button("Warn") { resolve(item, .warned) }            // 5
-                .font(.body.weight(.semibold))
-                .foregroundStyle(WafferTheme.ink)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(WafferTheme.card, in: .rect(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
+            Button { resolve(item, .warned) } label: {           // 5
+                // Frame and background on the label, so the whole box can be tapped.
+                Text("Warn")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(WafferTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(WafferTheme.card, in: .rect(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
+                    .contentShape(.rect(cornerRadius: 14))
+            }
             Button("Hide") { confirmingHide = true }             // 6
                 .buttonStyle(.wafferPrimary)
         }
