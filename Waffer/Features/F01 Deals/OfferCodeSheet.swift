@@ -158,7 +158,7 @@ struct ItemSheet: View {
         // Scrolls, and stacks its rows, at the largest text sizes so nothing is cut off (#91).
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ArtworkView(symbol: item.symbol, cornerRadius: 16)
+                ArtworkView(symbol: item.symbol, photoID: item.id, cornerRadius: 16)
                     .frame(height: 200)
                 AdaptiveStack { isStacked in
                     Text(item.name).font(.title3.weight(.bold))
