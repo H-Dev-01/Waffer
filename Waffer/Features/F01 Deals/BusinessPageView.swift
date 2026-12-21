@@ -95,7 +95,7 @@ struct BusinessPageView: View {
     // MARK: 1–2 Photo (Back, share and favourite are in the navigation bar, see `body`)
 
     private var hero: some View {
-        ArtworkView(symbol: business.symbol, cornerRadius: 0, symbolScale: 0.3)
+        ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 0, symbolScale: 0.3)
             .frame(height: 320)
     }
 
@@ -163,7 +163,7 @@ struct BusinessPageView: View {
                         Button { selectedItem = item } label: {
                             // Stacked at the largest text sizes so names aren't split (#91).
                             AdaptiveStack(spacing: 12) { isStacked in
-                                ArtworkView(symbol: item.symbol, cornerRadius: 10).frame(width: 56, height: 56)
+                                ArtworkView(symbol: item.symbol, photoID: item.id, cornerRadius: 10).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.name).font(.subheadline.weight(.semibold))
                                     Text(item.details).font(.caption).foregroundStyle(WafferTheme.muted)

@@ -257,7 +257,7 @@ private struct BusinessPin: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
-                ArtworkView(symbol: business.symbol, cornerRadius: 13, symbolScale: 0.5)
+                ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 13, symbolScale: 0.5)
                     .frame(width: 26, height: 26)
                     .clipShape(.circle)
                 Text(badge ?? business.category.rawValue)
@@ -289,7 +289,7 @@ private struct BusinessMapCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ArtworkView(symbol: business.symbol, cornerRadius: 12)
+            ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 12)
                 .frame(width: 84, height: 84)
             VStack(alignment: .leading, spacing: 4) {
                 Text(business.name).font(.headline).foregroundStyle(WafferTheme.ink)

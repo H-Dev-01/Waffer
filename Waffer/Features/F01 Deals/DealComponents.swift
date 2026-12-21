@@ -10,10 +10,17 @@
 import SwiftUI
 
 /// Warm gradient artwork standing in for a business or dish photo.
+/// With `photoID` (a business, offer or menu item id) the Cloudinary photo from
+/// Firestore is shown on top once it loads (BE-2); the artwork stays as the
+/// placeholder while loading, when it fails and in demo mode.
 struct ArtworkView: View {
     let symbol: String
+    var photoID: UUID? = nil
     var cornerRadius: CGFloat = 16
     var symbolScale: CGFloat = 0.32
+
+    @Environment(DiscoveryStore.self) private var discovery: DiscoveryStore?
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { proxy in
@@ -28,11 +35,29 @@ struct ArtworkView: View {
                     .font(.system(size: side * 0.9))
                     .foregroundStyle(.white.opacity(0.06))
                     .offset(x: proxy.size.width * 0.3, y: proxy.size.height * 0.2)
+                if let photo = photoURL(width: proxy.size.width) {
+                    AsyncImage(url: photo) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        } else {
+                            Color.clear
+                        }
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped()
+                }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipShape(.rect(cornerRadius: cornerRadius))
         }
         .accessibilityHidden(true)
+    }
+
+    /// A copy sized for this frame, in steps of 200 px so the same copy is reused.
+    private func photoURL(width: CGFloat) -> URL? {
+        guard let photoID, let url = discovery?.photoURL(for: photoID), width > 0 else { return nil }
+        let pixels = (Int(width * displayScale) / 200 + 1) * 200
+        return CloudinaryUploader.resized(url, width: pixels)
     }
 }
 
@@ -81,7 +106,7 @@ struct DealCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ArtworkView(symbol: offer.symbol, cornerRadius: 0, symbolScale: 0.28)
+            ArtworkView(symbol: offer.symbol, photoID: offer.id, cornerRadius: 0, symbolScale: 0.28)
                 .frame(height: 150)
                 .overlay(alignment: .topLeading) {
                     Text(offer.badge)
