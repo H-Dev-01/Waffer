@@ -6,6 +6,11 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		B5E0F1A43190D4E200A1B2C3 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = B5E0F1A23190D4E200A1B2C3 /* FirebaseAuth */; };
+		B5E0F1A53190D4E200A1B2C3 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = B5E0F1A33190D4E200A1B2C3 /* FirebaseFirestore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		A1F0E2C23110C4D200A1B2C3 /* Waffer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Waffer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -35,6 +40,8 @@
 		A1F0E2BF3110C4D200A1B2C3 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				B5E0F1A43190D4E200A1B2C3 /* FirebaseAuth in Frameworks */,
+				B5E0F1A53190D4E200A1B2C3 /* FirebaseFirestore in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -73,6 +80,10 @@
 				A1F0E2C43110C4D200A1B2C3 /* Waffer */,
 			);
 			name = Waffer;
+			packageProductDependencies = (
+				B5E0F1A23190D4E200A1B2C3 /* FirebaseAuth */,
+				B5E0F1A33190D4E200A1B2C3 /* FirebaseFirestore */,
+			);
 			productName = Waffer;
 			productReference = A1F0E2C23110C4D200A1B2C3 /* Waffer.app */;
 			productType = "com.apple.product-type.application";
@@ -101,6 +112,9 @@
 			);
 			mainGroup = A1F0E2B93110C4D200A1B2C3;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B5E0F1A13190D4E200A1B2C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1F0E2C33110C4D200A1B2C3 /* Products */;
 			projectDirPath = "";
@@ -260,9 +274,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Waffer/Info.plist;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Waffer uses your location only while the app is open, to show distances and the home business offers closest to you. It is never shared with sellers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Waffer uses your location only while the app is open, to show distances and the home business offers closest to you. It is never shared with sellers.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -294,9 +308,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Waffer/Info.plist;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Waffer uses your location only while the app is open, to show distances and the home business offers closest to you. It is never shared with sellers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Waffer uses your location only while the app is open, to show distances and the home business offers closest to you. It is never shared with sellers.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -337,6 +351,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B5E0F1A13190D4E200A1B2C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B5E0F1A23190D4E200A1B2C3 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B5E0F1A13190D4E200A1B2C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		B5E0F1A33190D4E200A1B2C3 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B5E0F1A13190D4E200A1B2C3 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A1F0E2BA3110C4D200A1B2C3 /* Project object */;
 	validationLevel = 1;

@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Waffer – first Firestore rules (BE-0).
+// Anyone signed in (anonymous sign-in until BE-1) can read the catalogue and
+// write what the features need while the backend is being built. Each user's
+// own data is private to them. BE-7 (25–26 Dec) replaces this with the full
+// rules for customers, sellers and staff.
+//
+// To publish: Firebase console › Firestore Database › Rules › paste this file › Publish.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // users/{uid} and everything under it (saved offers, vouchers, points history)
+    match /users/{uid}/{document=**} {
+      allow read, write: if isOwner(uid);
+    }
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // Shared data: businesses, menus, offers, orders, reels, comments, posts,
+    // campaigns, plays, applications, reports, staff.
+    // (users is excluded here, so the rule above stays private; staff is read-only
+    // and is set in the console.)
+    match /{collection}/{document=**} {
+      allow read: if signedIn() && collection != 'users';
+      allow write: if signedIn() && !(collection in ['users', 'staff']);
+    }
+  }
+}
