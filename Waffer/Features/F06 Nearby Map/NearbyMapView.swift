@@ -25,7 +25,11 @@ struct NearbyMapView: View {
     /// True after the customer chooses an area on the map: the map then uses that area
     /// even when location is on, until they tap "Show my location".
     @State private var usesChosenArea = false
-    @ScaledMetric(relativeTo: .body) private var buttonSize = 44.0
+    @ScaledMetric(relativeTo: .body) private var scaledButtonSize = 44.0
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Round buttons grow with the text, but not so much that they squeeze the area field.
+    private var buttonSize: CGFloat { min(scaledButtonSize, 56) }
 
     private var reference: CLLocation {
         usesChosenArea
@@ -124,38 +128,53 @@ struct NearbyMapView: View {
 
     private var topBar: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                roundButton("chevron.left", label: "Back") { dismiss() }
-
-                // 2–3 Area field opens Choose Area
-                Button { showingAreaPicker = true } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
-                        Text("Home businesses near \(showsUserLocation && !usesChosenArea ? "you" : discovery.selectedArea.name)")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(WafferTheme.ink)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.85)
-                        Spacer(minLength: 0)
+            if typeSize.isAccessibilitySize {
+                // Largest sizes: the area field gets its own full-width row, so the title isn't cut.
+                VStack(spacing: 8) {
+                    HStack {
+                        roundButton("chevron.left", label: "Back") { dismiss() }
+                        Spacer()
+                        roundButton("location", label: "Show my location") { locateMe() }
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .frame(minHeight: buttonSize)
-                    .background(WafferTheme.card, in: .capsule)
-                    .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+                    areaField
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Choose another area")
-
-                roundButton("location", label: "Show my location") { locateMe() }
+                .padding(.horizontal, 16)
+            } else {
+                HStack(spacing: 10) {
+                    roundButton("chevron.left", label: "Back") { dismiss() }
+                    areaField
+                    roundButton("location", label: "Show my location") { locateMe() }
+                }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
 
             CategoryPills(selection: $category, style: .white)
         }
         .padding(.top, 4)
         // The bar floats over the map: past this size it hid most of the pins.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    // 2–3 Area field opens Choose Area
+    private var areaField: some View {
+        Button { showingAreaPicker = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
+                Text("Home businesses near \(showsUserLocation && !usesChosenArea ? "you" : discovery.selectedArea.name)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(WafferTheme.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: buttonSize)
+            .background(WafferTheme.card, in: .capsule)
+            .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Choose another area")
     }
 
     private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -174,7 +193,9 @@ struct NearbyMapView: View {
 
     private var businessCards: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 12) {
+            // A plain HStack, so the strip is as tall as its tallest card (a LazyHStack took the
+            // first card's height and cut longer offers on later cards).
+            HStack(spacing: 12) {
                 ForEach(businesses) { business in
                     Button { router.push(.business(business)) } label: {
                         BusinessMapCard(business: business,
@@ -330,7 +351,7 @@ private struct BusinessMapCard: View {
                 Text(offer?.title ?? "No offer right now")
                     .font(.subheadline)
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
-                    .lineLimit(2)
+                    .lineLimit(3)
                 HStack(spacing: 4) {
                     Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
                     Text("\(business.ratingText) · \(business.area.name) · \(distance)")
