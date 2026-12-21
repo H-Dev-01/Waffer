@@ -143,6 +143,7 @@ struct AddMediaView: View {
                     .disabled(offer?.media == nil || isLoading)
                 if offer?.media == nil {
                     Text("Add a photo or video to submit.").font(.caption).foregroundStyle(WafferTheme.muted)
+                        .multilineTextAlignment(.center)
                 }
             }
             .padding(16)
@@ -188,6 +189,7 @@ struct AddMediaView: View {
                     Text("Your photo or video appears here, as customers will see it in Reels.")
                         .font(.caption)
                         .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.5)   // the 9:16 box doesn't grow with the text size
                 }
                 .foregroundStyle(WafferTheme.muted)
                 .padding(24)
@@ -237,6 +239,7 @@ struct AddMediaView: View {
 struct OfferSubmittedView: View {
     @Environment(MerchantOfferStore.self) private var store
     @Environment(MerchantRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let offerID: UUID
 
@@ -250,7 +253,7 @@ struct OfferSubmittedView: View {
                     .frame(width: 72, height: 72)
                     .background(WafferTheme.red, in: .circle)
                     .accessibilityHidden(true)
-                Text("Sent for review").wafferHeadlineFont()
+                Text("Sent for review").wafferHeadlineFont().multilineTextAlignment(.center)
                 Text("A Waffer admin checks every offer before it goes live. We'll notify you when it's approved or if anything needs changing — usually within 24 hours.")
                     .font(.subheadline)
                     .foregroundStyle(WafferTheme.muted)
@@ -258,14 +261,16 @@ struct OfferSubmittedView: View {
 
                 // 3 Offer summary
                 if let offer = store.offer(id: offerID) {
-                    HStack(spacing: 12) {
+                    // Under each other at accessibility text sizes, like the rows of My offers (#122).
+                    (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                                  : AnyLayout(HStackLayout(spacing: 12))) {
                         OfferMediaThumbnail(offer: offer, size: 50)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(offer.title).font(.subheadline.weight(.semibold))
                             Text("\(offer.dateRangeText) · Pickup \(offer.pickupAvailable ? "on" : "off")")
                                 .font(.caption).foregroundStyle(WafferTheme.muted)
                         }
-                        Spacer(minLength: 8)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         MerchantStatusBadge(status: offer.status())
                     }
                     .wafferCard(padding: 12)
@@ -277,6 +282,11 @@ struct OfferSubmittedView: View {
             }
             .padding(16)
             .padding(.top, 40)
+        }
+        // MerchantRootView draws the seller tab bar over this pushed screen; keep its height
+        // free, so the button can scroll clear of it at large text sizes.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            MerchantTabBar(selection: .constant(router.selectedTab)).hidden()
         }
         .background(WafferTheme.cream.ignoresSafeArea())
         .navigationBarBackButtonHidden()
