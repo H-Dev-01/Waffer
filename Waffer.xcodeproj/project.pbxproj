@@ -15,9 +15,22 @@
 		A1F0E2C23110C4D200A1B2C3 /* Waffer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Waffer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A1F0E2D03110C4D200A1B2C3 /* Exceptions for "Waffer" folder in "Waffer" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A1F0E2C13110C4D200A1B2C3 /* Waffer */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A1F0E2C43110C4D200A1B2C3 /* Waffer */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A1F0E2D03110C4D200A1B2C3 /* Exceptions for "Waffer" folder in "Waffer" target */,
+			);
 			path = Waffer;
 			sourceTree = "<group>";
 		};
@@ -260,6 +273,7 @@
 				DEVELOPMENT_TEAM = SVRT7C94Q4;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Waffer/Info.plist;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Waffer uses your location only while the app is open, to show distances and the home business offers closest to you. It is never shared with sellers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -293,6 +307,7 @@
 				DEVELOPMENT_TEAM = SVRT7C94Q4;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Waffer/Info.plist;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Waffer uses your location only while the app is open, to show distances and the home business offers closest to you. It is never shared with sellers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
