@@ -208,9 +208,13 @@ struct NearbyMapView: View {
             }
             .scrollTargetLayout()
         }
-        .contentMargins(.horizontal, 24, for: .scrollContent)
+        // 28 = half of the 56 pt taken off each card, so a centred card sits exactly where
+        // a swipe leaves it.
+        .contentMargins(.horizontal, 28, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $focusedID)
+        // Centre anchor: a pin tap scrolls its card to the same place a swipe does. Without
+        // it the card stopped off-centre, and the next swipe could snap a card half off screen.
+        .scrollPosition(id: $focusedID, anchor: .center)
         // A ScrollView takes all the height it is offered. Without this the card strip
         // filled the screen, the map itself was 0 points tall, and every camera change
         // fell back to showing the whole world.
