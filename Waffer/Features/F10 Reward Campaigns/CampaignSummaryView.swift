@@ -173,7 +173,7 @@ struct CampaignSummaryView: View {
     private func counter(_ value: Int, _ label: String) -> some View {
         VStack(spacing: 4) {
             Text("\(value)")
-                .font(.wafferNumber(28, weight: .bold))   // grows with the text size
+                .wafferNumberFont(28, weight: .bold)   // grows with the text size
                 .contentTransition(.numericText())
             Text(label).font(.caption).foregroundStyle(WafferTheme.muted)
         }

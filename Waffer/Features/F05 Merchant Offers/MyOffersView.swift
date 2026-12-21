@@ -30,7 +30,7 @@ struct MyOffersView: View {
                     // isn't split into "Ne-w" (same fix as F10's Rewards list, bug #109).
                     (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                                                   : AnyLayout(HStackLayout())) {
-                        Text("My offers").font(.wafferHeadline(30))
+                        Text("My offers").wafferHeadlineFont(30)
                         if !typeSize.isAccessibilitySize { Spacer() }
                         Button { router.push(.offerForm(nil)) } label: {   // 2
                             Label("New", systemImage: "plus")
