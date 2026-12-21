@@ -22,9 +22,8 @@ struct NearbyMapView: View {
     @State private var keepCamera = false        // true while the app (not a swipe) changes the card
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
-    /// True after the customer chooses an area on the map: the map then uses that area
-    /// even when location is on, until they tap "Show my location".
-    @State private var usesChosenArea = false
+    /// See `DiscoveryStore.mapUsesChosenArea`.
+    private var usesChosenArea: Bool { discovery.mapUsesChosenArea }
     @ScaledMetric(relativeTo: .body) private var scaledButtonSize = 44.0
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -84,7 +83,7 @@ struct NearbyMapView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             location.refresh()
-            centre(on: discovery.referenceLocation(user: location.location).coordinate, animated: false)
+            centre(on: reference.coordinate, animated: false)   // the chosen area if one was picked here
             selectFirstCard()   // selects the nearest card without zooming in
         }
         .onChange(of: discovery.selectedArea) { _, area in
@@ -108,7 +107,7 @@ struct NearbyMapView: View {
         .sheet(isPresented: $showingAreaPicker) {
             ChooseAreaSheet {
                 // The customer picked an area here, so use it instead of their location.
-                usesChosenArea = true
+                discovery.mapUsesChosenArea = true
                 centre(on: discovery.selectedArea.coordinate)
                 selectFirstCard()
             }
@@ -287,7 +286,7 @@ struct NearbyMapView: View {
         } else if !location.isAuthorized {
             location.requestPermission()
         } else if let user = location.location, DiscoveryStore.isInBahrain(user) {
-            usesChosenArea = false
+            discovery.mapUsesChosenArea = false
             selectFirstCard()
             withAnimation { camera = .userLocation(fallback: .automatic) }
         } else {
@@ -352,12 +351,11 @@ private struct BusinessMapCard: View {
                     .font(.subheadline)
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
                     .lineLimit(3)
-                HStack(spacing: 4) {
-                    Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
-                    Text("\(business.ratingText) · \(business.area.name) · \(distance)")
-                }
-                .font(.caption)
-                .foregroundStyle(WafferTheme.muted)
+                // One Text, so at large sizes the line wraps with the star kept next to the rating.
+                (Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)
+                    + Text(" \(business.ratingText) · \(business.area.name) · \(distance)"))
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
             }
             Spacer(minLength: 0)
         }
