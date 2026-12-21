@@ -16,6 +16,7 @@
 import Foundation
 import CoreLocation
 import Observation
+import OSLog
 import FirebaseFirestore
 
 /// A business row in search results, with the offer that made it match.
