@@ -507,6 +507,36 @@ final class OrderStore {
         }
     }
 
+    /// Follows every order placed at one business while the seller's order queue is open
+    /// (F09, BE-5). They sit next to the signed-in customer's own orders, so
+    /// `merchantOrders(for:)`, `updateStatus(orderID:to:)` and `reject(orderID:reason:)` work
+    /// on them as before. Stops when the calling task ends. Does nothing in demo mode.
+    func followBusinessOrders(_ businessID: UUID) async {
+        guard Backend.isLive, let uid = try? await Backend.ensureSignedIn() else { return }
+        let query = Backend.collection(FirestorePath.orders)
+            .whereField("businessID", isEqualTo: businessID.uuidString)
+        for await records in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: OrderRecord.self)).map { (document.documentID, $0) }
+            }
+        }) {
+            applyBusinessOrders(records, businessID: businessID, uid: uid)
+        }
+    }
+
+    /// Replaces other customers' orders at one business with the ones in Firestore. The
+    /// signed-in customer's own orders stay as `followOrders` keeps them.
+    private func applyBusinessOrders(_ records: [(String, OrderRecord)], businessID: UUID, uid: String) {
+        let remote = records.compactMap { $0.1.order(id: $0.0, currentUID: uid) }
+            .filter { $0.customerUID != uid }
+        let remoteIDs = Set(remote.map(\.id))
+        let kept = orders.filter { order in
+            !remoteIDs.contains(order.id)
+                && !(order.business.id == businessID && order.customerUID != nil && order.customerUID != uid)
+        }
+        orders = kept + remote
+    }
+
     private func followWallet(uid: String) async {
         let wallet = Backend.userCollection(uid, FirestorePath.vouchers)
         var checkedNewWallet = false
