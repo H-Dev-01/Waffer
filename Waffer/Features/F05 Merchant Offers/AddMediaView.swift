@@ -250,7 +250,7 @@ struct OfferSubmittedView: View {
                     .frame(width: 72, height: 72)
                     .background(WafferTheme.red, in: .circle)
                     .accessibilityHidden(true)
-                Text("Sent for review").font(.wafferHeadline())
+                Text("Sent for review").wafferHeadlineFont()
                 Text("A Waffer admin checks every offer before it goes live. We'll notify you when it's approved or if anything needs changing — usually within 24 hours.")
                     .font(.subheadline)
                     .foregroundStyle(WafferTheme.muted)
