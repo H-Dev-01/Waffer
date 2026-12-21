@@ -31,11 +31,11 @@ struct DeletePostSheet: View {
                     .foregroundStyle(WafferTheme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text("It will be removed from your page and the For you feed. Its views, likes and comments will be lost. This can’t be undone.")
-                    .font(.waffer(.body))
+                    .wafferFont(.body)
                     .lineSpacing(3)
                     .foregroundStyle(WafferTheme.muted)
                 Text("Only want it off the feed for now? Choose “Hide from feed” instead.")
-                    .font(.waffer(.caption))
+                    .wafferFont(.caption)
                     .foregroundStyle(WafferTheme.ink)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +96,7 @@ struct EditCaptionSheet: View {
                     if let error { ErrorText(error) }
                     Spacer()
                     Text("\(caption.count)/\(MerchantPost.captionLimit)")
-                        .font(.waffer(.caption))
+                        .wafferFont(.caption)
                         .foregroundStyle(WafferTheme.muted)
                         .accessibilityLabel("\(caption.count) of \(MerchantPost.captionLimit) characters")
                 }

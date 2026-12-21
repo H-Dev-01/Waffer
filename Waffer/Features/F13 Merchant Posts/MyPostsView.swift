@@ -57,10 +57,12 @@ struct MyPostsView: View {
     // MARK: 2 Title and New
 
     private var titleRow: some View {
-        HStack {
-            Text("My posts").font(.waffer(.h1)).foregroundStyle(WafferTheme.ink)
+        // On their own lines at accessibility text sizes, like My offers, so "New" isn't split.
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                      : AnyLayout(HStackLayout())) {
+            Text("My posts").wafferFont(.h1).foregroundStyle(WafferTheme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer()
+            if !typeSize.isAccessibilitySize { Spacer() }
             // Every post belongs to an offer, so a new one starts with the offer form (5.2)
             // and continues to Add media (5.3).
             Button { router.push(.offerForm(nil)) } label: {
@@ -90,7 +92,7 @@ struct MyPostsView: View {
     private func statCard(_ value: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value.shortCount).font(.title3.weight(.heavy)).foregroundStyle(WafferTheme.ink)
-            Text(label).font(.waffer(.caption)).foregroundStyle(WafferTheme.muted)
+            Text(label).wafferFont(.caption).foregroundStyle(WafferTheme.muted)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
@@ -137,7 +139,7 @@ struct MyPostsView: View {
                 .foregroundStyle(Color(hex: 0xF6ECD6))   // color/gold-s; fixed, because the toast is dark in both modes
                 .contentShape(.rect.inset(by: -12))
             }
-            .font(.waffer(.bodyStrong))
+            .wafferFont(.bodyStrong)
             .padding(.leading, 14)
             .padding(.trailing, 16)
             .padding(.vertical, 14)
@@ -180,6 +182,8 @@ struct MerchantPostTile: View {
                 if let label = status.tileLabel {
                     Text(label)
                         .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)   // "In review" stays on one line at the largest sizes
                         .foregroundStyle(status == .inReview ? WafferTheme.goldDark : WafferTheme.ink)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
@@ -192,7 +196,7 @@ struct MerchantPostTile: View {
                     Image(systemName: post.kind == .reel ? "play.circle" : "heart").fontWeight(.semibold)
                     Text(metric)
                 }
-                .font(.waffer(.captionStrong))
+                .wafferFont(.captionStrong)
                 .foregroundStyle(WafferTheme.white)
                 .padding(8)
             }

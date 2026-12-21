@@ -96,7 +96,7 @@ struct PostInsightsView: View {
                     .foregroundStyle(WafferTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(postedLine(post, status: status))
-                    .font(.waffer(.caption))
+                    .wafferFont(.caption)
                     .foregroundStyle(WafferTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Edit caption") { sheet = .caption }
@@ -204,7 +204,7 @@ struct PostInsightsView: View {
                 Image(systemName: symbol).fontWeight(.semibold).frame(width: iconSize, height: iconSize)
                 Text(label)
             }
-            .font(.waffer(.caption))
+            .wafferFont(.caption)
             .foregroundStyle(WafferTheme.muted)
             Text(value.formatted()).font(.title2.weight(.heavy)).foregroundStyle(WafferTheme.ink)
                 .contentTransition(.numericText())
@@ -233,10 +233,10 @@ struct PostInsightsView: View {
                         .frame(width: 40, height: 40)
                         .background(WafferTheme.redSoft, in: .rect(cornerRadius: 12))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(offer.title).font(.waffer(.bodyStrong)).foregroundStyle(WafferTheme.ink)
+                        Text(offer.title).wafferFont(.bodyStrong).foregroundStyle(WafferTheme.ink)
                         Text(isExpired ? "This offer has ended"
                              : "\(post.offerOpens.formatted()) \(post.offerOpens == 1 ? "person" : "people") opened the offer from this \(name)")
-                            .font(.waffer(.caption)).foregroundStyle(WafferTheme.muted)
+                            .wafferFont(.caption).foregroundStyle(WafferTheme.muted)
                     }
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -267,10 +267,14 @@ struct PostInsightsView: View {
             HStack(spacing: 12) {
                 Image(systemName: "message").font(.system(size: 17, weight: .medium)).foregroundStyle(WafferTheme.ink)
                     .frame(width: 20)
-                Text("Comments").font(.waffer(.bodyStrong)).foregroundStyle(WafferTheme.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(new > 0 ? "\(total) · \(new) new" : "\(total)")
-                    .font(.footnote).foregroundStyle(WafferTheme.muted)
+                // The count goes under the title at accessibility text sizes, so "Comments" isn't split.
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                              : AnyLayout(HStackLayout(spacing: 12))) {
+                    Text("Comments").wafferFont(.bodyStrong).foregroundStyle(WafferTheme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(new > 0 ? "\(total) · \(new) new" : "\(total)")
+                        .font(.footnote).foregroundStyle(WafferTheme.muted)
+                }
                 chevron
             }
             .padding(.vertical, 2)
@@ -310,7 +314,7 @@ struct PostInsightsView: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.waffer(.caption)).foregroundStyle(WafferTheme.muted).frame(maxWidth: .infinity)
+        Text(text).wafferFont(.caption).foregroundStyle(WafferTheme.muted).frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
     }
 }
@@ -319,7 +323,7 @@ struct PostInsightsView: View {
 private struct DeleteButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.waffer(.button))
+            .wafferFont(.button)
             .foregroundStyle(WafferTheme.red)
             .padding(.vertical, 6)                       // room around the icon at large text sizes
             .frame(maxWidth: .infinity, minHeight: 48)
