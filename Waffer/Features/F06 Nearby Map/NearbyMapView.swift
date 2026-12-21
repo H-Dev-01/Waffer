@@ -22,8 +22,6 @@ struct NearbyMapView: View {
     @State private var keepCamera = false        // true while the app (not a swipe) changes the card
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
-    @State private var stripWidth: CGFloat = 0   // card strip width, for `cardAnchor`
-    @State private var cardWidth: CGFloat = 0
     /// See `DiscoveryStore.mapUsesChosenArea`.
     private var usesChosenArea: Bool { discovery.mapUsesChosenArea }
     @ScaledMetric(relativeTo: .body) private var scaledButtonSize = 44.0
@@ -205,7 +203,6 @@ struct NearbyMapView: View {
                     }
                     .buttonStyle(.plain)
                     .containerRelativeFrame(.horizontal) { width, _ in width - 56 }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { cardWidth = $0 }
                     .id(business.id)
                 }
             }
@@ -213,11 +210,10 @@ struct NearbyMapView: View {
         }
         .contentMargins(.horizontal, Self.cardMargin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
-        // A pin tap scrolls its card to where a swipe leaves it (see `cardAnchor`). With the
-        // default anchor the card stopped off by about 30 pt, and the next swipe could snap
-        // a card half off screen.
-        .scrollPosition(id: $focusedID, anchor: cardAnchor)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stripWidth = $0 }
+        // Leading anchor (applied inside the content margin): a pin tap scrolls its card to
+        // where a swipe leaves it. With the default anchor the card stopped off by about
+        // 30 pt, and the next swipe could snap a card half off screen.
+        .scrollPosition(id: $focusedID, anchor: .leading)
         // A ScrollView takes all the height it is offered. Without this the card strip
         // filled the screen, the map itself was 0 points tall, and every camera change
         // fell back to showing the whole world.
@@ -238,13 +234,6 @@ struct NearbyMapView: View {
 
     /// Space before the first card; a swipe leaves each card this far from the left edge.
     private static let cardMargin: CGFloat = 24
-
-    /// The scroll anchor that puts a card's left edge `cardMargin` from the strip's left edge,
-    /// the same place a swipe leaves it: a unit point x lines up `x × card` with `x × strip`.
-    private var cardAnchor: UnitPoint {
-        guard cardWidth > 0, stripWidth > cardWidth else { return .leading }
-        return UnitPoint(x: Self.cardMargin / (stripWidth - cardWidth), y: 0.5)
-    }
 
     // MARK: Camera
 
