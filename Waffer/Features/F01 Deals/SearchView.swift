@@ -283,7 +283,7 @@ struct SearchView: View {
                 .foregroundStyle(WafferTheme.muted)
                 .frame(width: 72, height: 72)
                 .background(WafferTheme.beige, in: .circle)
-            Text("Nothing matches yet").font(.wafferHeadline(24))
+            Text("Nothing matches yet").wafferHeadlineFont(24)
             Text(noResultsMessage)
                 .font(.subheadline)
                 .foregroundStyle(WafferTheme.muted)

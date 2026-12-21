@@ -33,7 +33,7 @@ struct LocationPermissionView: View {
 
             VStack(spacing: 10) {
                 Text("Find home businesses near you")
-                    .font(.wafferHeadline(28))
+                    .wafferHeadlineFont(28)
                     .multilineTextAlignment(.center)
                 // 3 Explanation
                 Text("Waffer uses your location only while the app is open, to show distances and the offers closest to you.")
