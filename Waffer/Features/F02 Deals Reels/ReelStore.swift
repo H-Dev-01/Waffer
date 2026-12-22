@@ -8,10 +8,16 @@
 //  Short videos, each linked to one home business and one offer. Reels come
 //  from offers approved by an admin (F05 -> F07); customers like, comment,
 //  save, share, follow and report them. Hidden reels (F07) are not shown.
+//  BE-3: when the app is live, reels, likes, saves, follows and comments are in
+//  Firestore with live updates, and videos are on Cloudinary. In demo mode (or
+//  before reels are seeded) the sample reels are kept.
 //
 
 import Foundation
 import Observation
+import OSLog
+import FirebaseAuth
+import FirebaseFirestore
 
 /// Plain data, saved as JSON, so it is nonisolated (the target defaults to MainActor).
 nonisolated struct ReelComment: Identifiable, Hashable, Codable {
@@ -30,11 +36,16 @@ struct Reel: Identifiable, Hashable {
     var symbol: String              // artwork until the seller's video is available
     var videoURL: URL?              // a seller's uploaded video (F05)
     var imageData: Data?            // their photo, or a frame from their video
-    var likes: Int
+    var photoURL: URL?              // the same picture on Cloudinary (BE-3)
+    var likes: Int                  // live reels: everyone's likes; sample reels: without the customer's own
     var comments: [ReelComment]
+    var liveCommentCount: Int?      // set for reels from Firestore, whose comments load when opened
     var postedAt: Date
     var isHidden = false            // hidden by an admin (F07)
 
+    /// True for reels that come from Firestore.
+    var isLive: Bool { liveCommentCount != nil }
+    var commentCount: Int { liveCommentCount ?? comments.count }
     var audioLine: String { "Original audio · \(business.name)" }
     var shareText: String { "\(caption) – \(business.name) on Waffer" }
 }
@@ -76,6 +87,10 @@ final class ReelStore {
         followedBusinessIDs = Self.loadIDs(forKey: Keys.followed, from: defaults)
         savedIDs = Self.loadIDs(forKey: Keys.saved, from: defaults)
         likedIDs = Self.loadIDs(forKey: Keys.liked, from: defaults)
+
+        // Starts after the app's init has run Backend.configure(), so `Backend.isLive` is known.
+        // Does nothing in demo mode, previews and tests.
+        Task { [weak self] in await self?.follow() }
     }
 
     private static func loadIDs(forKey key: String, from defaults: UserDefaults) -> Set<UUID> {
@@ -115,9 +130,12 @@ final class ReelStore {
     func isSaved(_ reel: Reel) -> Bool { savedIDs.contains(reel.id) }
     func isFollowing(_ business: Business) -> Bool { followedBusinessIDs.contains(business.id) }
 
-    func likeCount(_ reel: Reel) -> Int { reel.likes + (isLiked(reel) ? 1 : 0) }
+    func likeCount(_ reel: Reel) -> Int {
+        reel.isLive ? max(reel.likes, isLiked(reel) ? 1 : 0) : reel.likes + (isLiked(reel) ? 1 : 0)
+    }
 
     func toggleLike(_ reel: Reel) {
+        if reel.isLive { return setLiked(!isLiked(reel), reel) }
         if likedIDs.contains(reel.id) { likedIDs.remove(reel.id) } else { likedIDs.insert(reel.id) }
         persist(likedIDs, forKey: Keys.liked)
     }
@@ -125,16 +143,19 @@ final class ReelStore {
     /// Double-tap only ever likes.
     func like(_ reel: Reel) {
         guard !likedIDs.contains(reel.id) else { return }
+        if reel.isLive { return setLiked(true, reel) }
         likedIDs.insert(reel.id)
         persist(likedIDs, forKey: Keys.liked)
     }
 
     func toggleSave(_ reel: Reel) {
+        if reel.isLive { return setSaved(!isSaved(reel), reel) }
         if savedIDs.contains(reel.id) { savedIDs.remove(reel.id) } else { savedIDs.insert(reel.id) }
         persist(savedIDs, forKey: Keys.saved)
     }
 
     func toggleFollow(_ business: Business) {
+        if Backend.isLive { return setFollowing(!isFollowing(business), business) }
         if followedBusinessIDs.contains(business.id) {
             followedBusinessIDs.remove(business.id)
         } else {
@@ -149,6 +170,7 @@ final class ReelStore {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = reels.firstIndex(where: { $0.id == reelID }) else { return false }
         let comment = ReelComment(author: author, text: String(trimmed.prefix(300)), date: .now)
+        if reels[index].isLive { return saveComment(comment, to: reelID) }
         reels[index].comments.insert(comment, at: 0)
         postedComments[reelID.uuidString, default: []].insert(comment, at: 0)
         if let data = try? JSONEncoder().encode(postedComments) {
@@ -161,19 +183,284 @@ final class ReelStore {
 
     func setHidden(_ hidden: Bool, reelID: UUID) {
         guard let index = reels.firstIndex(where: { $0.id == reelID }) else { return }
+        if reels[index].isLive {
+            Backend.save("hidden reel") { batch in
+                batch.updateData(["isHidden": hidden], forDocument: Self.document(reelID))
+            }
+        }
         reels[index].isHidden = hidden
     }
 
     /// Creates a reel from an approved offer that has a photo or video.
     /// A video's first frame is kept as its poster for the feed and the Saved reels grid.
-    func publishReel(for offer: MerchantOffer, business: Business) {
+    /// `photoURL` is the offer's photo when it is already on Cloudinary.
+    func publishReel(for offer: MerchantOffer, business: Business, photoURL: URL? = nil) {
         guard let media = offer.media, !reels.contains(where: { $0.offerID == offer.id }) else { return }
-        reels.append(Reel(id: UUID(), business: business, offerID: offer.id,
-                          offerChip: "\(offer.badge.capitalized) · \(business.name)",
-                          caption: offer.terms.isEmpty ? offer.title : "\(offer.title). \(offer.terms)",
-                          symbol: offer.category.symbol, videoURL: media.videoURL,
-                          imageData: media.previewImageData,
-                          likes: 0, comments: [], postedAt: .now))
+        // The offer's id is also the reel's id, so approving twice can't make two reels.
+        let reel = Reel(id: offer.id, business: business, offerID: offer.id,
+                        offerChip: "\(offer.badge.capitalized) · \(business.name)",
+                        caption: offer.terms.isEmpty ? offer.title : "\(offer.title). \(offer.terms)",
+                        symbol: offer.category.symbol, videoURL: media.videoURL,
+                        imageData: media.previewImageData, photoURL: photoURL,
+                        likes: 0, comments: [], postedAt: .now)
+        if Backend.isLive {
+            publishLive(reel)
+        } else {
+            reels.append(reel)
+        }
+    }
+
+    // MARK: Live data (BE-3)
+
+    /// Set when a new reel's video or photo could not be uploaded; the admin console shows it.
+    var publishProblem: String?
+    /// Videos and photos that aren't on Cloudinary yet, kept between launches.
+    private(set) var pendingMedia: [PendingReelMedia] = []
+    private var uploadingIDs: Set<UUID> = []
+
+    /// The signed-in user whose likes, saves and follows are shown. A like is refused until the
+    /// liked list has loaded, so one customer can never be counted twice.
+    @ObservationIgnored private var userID: String?
+    @ObservationIgnored private var hasLoadedLikes = false
+    @ObservationIgnored private var hasLoadedSaves = false
+    @ObservationIgnored private var userListeners: [Task<Void, Never>] = []
+
+    /// nil until the first answer arrives.
+    @ObservationIgnored private var reelRecords: [(id: String, record: ReelRecord)]?
+    @ObservationIgnored private var businesses: [UUID: Business] = [:]
+    @ObservationIgnored private var liveComments: [UUID: [ReelComment]] = [:]
+
+    private static func document(_ reelID: UUID) -> DocumentReference {
+        Backend.collection(FirestorePath.reels).document(reelID.uuidString)
+    }
+
+    /// Follows reels and the customer's own lists until the app quits.
+    private func follow() async {
+        guard Backend.isLive else { return }
+        pendingMedia = PendingReelMedia.loadAll()
+        let uid: String
+        do { uid = try await Backend.ensureSignedIn() } catch {
+            Backend.log.error("Reels stay on sample data: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        #if DEBUG
+        await ReelSeeder.seedIfRequested(uid: uid)
+        #endif
+        followUser(uid)
+        // Signing in to another account (BE-1) switches to that account's lists.
+        _ = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            let uid = user?.uid
+            Task { @MainActor in self?.followUser(uid) }
+        }
+        async let businesses: Void = followBusinesses()
+        async let reels: Void = followReels()
+        _ = await (businesses, reels)
+    }
+
+    private func followBusinesses() async {
+        for await records in Backend.listen(to: Backend.collection(FirestorePath.businesses), { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: BusinessRecord.self)).map { (id: document.documentID, record: $0) }
+            }
+        }) {
+            let loaded = records.compactMap { $0.record.business(id: $0.id) }
+            businesses = Dictionary(loaded.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            rebuildReels()
+        }
+    }
+
+    private func followReels() async {
+        for await records in Backend.listen(to: Backend.collection(FirestorePath.reels), { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: ReelRecord.self)).map { (id: document.documentID, record: $0) }
+            }
+        }) {
+            reelRecords = records
+            rebuildReels()
+        }
+    }
+
+    /// Joins the reel records to their businesses. Until Firestore has both, the sample reels
+    /// stay, so a project that isn't seeded yet doesn't show an empty Reels tab.
+    private func rebuildReels() {
+        guard let reelRecords, !reelRecords.isEmpty, !businesses.isEmpty else { return }
+        reels = reelRecords.compactMap { entry in
+            guard let businessID = UUID(uuidString: entry.record.businessID),
+                  let business = businesses[businessID],
+                  let id = UUID(uuidString: entry.id) else { return nil }
+            return entry.record.reel(id: entry.id, business: business, comments: liveComments[id] ?? [])
+        }
+    }
+
+    /// Follows one user's liked reels, saved reels and followed businesses.
+    private func followUser(_ uid: String?) {
+        guard uid != userID else { return }
+        userListeners.forEach { $0.cancel() }
+        userListeners = []
+        userID = uid
+        hasLoadedLikes = false
+        hasLoadedSaves = false
+        guard let uid else {
+            likedIDs = []
+            savedIDs = []
+            followedBusinessIDs = []
+            return
+        }
+        userListeners = [
+            Task { [weak self] in
+                for await ids in Self.ids(in: FirestorePath.likedReels, of: uid) {
+                    self?.likedIDs = ids
+                    self?.hasLoadedLikes = true
+                }
+            },
+            Task { [weak self] in
+                for await ids in Self.ids(in: FirestorePath.savedReels, of: uid) {
+                    self?.savedIDs = ids
+                    self?.hasLoadedSaves = true
+                }
+            },
+            Task { [weak self] in
+                for await ids in Self.ids(in: FirestorePath.following, of: uid) {
+                    self?.followedBusinessIDs = ids
+                }
+            },
+        ]
+    }
+
+    private static func ids(in list: String, of uid: String) -> AsyncStream<Set<UUID>> {
+        Backend.listen(to: Backend.userCollection(uid, list)) { snapshot in
+            Set(snapshot.documents.compactMap { UUID(uuidString: $0.documentID) })
+        }
+    }
+
+    private func setLiked(_ liked: Bool, _ reel: Reel) {
+        guard let userID, hasLoadedLikes else { return }
+        if liked { likedIDs.insert(reel.id) } else { likedIDs.remove(reel.id) }
+        setEntry(liked, id: reel.id, in: FirestorePath.likedReels, of: userID, counter: "likes", what: "like")
+    }
+
+    private func setSaved(_ saved: Bool, _ reel: Reel) {
+        guard let userID, hasLoadedSaves else { return }
+        if saved { savedIDs.insert(reel.id) } else { savedIDs.remove(reel.id) }
+        setEntry(saved, id: reel.id, in: FirestorePath.savedReels, of: userID, counter: "saves", what: "saved reel")
+    }
+
+    private func setFollowing(_ following: Bool, _ business: Business) {
+        guard let userID else { return }
+        if following { followedBusinessIDs.insert(business.id) } else { followedBusinessIDs.remove(business.id) }
+        setEntry(following, id: business.id, in: FirestorePath.following, of: userID, counter: nil, what: "follow")
+    }
+
+    /// Adds or removes one entry in a user's list and, for reels, changes the reel's count with it.
+    private func setEntry(_ isOn: Bool, id: UUID, in list: String, of uid: String, counter: String?, what: String) {
+        Backend.save(what) { batch in
+            let entry = Backend.userCollection(uid, list).document(id.uuidString)
+            if isOn {
+                batch.setData(["createdAt": Timestamp(date: .now)], forDocument: entry)
+            } else {
+                batch.deleteDocument(entry)
+            }
+            if let counter {
+                batch.updateData([counter: FieldValue.increment(Int64(isOn ? 1 : -1))], forDocument: Self.document(id))
+            }
+        }
+    }
+
+    // MARK: Live comments
+
+    /// Follows one reel's comments, newest first, while its comments sheet is open.
+    func followComments(of reelID: UUID) async {
+        guard reel(id: reelID)?.isLive == true else { return }
+        let query = Self.document(reelID).collection(FirestorePath.comments)
+            .order(by: "createdAt", descending: true)
+            .limit(to: 200)
+        for await comments in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: ReelCommentRecord.self))?.comment(id: document.documentID)
+            }
+        }) {
+            liveComments[reelID] = comments
+            guard let index = reels.firstIndex(where: { $0.id == reelID }) else { continue }
+            reels[index].comments = comments
+        }
+    }
+
+    /// The comment shows at once through `followComments`. False when nobody is signed in yet,
+    /// so the text stays in the field.
+    private func saveComment(_ comment: ReelComment, to reelID: UUID) -> Bool {
+        guard let userID else { return false }
+        Backend.save("comment") { batch in
+            let record = ReelCommentRecord(author: comment.author, authorUID: userID,
+                                           text: comment.text, createdAt: comment.date)
+            try batch.setData(from: record, forDocument: Self.document(reelID)
+                .collection(FirestorePath.comments).document(comment.id.uuidString))
+            batch.updateData(["commentCount": FieldValue.increment(Int64(1))], forDocument: Self.document(reelID))
+        }
+        return true
+    }
+
+    // MARK: Publishing a live reel
+
+    /// Adds the reel for everyone at once, with its artwork, then uploads its video or photo.
+    /// The file is kept on this phone until the upload works, so nothing is lost if the
+    /// upload fails or the app closes: the admin console shows it with "Try again".
+    private func publishLive(_ reel: Reel) {
+        var reel = reel
+        let localVideo = reel.videoURL.flatMap { $0.isFileURL && $0.isPlayableMedia ? $0 : nil }
+        if reel.videoURL?.isFileURL == true { reel.videoURL = nil }
+
+        var media: PendingReelMedia?
+        do {
+            if let localVideo {
+                media = try .saveVideo(localVideo, reelID: reel.id, businessName: reel.business.name, title: reel.caption)
+            } else if reel.photoURL == nil, let photo = reel.imageData {
+                media = try .savePhoto(photo, reelID: reel.id, businessName: reel.business.name, title: reel.caption)
+            }
+        } catch {
+            Backend.log.error("Reel media not kept: \(error.localizedDescription, privacy: .public)")
+            publishProblem = "\(reel.business.name)'s reel is live without its video or photo. \(error.localizedDescription)"
+        }
+
+        var record = ReelRecord(reel)
+        record.commentCount = 0
+        Backend.save("new reel") { batch in
+            try batch.setData(from: record, forDocument: Self.document(reel.id))
+        }
+        if let media {
+            pendingMedia.append(media)
+            uploadMedia(media)
+        }
+    }
+
+    func isUploading(_ media: PendingReelMedia) -> Bool { uploadingIDs.contains(media.id) }
+
+    /// Uploads a reel's video or photo and adds it to the same reel. Also the admin's "Try again".
+    func uploadMedia(_ media: PendingReelMedia) {
+        guard Backend.isLive, uploadingIDs.insert(media.id).inserted else { return }
+        Task {
+            defer { uploadingIDs.remove(media.id) }
+            do {
+                var fields: [AnyHashable: Any] = [:]
+                if media.isVideo {
+                    let data = try await ReelVideo.compressed(media.fileURL, maxBytes: CloudinaryUploader.maxVideoBytes)
+                    let video = try await CloudinaryUploader.uploadVideo(data, folder: "reels").secureURL
+                    fields["videoURL"] = video.absoluteString
+                    // Cloudinary makes a picture of the video when its link ends in .jpg.
+                    fields["photoURL"] = video.deletingPathExtension().appendingPathExtension("jpg").absoluteString
+                } else {
+                    let data = try Data(contentsOf: media.fileURL)
+                    fields["photoURL"] = try await CloudinaryUploader.uploadImage(data, folder: "reels").secureURL.absoluteString
+                }
+                // The file is only deleted after the server has the link.
+                try await Self.document(media.id).updateData(fields)
+                media.delete()
+                pendingMedia.removeAll { $0.id == media.id }
+            } catch {
+                Backend.log.error("Reel media upload failed: \(error.localizedDescription, privacy: .public)")
+                publishProblem = "\(media.businessName)'s reel is live without its \(media.isVideo ? "video" : "photo"). "
+                    + "Use Try again on the Moderation screen. \(error.localizedDescription)"
+            }
+        }
     }
 
     // MARK: Sample reels (Figma: Reels)

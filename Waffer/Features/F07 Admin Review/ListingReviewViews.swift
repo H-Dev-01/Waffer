@@ -17,7 +17,9 @@ enum ListingQueue {
         let own = merchantOffers.offers(with: .pending).map {
             PendingListing(offer: $0, business: merchantOffers.business, isFromMerchantStore: true)
         }
-        return (own + moderation.otherSellerListings)
+        // An offer that is on this phone and in Firestore is listed once.
+        let ownIDs = Set(own.map(\.id))
+        return (own + moderation.otherSellerListings.filter { !ownIDs.contains($0.id) })
             .sorted { ($0.offer.submittedAt ?? .distantPast) < ($1.offer.submittedAt ?? .distantPast) }
     }
 }
@@ -90,6 +92,8 @@ struct PendingListingsView: View {
     private func row(_ listing: PendingListing) -> some View {
         AdaptiveRow(spacing: 12) {
             OfferMediaThumbnail(offer: listing.offer, size: 46)
+                .overlay { if let photo = listing.photoURL { RemotePhoto(url: photo, width: 200) } }
+                .clipShape(.rect(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
                 Text(listing.offer.title).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                 Text("\(listing.business.name) · \((listing.offer.submittedAt ?? .now).formatted(.relative(presentation: .named)))")
@@ -139,7 +143,7 @@ struct ListingReviewView: View {
             if let listing {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        mediaPreview(listing.offer)                 // 2
+                        mediaPreview(listing.offer, photoURL: listing.photoURL)   // 2
                         offerDetails(listing.offer)                 // 3
                         sellerInfo(listing.business)                // 4
 
@@ -183,7 +187,7 @@ struct ListingReviewView: View {
     // MARK: Sections
 
     @ViewBuilder
-    private func mediaPreview(_ offer: MerchantOffer) -> some View {
+    private func mediaPreview(_ offer: MerchantOffer, photoURL: URL?) -> some View {
         ZStack(alignment: .topLeading) {
             if let videoPlayer {
                 VideoPlayer(player: videoPlayer)
@@ -191,6 +195,7 @@ struct ListingReviewView: View {
                 Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }
             } else {
                 ArtworkView(symbol: offer.category.symbol, cornerRadius: 0, symbolScale: 0.3)
+                    .overlay { if let photoURL { RemotePhoto(url: photoURL, width: 1080) } }
             }
             Text(mediaLabel(offer))
                 .font(.caption.weight(.semibold))

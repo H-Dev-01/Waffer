@@ -20,7 +20,14 @@ struct CommentsSheet: View {
     let reelID: UUID
 
     @State private var text = ""
+    @State private var couldNotLoad = false
     @FocusState private var composing: Bool
+
+    /// The reel has comments, but none have arrived yet.
+    private var isWaiting: Bool {
+        guard let reel = store.reel(id: reelID) else { return false }
+        return reel.comments.isEmpty && reel.commentCount > 0
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -30,7 +37,16 @@ struct CommentsSheet: View {
             let comments = store.reel(id: reelID)?.comments ?? []
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    if comments.isEmpty {
+                    if isWaiting, couldNotLoad {
+                        Text("Comments couldn't be loaded. Check your internet connection.")
+                            .font(.subheadline)
+                            .foregroundStyle(WafferTheme.muted)
+                            .padding(.vertical, 20)
+                    } else if isWaiting {
+                        ProgressView("Loading comments…")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 20)
+                    } else if comments.isEmpty {
                         Text("No comments yet. Be the first to say something nice.")
                             .font(.subheadline)
                             .foregroundStyle(WafferTheme.muted)
@@ -77,6 +93,15 @@ struct CommentsSheet: View {
             }
         }
         .padding(16)
+        // Live while the sheet is open; starts again when the live reel replaces a sample one (BE-3).
+        .task(id: store.reel(id: reelID)?.isLive) { await store.followComments(of: reelID) }
+        // Stops the spinner after 8 seconds. Comments that arrive later still show.
+        .task(id: isWaiting) {
+            couldNotLoad = false
+            guard isWaiting else { return }
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            couldNotLoad = true
+        }
         // Dark text on the cream sheet in dark mode too (QA-F02 check 12).
         .foregroundStyle(WafferTheme.ink)
         .presentationDetents([.medium, .large])
@@ -117,7 +142,8 @@ struct CommentsSheet: View {
     }
 
     private func send() {
-        let author = firstName.split(separator: " ").first.map(String.init) ?? "You"
+        // Live comments are read by everyone, so a customer without a name isn't "You" to others (BE-3).
+        let author = firstName.split(separator: " ").first.map(String.init) ?? (Backend.isLive ? "Customer" : "You")
         if store.addComment(text, to: reelID, author: author) { text = "" }
     }
 }
@@ -370,6 +396,8 @@ private struct ReelThumbnail: View {
                 .clipShape(.rect(cornerRadius: 14))
         } else {
             ArtworkView(symbol: reel.symbol, cornerRadius: 14)
+                .overlay { if let photo = reel.photoURL { RemotePhoto(url: photo, width: 400) } }
+                .clipShape(.rect(cornerRadius: 14))
         }
     }
 }
