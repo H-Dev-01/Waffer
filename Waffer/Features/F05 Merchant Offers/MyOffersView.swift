@@ -30,7 +30,7 @@ struct MyOffersView: View {
                     // isn't split into "Ne-w" (same fix as F10's Rewards list, bug #109).
                     (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                                                   : AnyLayout(HStackLayout())) {
-                        Text("My offers").font(.wafferHeadline(30))
+                        Text("My offers").wafferHeadlineFont(30)
                         if !typeSize.isAccessibilitySize { Spacer() }
                         Button { router.push(.offerForm(nil)) } label: {   // 2
                             Label("New", systemImage: "plus")
@@ -120,7 +120,10 @@ struct MyOffersView: View {
         return Button {
             if status != .expired { router.push(.offerForm(offer.id)) }
         } label: {
-            HStack(spacing: 12) {
+            // Stacked at accessibility text sizes: next to the title the badge had no room
+            // and split mid-word, "Pendin-g review" (bug #122).
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                          : AnyLayout(HStackLayout(spacing: 12))) {
                 OfferMediaThumbnail(offer: offer, size: 50)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(offer.title.isEmpty ? "Untitled offer" : offer.title)
@@ -132,10 +135,11 @@ struct MyOffersView: View {
                         .foregroundStyle(status == .rejected ? WafferTheme.red : WafferTheme.muted)
                         .multilineTextAlignment(.leading)
                 }
-                Spacer(minLength: 8)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 MerchantStatusBadge(status: status)
             }
             .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -200,7 +204,8 @@ struct MerchantStatusBadge: View {
     var body: some View {
         switch status {
         case .live: Pill(text: "Live", foreground: WafferTheme.green, background: WafferTheme.greenSoft)
-        case .pending: Pill(text: "Pending review", foreground: WafferTheme.gold, background: WafferTheme.goldSoft)
+        // goldDark: gold on goldSoft is only about 2.8:1 in light mode (bug #122).
+        case .pending: Pill(text: "Pending review", foreground: WafferTheme.goldDark, background: WafferTheme.goldSoft)
         case .draft: Pill(text: "Draft", foreground: WafferTheme.muted, background: WafferTheme.beige)
         case .expired: Pill(text: "Expired", foreground: WafferTheme.muted, background: WafferTheme.beige)
         case .rejected: Pill(text: "Rejected", foreground: WafferTheme.red, background: WafferTheme.redSoft)

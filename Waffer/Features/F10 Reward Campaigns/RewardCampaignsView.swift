@@ -68,7 +68,7 @@ struct RewardCampaignsView: View {
     }
 
     private var title: some View {
-        Text("Rewards").font(.wafferHeadline(30))
+        Text("Rewards").wafferHeadlineFont(30)
             .accessibilityAddTraits(.isHeader)
     }
 
