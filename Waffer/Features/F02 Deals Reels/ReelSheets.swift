@@ -122,7 +122,8 @@ struct CommentsSheet: View {
     }
 
     private func send() {
-        let author = firstName.split(separator: " ").first.map(String.init) ?? "You"
+        // Live comments are read by everyone, so a customer without a name isn't "You" to others (BE-3).
+        let author = firstName.split(separator: " ").first.map(String.init) ?? (Backend.isLive ? "Customer" : "You")
         if store.addComment(text, to: reelID, author: author) { text = "" }
     }
 }
