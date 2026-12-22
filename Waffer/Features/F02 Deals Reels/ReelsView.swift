@@ -18,6 +18,7 @@ struct ReelsView: View {
 
     @State private var feed: Feed
     @State private var currentID: UUID?
+    @State private var linkedReelID: UUID?       // from a shared link, until it is shown
 
     init(feed: Feed = .forYou) {
         _feed = State(initialValue: feed)
@@ -54,10 +55,19 @@ struct ReelsView: View {
         .onChange(of: router.reelToShow, initial: true) { _, id in
             guard let id else { return }
             router.reelToShow = nil
-            guard store.forYou.contains(where: { $0.id == id }) else { return }
-            feed = .forYou
-            currentID = id
+            linkedReelID = id
+            showLinkedReel()
         }
+        // A link can open the app before its reel has arrived from Firestore (BE-3).
+        .onChange(of: store.forYou.map(\.id)) { showLinkedReel() }
+        .onDisappear { linkedReelID = nil }
+    }
+
+    private func showLinkedReel() {
+        guard let id = linkedReelID, store.forYou.contains(where: { $0.id == id }) else { return }
+        linkedReelID = nil
+        feed = .forYou
+        currentID = id
     }
 
     private var feedTabs: some View {
@@ -224,6 +234,7 @@ struct ReelPage: View {
             Color.black.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
         } else {
             AnimatedArtwork(symbol: reel.symbol, isPlaying: isActive && !isPaused)
+                .overlay { if let photo = reel.photoURL { RemotePhoto(url: photo, width: 1080) } }
         }
     }
 
@@ -306,7 +317,7 @@ struct ReelPage: View {
             railButton(store.isLiked(reel) ? "heart.fill" : "heart", label: compact(store.likeCount(reel)),
                        tint: store.isLiked(reel) ? WafferTheme.red : .white,
                        accessibility: store.isLiked(reel) ? "Unlike" : "Like") { store.toggleLike(reel) }
-            railButton("bubble.right", label: compact(reel.comments.count), accessibility: "Comments", action: onComments)
+            railButton("bubble.right", label: compact(reel.commentCount), accessibility: "Comments", action: onComments)
             railButton(store.isSaved(reel) ? "bookmark.fill" : "bookmark", label: store.isSaved(reel) ? "Saved" : "Save",
                        accessibility: store.isSaved(reel) ? "Remove from saved" : "Save reel") { store.toggleSave(reel) }
             railButton("square.and.arrow.up", label: "Share", accessibility: "Share", action: onShare)
@@ -357,6 +368,27 @@ struct ReelPage: View {
         } else {
             router.homePath = [.business(reel.business)]
         }
+    }
+}
+
+/// A Cloudinary photo that fills its space. Nothing is drawn until it has loaded, so the
+/// artwork behind it shows while loading, offline or when the photo is missing (BE-3).
+struct RemotePhoto: View {
+    let url: URL
+    let width: Int
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                AsyncImage(url: CloudinaryUploader.resized(url, width: width)) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

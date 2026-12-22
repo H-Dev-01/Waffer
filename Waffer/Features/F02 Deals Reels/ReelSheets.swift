@@ -30,7 +30,11 @@ struct CommentsSheet: View {
             let comments = store.reel(id: reelID)?.comments ?? []
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    if comments.isEmpty {
+                    if comments.isEmpty, (store.reel(id: reelID)?.commentCount ?? 0) > 0 {
+                        ProgressView("Loading comments…")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 20)
+                    } else if comments.isEmpty {
                         Text("No comments yet. Be the first to say something nice.")
                             .font(.subheadline)
                             .foregroundStyle(WafferTheme.muted)
@@ -77,6 +81,7 @@ struct CommentsSheet: View {
             }
         }
         .padding(16)
+        .task { await store.followComments(of: reelID) }     // live while the sheet is open (BE-3)
         // Dark text on the cream sheet in dark mode too (QA-F02 check 12).
         .foregroundStyle(WafferTheme.ink)
         .presentationDetents([.medium, .large])
@@ -370,6 +375,8 @@ private struct ReelThumbnail: View {
                 .clipShape(.rect(cornerRadius: 14))
         } else {
             ArtworkView(symbol: reel.symbol, cornerRadius: 14)
+                .overlay { if let photo = reel.photoURL { RemotePhoto(url: photo, width: 400) } }
+                .clipShape(.rect(cornerRadius: 14))
         }
     }
 }

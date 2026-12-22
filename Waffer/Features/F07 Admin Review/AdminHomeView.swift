@@ -18,6 +18,8 @@ enum AdminRoute: Hashable {
 
 /// The admin console: one navigation stack, no tab bar.
 struct AdminRootView: View {
+    @Environment(ModerationStore.self) private var moderation
+    @Environment(ReelStore.self) private var reels
     @State private var path: [AdminRoute] = []
 
     var body: some View {
@@ -33,6 +35,16 @@ struct AdminRootView: View {
                 }
         }
         .tint(WafferTheme.red)
+        .task { await moderation.follow() }      // live reports and pending offers (BE-3)
+        .alert("Reel published without media", isPresented: showsPublishProblem) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(reels.publishProblem ?? "")
+        }
+    }
+
+    private var showsPublishProblem: Binding<Bool> {
+        Binding { reels.publishProblem != nil } set: { if !$0 { reels.publishProblem = nil } }
     }
 }
 
@@ -113,7 +125,7 @@ struct AdminHomeView: View {
     }
 
     private var pendingCount: Int {
-        merchantOffers.count(of: .pending) + moderation.otherSellerListings.count
+        ListingQueue.all(merchantOffers: merchantOffers, moderation: moderation).count
     }
 
     private func counter(_ value: Int, _ label: String, background: Color) -> some View {

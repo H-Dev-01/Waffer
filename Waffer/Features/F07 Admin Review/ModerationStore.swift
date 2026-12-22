@@ -8,10 +8,15 @@
 //  Customer reports (filed from Reels, F02) grouped per reported item, the
 //  review queue of offers submitted by sellers (F05), and a log of the
 //  admin's decisions for accountability.
+//  BE-3: when the app is live, reports and pending offers come from Firestore
+//  while the admin console is open, and decisions are saved there, so every
+//  customer sees them. In demo mode the sample data is used.
 //
 
 import Foundation
 import Observation
+import OSLog
+import FirebaseFirestore
 
 // MARK: - Reports
 
@@ -36,13 +41,14 @@ enum ReportReason: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-enum ReportTarget: Hashable {
+/// Plain data, used as a key when reports are grouped, so it is nonisolated.
+nonisolated enum ReportTarget: Hashable {
     case reel(UUID)
     case offer(UUID)
 }
 
 struct Report: Identifiable, Hashable {
-    let id = UUID()
+    var id = UUID()
     let reason: ReportReason
     let details: String
     let date: Date
@@ -110,14 +116,16 @@ struct PendingListing: Identifiable, Hashable {
     let business: Business
     /// True for the signed-in seller's offers (MerchantOfferStore); false for other sellers' sample listings.
     let isFromMerchantStore: Bool
+    /// The offer's photo on Cloudinary (BE-3), when it has one.
+    var photoURL: URL?
 }
 
 @Observable
 final class ModerationStore {
     private(set) var cases: [ReportCase]
     private(set) var actions: [AdminAction]
-    /// Listings from other sellers (until there is a backend, the signed-in seller's
-    /// offers come from MerchantOfferStore).
+    /// Listings from other sellers: pending offers in Firestore, or samples in demo mode.
+    /// The signed-in seller's offers come from MerchantOfferStore (until BE-6).
     private(set) var otherSellerListings: [PendingListing]
 
     init(sample: Bool = true) {
@@ -132,6 +140,10 @@ final class ModerationStore {
         let report = Report(reason: reason,
                             details: String(details.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)),
                             date: .now)
+        if Backend.isLive {
+            Task { await saveReport(report, about: reel) }
+            return
+        }
         if let index = cases.firstIndex(where: { $0.target == .reel(reel.id) && $0.isOpen }) {
             cases[index].reports.append(report)
         } else {
@@ -153,6 +165,7 @@ final class ModerationStore {
         cases[index].resolution = resolution
         cases[index].resolvedAt = .now
         let item = cases[index]
+        if isLive { saveResolution(of: item) }
         let kind: AdminAction.Kind = switch resolution {
         case .dismissed: .dismissed
         case .warned: .warned
@@ -178,7 +191,8 @@ final class ModerationStore {
             discovery.publish(listing.offer.customerOffer(business: listing.business))
             removeOtherSellerListing(id: listing.id)
         }
-        reels.publishReel(for: listing.offer, business: listing.business)
+        if isLive { saveApproval(of: listing) }
+        reels.publishReel(for: listing.offer, business: listing.business, photoURL: listing.photoURL)
         log(.approved, title: "Approved · \(listing.offer.title)",
             business: listing.business.name, symbol: listing.offer.category.symbol)
     }
@@ -193,6 +207,7 @@ final class ModerationStore {
         } else {
             removeOtherSellerListing(id: listing.id)
         }
+        if isLive { saveRejection(of: listing, reason: reason) }
         log(.rejected, title: "Rejected · \(listing.offer.title)",
             business: listing.business.name, symbol: listing.offer.category.symbol)
         return true
@@ -211,6 +226,171 @@ final class ModerationStore {
 
     func log(_ kind: AdminAction.Kind, title: String, business: String, symbol: String) {
         actions.insert(AdminAction(kind: kind, title: title, business: business, symbol: symbol, date: .now), at: 0)
+    }
+
+    // MARK: Live data (BE-3)
+
+    /// True once the console is signed in and reads Firestore instead of the samples.
+    @ObservationIgnored private var isLive = false
+    @ObservationIgnored private var businesses: [UUID: Business] = [:]
+    /// nil until the first answer arrives.
+    @ObservationIgnored private var reportRecords: [(id: UUID, record: ReportRecord)]?
+    @ObservationIgnored private var offerRecords: [(id: UUID, record: OfferRecord)]?
+
+    private static func offerDocument(_ id: UUID) -> DocumentReference {
+        Backend.collection(FirestorePath.offers).document(id.uuidString)
+    }
+
+    /// Follows reports and pending offers while the admin console is open. Customers' phones
+    /// never read the reports.
+    func follow() async {
+        guard Backend.isLive else { return }
+        do { try await Backend.ensureSignedIn() } catch {
+            Backend.log.error("Moderation stays on sample data: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        if !isLive {
+            isLive = true
+            cases = []
+            actions = []
+            otherSellerListings = []
+        }
+        async let businesses: Void = followBusinesses()
+        async let reports: Void = followReports()
+        async let offers: Void = followPendingOffers()
+        _ = await (businesses, reports, offers)
+    }
+
+    private func followBusinesses() async {
+        for await records in Backend.listen(to: Backend.collection(FirestorePath.businesses), { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: BusinessRecord.self)).map { (id: document.documentID, record: $0) }
+            }
+        }) {
+            let loaded = records.compactMap { $0.record.business(id: $0.id) }
+            businesses = Dictionary(loaded.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            rebuildCases()
+            rebuildListings()
+        }
+    }
+
+    private func followReports() async {
+        for await records in Backend.listen(to: Backend.collection(FirestorePath.reports), { snapshot in
+            snapshot.documents.compactMap { document -> (id: UUID, record: ReportRecord)? in
+                guard let id = UUID(uuidString: document.documentID),
+                      let record = try? document.data(as: ReportRecord.self) else { return nil }
+                return (id: id, record: record)
+            }
+        }) {
+            reportRecords = records
+            rebuildCases()
+        }
+    }
+
+    private func followPendingOffers() async {
+        let query = Backend.collection(FirestorePath.offers)
+            .whereField("status", isEqualTo: OfferRecord.Status.pending.rawValue)
+        for await records in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document -> (id: UUID, record: OfferRecord)? in
+                guard let id = UUID(uuidString: document.documentID),
+                      let record = try? document.data(as: OfferRecord.self) else { return nil }
+                return (id: id, record: record)
+            }
+        }) {
+            offerRecords = records
+            rebuildListings()
+        }
+    }
+
+    private func rebuildCases() {
+        guard let reportRecords, !businesses.isEmpty else { return }
+        cases = ReportRecord.cases(from: reportRecords, businesses: businesses)
+    }
+
+    /// Offers that ended while waiting are left out, like the seller's own expired offers.
+    private func rebuildListings() {
+        guard let offerRecords, !businesses.isEmpty else { return }
+        otherSellerListings = offerRecords.compactMap { entry in
+            guard entry.record.endsAt > .now,
+                  let businessID = UUID(uuidString: entry.record.businessID),
+                  let business = businesses[businessID],
+                  let offer = entry.record.offer(id: entry.id.uuidString, business: business) else { return nil }
+            var listing = MerchantOffer(id: entry.id)
+            listing.title = offer.title
+            listing.category = business.category
+            listing.originalPrice = offer.originalPrice
+            listing.offerPrice = offer.offerPrice
+            listing.startDate = entry.record.createdAt
+            // `endsAt` is midnight after the last day, so a moment before it is still that day.
+            listing.endDate = entry.record.endsAt.addingTimeInterval(-1)
+            listing.terms = offer.terms
+            listing.pickupAvailable = offer.pickupAvailable
+            listing.storedStatus = .pending
+            listing.submittedAt = entry.record.createdAt
+            let photoURL = entry.record.photoURL.flatMap { URL(string: $0) }
+            if photoURL != nil { listing.media = OfferMedia(kind: .photo) }
+            return PendingListing(offer: listing, business: business, isFromMerchantStore: false, photoURL: photoURL)
+        }
+    }
+
+    private func saveReport(_ report: Report, about reel: Reel) async {
+        do {
+            let uid = try await Backend.ensureSignedIn()
+            let record = ReportRecord(targetType: .reel, targetID: reel.id.uuidString,
+                                      title: reel.caption.components(separatedBy: ".").first ?? reel.caption,
+                                      businessID: reel.business.id.uuidString, symbol: reel.symbol,
+                                      reason: report.reason.rawValue, details: report.details,
+                                      reporterUID: uid, createdAt: report.date)
+            Backend.save("report") { batch in
+                try batch.setData(from: record, forDocument: Backend.collection(FirestorePath.reports)
+                    .document(report.id.uuidString))
+            }
+        } catch {
+            Backend.log.error("Report not sent: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Closes every report in the case. A hidden offer also leaves the customers' app; a hidden
+    /// reel is saved by `ReelStore.setHidden`.
+    private func saveResolution(of item: ReportCase) {
+        guard let resolution = item.resolution, let resolvedAt = item.resolvedAt else { return }
+        Backend.save("report decision") { batch in
+            for report in item.reports {
+                batch.updateData(["resolution": resolution.rawValue, "resolvedAt": Timestamp(date: resolvedAt)],
+                                 forDocument: Backend.collection(FirestorePath.reports).document(report.id.uuidString))
+            }
+        }
+        guard resolution == .hidden, case .offer(let offerID) = item.target else { return }
+        Backend.save("hidden offer") { batch in
+            batch.updateData(["status": OfferRecord.Status.rejected.rawValue,
+                              "rejectionReason": "Hidden after customer reports."],
+                             forDocument: Self.offerDocument(offerID))
+        }
+    }
+
+    /// Approved: every customer sees the offer. The signed-in seller's offer is only on this
+    /// phone until BE-6, so the whole offer is saved, not just its status.
+    private func saveApproval(of listing: PendingListing) {
+        Backend.save("approved offer") { batch in
+            let document = Self.offerDocument(listing.id)
+            if listing.isFromMerchantStore {
+                let record = OfferRecord(listing.offer.customerOffer(business: listing.business),
+                                         createdAt: listing.offer.submittedAt ?? .now)
+                try batch.setData(from: record, forDocument: document, merge: true)
+            }
+            batch.updateData(["status": OfferRecord.Status.approved.rawValue,
+                              "rejectionReason": FieldValue.delete()], forDocument: document)
+        }
+    }
+
+    /// Rejected: the seller reads `rejectionReason` from the offer (BE-6). An offer that was
+    /// never in Firestore has nothing to update.
+    private func saveRejection(of listing: PendingListing, reason: String) {
+        guard offerRecords?.contains(where: { $0.id == listing.id }) == true else { return }
+        Backend.save("rejected offer") { batch in
+            batch.updateData(["status": OfferRecord.Status.rejected.rawValue, "rejectionReason": reason],
+                             forDocument: Self.offerDocument(listing.id))
+        }
     }
 
     // MARK: Sample data (Figma: Administrator · F07)
