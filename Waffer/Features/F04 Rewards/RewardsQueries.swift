@@ -2,8 +2,8 @@
 //  RewardsQueries.swift
 //  Waffer
 //
-//  F04 / F09 (Abbas Naser): read-only helpers on the shared stores, kept in
-//  this feature folder so the F03 and F10 files stay as their owners wrote them.
+//  F04 / F09 (Abbas Naser): read-only helpers on the shared order store, kept in
+//  this feature folder so the F03 files stay as their owner wrote them.
 //
 
 import Foundation
@@ -21,22 +21,15 @@ extension OrderStore {
     func merchantOrders(for business: Business) -> [PickupOrder] {
         orders.filter { $0.business.id == business.id }
     }
-}
 
-extension CampaignStore {
-    /// F04: the seller's campaigns as customers see them, with the business filled in.
-    func customerCampaigns(sellerBusiness: Business, now: Date = .now) -> [RewardCampaign] {
-        sortedCampaigns(now: now).map { campaign in
-            var campaign = campaign
-            if campaign.business == nil { campaign.business = sellerBusiness }
-            return campaign
+    /// F09 (9.5): the times that still have room for another pickup order, counted the same
+    /// way as the customer's slots in Review Order (rejected and cancelled orders free a place).
+    func openPickupTimes(_ times: [Date], for business: Business, maxOrdersPerSlot: Int) -> [Date] {
+        times.filter { time in
+            orders.filter {
+                $0.business.id == business.id && $0.pickupTime == time && $0.fulfilment == .pickup
+                    && $0.status != .rejected && $0.status != .cancelled
+            }.count < maxOrdersPerSlot
         }
-    }
-}
-
-extension RewardCampaign {
-    /// F04: prize ladder as percentages, same rule as `prizeLadderText`.
-    var prizePercents: [Int] {
-        Array(Self.prizeOptions.filter { $0 < topPrizePercent && $0 >= 5 }.suffix(2)) + [topPrizePercent]
     }
 }

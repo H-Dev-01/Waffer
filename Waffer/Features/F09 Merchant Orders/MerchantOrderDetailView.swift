@@ -30,32 +30,49 @@ struct MerchantOrderDetailView: View {
     var body: some View {
         Group {
             if let order = orders.order(id: orderID) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        StatusTimeline(status: order.status)                 // 2 (shared with F03)
-                        amountCard(order)                                     // 3
-                        customerCard(order)                                   // 4
-                        actions(order)                                        // 5–6 / 9.4
-                        if let problem { ErrorText(problem) }
-                        if let confirmation {                                 // 9.4, element 5
-                            Label(confirmation, systemImage: "checkmark.circle.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(WafferTheme.green)
-                                .padding(14)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(WafferTheme.greenSoft, in: .rect(cornerRadius: 12))
-                                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            StatusTimeline(status: order.status)                 // 2 (shared with F03)
+                                // Ali's test on #75: at accessibility sizes the tick grew out of its 24 pt circle.
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            amountCard(order)                                     // 3
+                            customerCard(order)                                   // 4
+                            actions(order)                                        // 5–6 / 9.4
+                            if let problem { ErrorText(problem) }
+                            if let confirmation {                                 // 9.4, element 5
+                                Label(confirmation, systemImage: "checkmark.circle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(WafferTheme.green)
+                                    .padding(14)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(WafferTheme.greenSoft, in: .rect(cornerRadius: 12))
+                                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                            }
                         }
+                        .padding(16)
                     }
-                    .padding(16)
+                    .scrollDismissesKeyboard(.interactively)
+                    // Ali's test on #75: the number pad could hide "Confirm collected" (9.4).
+                    .onChange(of: codeFocused) { _, focused in
+                        if focused { scrollToConfirm(proxy) }
+                    }
+                    .onChange(of: code) { _, newValue in
+                        if newValue.count == 4 { scrollToConfirm(proxy) }
+                    }
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { codeFocused = false }
+                    }
+                }
                 .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
                 .wafferScreen("Order #\(order.number)")
                 .sheet(isPresented: $showingReject) {
                     RejectReasonSheet(order: order) { reason in
                         guard orders.reject(orderID: order.id, reason: reason) else { return fail(order) }
-                        announce("Order rejected · \(order.customerName) was told why")
+                        announce("Order rejected · the customer sees your reason in their order")
                     }
                 }
                 .animation(.default, value: order.status)
@@ -119,20 +136,20 @@ struct MerchantOrderDetailView: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
                 Button("Accept") {                                           // 6
                     guard orders.updateStatus(orderID: order.id, to: .accepted) else { return fail(order) }
-                    announce("Accepted · \(order.customerName) was notified at \(Date.now.formatted(date: .omitted, time: .shortened))")
+                    announce("Accepted at \(Date.now.formatted(date: .omitted, time: .shortened)) · the customer sees it in their order")
                 }
                 .buttonStyle(.wafferPrimary)
             }
-            Text("Accepting tells the customer you'll have it ready at \(order.pickupTime.formatted(date: .omitted, time: .shortened)).")
+            Text("Accepting shows the customer you'll have it ready at \(order.pickupTime.formatted(date: .omitted, time: .shortened)).")
                 .font(.caption).foregroundStyle(WafferTheme.muted)
 
         case .accepted:
             Button("Mark ready for pickup") {
                 guard orders.updateStatus(orderID: order.id, to: .ready) else { return fail(order) }
-                announce("Marked ready · \(order.customerName) was notified at \(Date.now.formatted(date: .omitted, time: .shortened))")
+                announce("Marked ready at \(Date.now.formatted(date: .omitted, time: .shortened)) · the customer sees it in their order")
             }
             .buttonStyle(.wafferPrimary)
-            Text("The customer is told their order can be collected.")
+            Text("The customer's order screen will show it's ready to collect.")
                 .font(.caption).foregroundStyle(WafferTheme.muted)
 
         case .ready:
@@ -180,6 +197,13 @@ struct MerchantOrderDetailView: View {
         Button("Confirm collected") { confirmCollected(order) }                     // 4
             .buttonStyle(.wafferPrimary)
             .disabled(code.count != 4)
+            .id(Self.confirmID)
+    }
+
+    private static let confirmID = "confirm-collected"
+
+    private func scrollToConfirm(_ proxy: ScrollViewProxy) {
+        withAnimation { proxy.scrollTo(Self.confirmID, anchor: .bottom) }
     }
 
     private func confirmCollected(_ order: PickupOrder) {
@@ -205,7 +229,7 @@ struct MerchantOrderDetailView: View {
         withAnimation { problem = nil; confirmation = message }
     }
 
-    /// The status change was refused: say so instead of "was notified".
+    /// The status change was refused: say so instead of a confirmation.
     private func fail(_ order: PickupOrder) {
         let now = orders.order(id: order.id)?.status ?? order.status
         withAnimation {

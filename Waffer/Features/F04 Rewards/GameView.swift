@@ -320,12 +320,12 @@ struct WinResultView: View {
                         .foregroundStyle(WafferTheme.red)
                 }
                 Image(systemName: "gift")                                   // 2
-                    .font(.wafferNumber(34, weight: .regular))
+                    .wafferNumberFont(34, weight: .regular)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 88 pt circle
                     .foregroundStyle(WafferTheme.gold)
                     .frame(width: 88, height: 88)
                     .background(WafferTheme.goldSoft, in: .circle)
-                Text(headline).font(.wafferHeadline(28)).multilineTextAlignment(.center)
+                Text(headline).wafferHeadlineFont(28).multilineTextAlignment(.center)
                 Text("Your voucher is already saved in your wallet.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
 
@@ -336,7 +336,9 @@ struct WinResultView: View {
                     Divider()
                     DetailRow(label: "Valid until",
                               value: voucher.expiresAt?.formatted(.dateTime.day().month(.abbreviated).year()) ?? "–")
-                    DetailRow(label: "Use on", value: "Pickup orders · one use")
+                    DetailRow(label: "Use on", value: voucher.minimumOrder > 0
+                              ? "Pickup orders of \(voucher.minimumOrder.bd) or more · one use"
+                              : "Pickup orders · one use")
                     DetailRow(label: "Worth", value: voucher.amount.bd)
                     DetailRow(label: "Code", value: voucher.code)
                 }

@@ -41,7 +41,7 @@ struct OrderQueueView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("Orders").font(.wafferHeadline(30))
+                        Text("Orders").wafferHeadlineFont(30)
                         Spacer()
                         Button("Settings") { router.push(.pickupSettings) }      // 1
                             .fontWeight(.semibold)

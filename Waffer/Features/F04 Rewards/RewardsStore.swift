@@ -238,7 +238,8 @@ final class RewardsStore {
                        amount: campaign.linkedOfferPrice * Double(percent) / 100,
                        businessID: campaign.business?.id, businessName: campaign.business?.name,
                        code: "WFR-SPIN-\(Int.random(in: 1000...9999))",
-                       expiresAt: min(sevenDays, campaign.endOfValidity.addingTimeInterval(-1)), campaignID: campaign.id)
+                       expiresAt: min(sevenDays, campaign.endOfValidity.addingTimeInterval(-1)), campaignID: campaign.id,
+                       minimumOrder: campaign.minimumOrder)
     }
 
     // MARK: Sample catalogue (Figma: Redeem points / Vouchers)

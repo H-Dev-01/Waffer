@@ -37,7 +37,7 @@ struct VoucherCodeSheet: View {
                 .overlay {
                     if isUsed {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.wafferNumber(56, weight: .regular))
+                            .wafferNumberFont(56, weight: .regular)
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside the 150 pt QR box
                             .foregroundStyle(WafferTheme.green)
                     }
@@ -129,25 +129,34 @@ struct VoucherWalletView: View {
 struct MembershipTiersSheet: View {
     @Environment(RewardsStore.self) private var rewards
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Membership tiers").font(.title3.weight(.bold))
-            HStack(alignment: .top, spacing: 12) {
-                tierCard(.silver)
-                tierCard(.gold)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(rewards.lifetimePoints.formatted()) of \(MembershipTier.goldThreshold.formatted()) points earned for Gold")
+        // At accessibility text sizes the two cards go under each other and the sheet scrolls,
+        // so no benefit or explanation is cut off.
+        let cards = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Membership tiers").font(.title3.weight(.bold))
+                cards {
+                    tierCard(.silver)
+                    tierCard(.gold)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(rewards.lifetimePoints.formatted()) of \(MembershipTier.goldThreshold.formatted()) points earned for Gold")
+                        .font(.caption).foregroundStyle(WafferTheme.muted)
+                    CapProgressBar(progress: rewards.progressToGold)
+                }
+                Text("Your tier is based on all the points you've earned, so spending points never lowers it. Earn points on every pickup order (10 per BD 1), daily check-ins and promo codes. Gold members earn 1.5× points.")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
-                CapProgressBar(progress: rewards.progressToGold)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Got it") { dismiss() }
+                    .buttonStyle(.wafferPrimary)
             }
-            Text("Your tier is based on all the points you've earned, so spending points never lowers it. Earn points on every pickup order (10 per BD 1), daily check-ins and promo codes. Gold members earn 1.5× points.")
-                .font(.caption).foregroundStyle(WafferTheme.muted)
-            Button("Got it") { dismiss() }
-                .buttonStyle(.wafferPrimary)
+            .padding(20)
         }
-        .padding(20)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
@@ -163,7 +172,7 @@ struct MembershipTiersSheet: View {
                  background: tier == .silver ? WafferTheme.redSoft : WafferTheme.goldSoft)
             ForEach(tier.benefits, id: \.self) { benefit in
                 Label {
-                    Text(benefit).font(.caption)
+                    Text(benefit).font(.caption).fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: unlocked ? "checkmark" : "lock")
                         .foregroundStyle(unlocked ? WafferTheme.green : WafferTheme.muted)

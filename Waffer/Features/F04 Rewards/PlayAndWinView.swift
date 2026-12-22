@@ -20,7 +20,7 @@ struct PlayAndWinView: View {
         let left = rewards.totalPlaysLeft(in: list)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Spin, scratch, win").font(.wafferHeadline(28))
+                Text("Spin, scratch, win").wafferHeadlineFont(28)
                 Text("Prizes are set by each home business. Anything you win goes straight to your wallet.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
 

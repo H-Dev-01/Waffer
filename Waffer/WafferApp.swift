@@ -17,6 +17,8 @@ struct WafferApp: App {
     @State private var merchantRouter = MerchantRouter()      // seller app
     @State private var merchantOfferStore = MerchantOfferStore() // F05
     @State private var campaignStore = CampaignStore()        // F10
+    @State private var rewardsStore = RewardsStore()          // F04
+    @State private var pickupSettingsStore = PickupSettingsStore() // F09
 
     init() {
         // BE-0: Firebase and Cloudinary. Without GoogleService-Info.plist the app runs on sample data.
@@ -39,7 +41,16 @@ struct WafferApp: App {
                 .environment(merchantRouter)
                 .environment(merchantOfferStore)
                 .environment(campaignStore)
+                .environment(rewardsStore)
+                .environment(pickupSettingsStore)
                 .onAppear {
+                    // F09: the seller's pickup settings (9.5) give F03 its pickup times.
+                    orderStore.pickupSchedule = { [pickupSettingsStore] business, now in
+                        pickupSettingsStore.settings(for: business).map {
+                            PickupSchedule(times: $0.isAcceptingOrders ? $0.slotTimes(on: now) : [],
+                                           maxOrdersPerSlot: $0.maxOrdersPerSlot)
+                        }
+                    }
                     // F08: keep expiry reminders in step with the saved list.
                     savedOffersStore.onChange = { items in
                         ExpiryReminderScheduler.reschedule(savedOffers: items)

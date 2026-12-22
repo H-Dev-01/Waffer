@@ -32,7 +32,7 @@ struct RewardsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("Rewards").font(.wafferHeadline(30))
+                    Text("Rewards").wafferHeadlineFont(30)
                     Spacer()
                     Button { sheet = .tiers } label: {                          // 1 How it works
                         Image(systemName: "questionmark.circle")
@@ -413,7 +413,7 @@ struct MembershipCard: View {
             }
             Text("Points balance").font(.caption).foregroundStyle(WafferTheme.white.opacity(0.85)).padding(.top, 6)
             Text(points.formatted())
-                .font(.wafferNumber(44, weight: .bold))   // grows with text size (#61)
+                .wafferNumberFont(44, weight: .bold)   // grows with text size (#61)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(WafferTheme.white)

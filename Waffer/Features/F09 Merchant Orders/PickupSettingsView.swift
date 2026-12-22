@@ -12,6 +12,7 @@ import MapKit
 
 struct PickupSettingsView: View {
     @Environment(PickupSettingsStore.self) private var store
+    @Environment(OrderStore.self) private var orders
     @Environment(MerchantOfferStore.self) private var merchantOffers
     @Environment(\.dismiss) private var dismiss
 
@@ -109,7 +110,9 @@ struct PickupSettingsView: View {
                         }
                     }
 
-                    let slots = binding.wrappedValue.slotTimes()
+                    // Only times that still have room, so it agrees with what customers see.
+                    let slots = orders.openPickupTimes(binding.wrappedValue.slotTimes(), for: business,
+                                                       maxOrdersPerSlot: binding.wrappedValue.maxOrdersPerSlot)
                     Text(slots.isEmpty
                          ? "No pickup times left today with these hours."
                          : "Customers can pick from \(slots.count) slot\(slots.count == 1 ? "" : "s") left today, starting \(slots[0].formatted(date: .omitted, time: .shortened)).")
@@ -232,5 +235,6 @@ private struct OpeningHoursSheet: View {
 #Preview {
     NavigationStack { PickupSettingsView() }
         .environment(PickupSettingsStore())
+        .environment(OrderStore())
         .environment(MerchantOfferStore())
 }
