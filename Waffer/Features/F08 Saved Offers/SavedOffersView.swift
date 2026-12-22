@@ -17,6 +17,9 @@ struct SavedOffersView: View {
     @State private var isEditing = false
     @State private var selection: Set<UUID> = []
     @State private var showUndo = false
+    /// Changes on every removal, so the undo timer starts again (F08 test on #52, point 5).
+    @State private var undoTimer = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(ReminderSetting.savedBusinesses.rawValue) private var remindersOn = true
 
     var body: some View {
@@ -28,13 +31,26 @@ struct SavedOffersView: View {
         .overlay(alignment: .bottom) { undoToast }
         .animation(.default, value: store.items)
         .animation(.spring(duration: 0.3), value: showUndo)
-        .task(id: showUndo) {
-            // Hide the undo message after a few seconds.
+        .task(id: undoTimer) {
+            // Hide the undo message 6 seconds after the last removal. A new removal
+            // cancels this wait and starts a new one, so the message doesn't vanish early.
             guard showUndo else { return }
-            try? await Task.sleep(for: .seconds(4))
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
             showUndo = false
             store.clearUndo()
         }
+        .onDisappear {
+            // Leaving the screen ends the undo chance; don't carry it into the next visit.
+            showUndo = false
+            store.clearUndo()
+        }
+    }
+
+    /// Removes offers and shows (or keeps showing) the undo message.
+    private func remove(_ ids: Set<UUID>) {
+        store.remove(ids: ids)
+        showUndo = true
+        undoTimer += 1
     }
 
     @ViewBuilder
@@ -83,10 +99,9 @@ struct SavedOffersView: View {
 
     private var removeSelectedBar: some View {
         Button(selection.isEmpty ? "Select offers to remove" : "Remove \(selection.count) from saved") {
-            store.remove(ids: selection)
+            remove(selection)
             selection.removeAll()
             isEditing = false
-            showUndo = true
         }
         .buttonStyle(.wafferPrimary)
         .disabled(selection.isEmpty)
@@ -127,48 +142,77 @@ struct SavedOffersView: View {
                 router.push(.offerDetail(offer))  // opens the business page (1.6)
             }
         } label: {
-            HStack(spacing: 12) {
-                if isEditing {
-                    Image(systemName: selection.contains(saved.id) ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
-                        .foregroundStyle(selection.contains(saved.id) ? WafferTheme.red : WafferTheme.muted)
-                }
-                OfferThumbnail(symbol: offer.symbol, size: 56, dimmed: expired)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(offer.title)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(expired ? WafferTheme.muted : WafferTheme.ink)
-                        .multilineTextAlignment(.leading)
-                    if expired {
-                        Text("\(offer.business.name) · \(offer.expiryText(at: now))")
-                            .font(.caption).foregroundStyle(WafferTheme.muted.opacity(0.8))
-                    } else {
-                        Text(offer.business.name).font(.caption).foregroundStyle(WafferTheme.muted)
-                        Label(offer.expiryText(at: now), systemImage: "clock")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(endingSoon ? WafferTheme.red : WafferTheme.muted)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // Largest text sizes: picture and badge on top, text full width below,
+                    // so words don't break one per line (F08 test on #52, point 4).
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            selectionMark(saved)
+                            OfferThumbnail(symbol: offer.symbol, size: 56, dimmed: expired)
+                            Spacer(minLength: 4)
+                            endingSoonPill(endingSoon)
+                        }
+                        cardText(offer, expired: expired, endingSoon: endingSoon, now: now)
                     }
-                }
-                Spacer(minLength: 4)
-                if endingSoon && !isEditing {
-                    Pill(text: "Ending soon", foreground: WafferTheme.red, background: WafferTheme.redSoft)
+                } else {
+                    HStack(spacing: 12) {
+                        selectionMark(saved)
+                        OfferThumbnail(symbol: offer.symbol, size: 56, dimmed: expired)
+                        cardText(offer, expired: expired, endingSoon: endingSoon, now: now)
+                        Spacer(minLength: 4)
+                        endingSoonPill(endingSoon)
+                    }
                 }
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(expired ? WafferTheme.beige.opacity(0.6) : .white,
+            .background(expired ? WafferTheme.beige.opacity(0.6) : WafferTheme.card,
                         in: .rect(cornerRadius: WafferTheme.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
         }
         .buttonStyle(.plain)
         .contextMenu {
             Button("Remove from saved", systemImage: "bookmark.slash", role: .destructive) {
-                store.remove(ids: [saved.id])
-                showUndo = true
+                remove([saved.id])
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint(expired ? "Expired, can no longer be used" : "Opens the offer")
+    }
+
+    @ViewBuilder
+    private func selectionMark(_ saved: SavedOffer) -> some View {
+        if isEditing {
+            Image(systemName: selection.contains(saved.id) ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundStyle(selection.contains(saved.id) ? WafferTheme.red : WafferTheme.muted)
+        }
+    }
+
+    private func cardText(_ offer: Offer, expired: Bool, endingSoon: Bool, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(offer.title)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(expired ? WafferTheme.muted : WafferTheme.ink)
+                .multilineTextAlignment(.leading)
+            if expired {
+                Text("\(offer.business.name) · \(offer.expiryText(at: now))")
+                    .font(.caption).foregroundStyle(WafferTheme.muted.opacity(0.8))
+            } else {
+                Text(offer.business.name).font(.caption).foregroundStyle(WafferTheme.muted)
+                Label(offer.expiryText(at: now), systemImage: "clock")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(endingSoon ? WafferTheme.red : WafferTheme.muted)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func endingSoonPill(_ endingSoon: Bool) -> some View {
+        if endingSoon && !isEditing {
+            Pill(text: "Ending soon", foreground: WafferTheme.red, background: WafferTheme.redSoft)
+        }
     }
 
     // MARK: 7 Expiry reminders
@@ -208,10 +252,10 @@ struct SavedOffersView: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(WafferTheme.orange)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(WafferTheme.white)
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(WafferTheme.ink, in: .rect(cornerRadius: 14))
+            .background(WafferTheme.night, in: .rect(cornerRadius: WafferTheme.buttonRadius))
             .padding(16)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
@@ -220,23 +264,11 @@ struct SavedOffersView: View {
     // MARK: 8.2 Empty state
 
     private var emptyState: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "bookmark")
-                .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(WafferTheme.red)
-                .frame(width: 72, height: 72)
-                .background(WafferTheme.redSoft, in: .circle)
-            Text("No saved offers yet").font(.wafferHeadline(24))
-            Text("Tap Save on any offer or reel. We'll keep them here, sorted by when they end.")
-                .font(.subheadline)
-                .foregroundStyle(WafferTheme.muted)
-                .multilineTextAlignment(.center)
-            Button("Browse offers") { router.popToRoot() }
-                .buttonStyle(.wafferPrimary)
-                .padding(.top, 4)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        WafferEmptyState(symbol: "bookmark",
+                         title: "No saved offers yet",
+                         message: "Tap Save on any offer or reel. We'll keep them here, sorted by when they end.",
+                         actionTitle: "Browse offers") { router.popToRoot() }
+            .frame(maxHeight: .infinity)
     }
 }
 
@@ -267,4 +299,11 @@ struct SaveOfferButton: View {
     NavigationStack { SavedOffersView() }
         .environment(SavedOffersStore(sample: false))
         .environment(AppRouter())
+}
+
+#Preview("Saved offers, largest text") {
+    NavigationStack { SavedOffersView() }
+        .environment(SavedOffersStore())
+        .environment(AppRouter())
+        .dynamicTypeSize(.accessibility5)
 }
