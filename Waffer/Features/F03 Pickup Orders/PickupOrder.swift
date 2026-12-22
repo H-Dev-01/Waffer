@@ -257,7 +257,7 @@ enum PaymentMethod: String, Hashable {
 
 struct PickupOrder: Identifiable, Hashable {
     let id: UUID
-    let number: String          // e.g. "W-1042", shown as "Order #W-1042"
+    var number: String          // e.g. "W-1042", shown as "Order #W-1042"; live, given by Firestore
     let pickupCode: String      // 4 digits, shown to the seller at handover
     /// The offer the order was placed from. A basket order (F11) stores today's offer, or a
     /// reference offer with no discount, only for its business and photo: its discount comes
