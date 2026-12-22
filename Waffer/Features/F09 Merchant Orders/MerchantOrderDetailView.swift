@@ -53,12 +53,16 @@ struct MerchantOrderDetailView: View {
                         .padding(16)
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    // Ali's test on #75: the number pad could hide "Confirm collected" (9.4).
+                    // Ali's tests on #75: the number pad and its Done bar could cover "Confirm
+                    // collected" (9.4). The code is always 4 digits, so the pad closes by itself
+                    // after the 4th one and the button is free to tap.
                     .onChange(of: codeFocused) { _, focused in
                         if focused { scrollToConfirm(proxy) }
                     }
                     .onChange(of: code) { _, newValue in
-                        if newValue.count == 4 { scrollToConfirm(proxy) }
+                        guard newValue.count == 4 else { return }
+                        codeFocused = false
+                        scrollToConfirm(proxy)
                     }
                 }
                 .toolbar {
@@ -183,7 +187,9 @@ struct MerchantOrderDetailView: View {
                     .stroke(codeError != nil ? WafferTheme.red : (codeFocused ? WafferTheme.red : WafferTheme.border),
                             lineWidth: codeFocused || codeError != nil ? 1.5 : 1))
                 .onChange(of: code) { _, newValue in
-                    let digits = String(newValue.filter(\.isNumber).prefix(4))
+                    // Arabic-Indic digits (٨٦٠٣) become 8603, so a correct code typed on an Arabic
+                    // keyboard still matches (Ali's re-test on #75).
+                    let digits = String(newValue.compactMap(\.wholeNumberValue).map(String.init).joined().prefix(4))
                     if digits != newValue { code = digits }
                     codeError = nil
                 }
@@ -203,7 +209,7 @@ struct MerchantOrderDetailView: View {
     private static let confirmID = "confirm-collected"
 
     private func scrollToConfirm(_ proxy: ScrollViewProxy) {
-        withAnimation { proxy.scrollTo(Self.confirmID, anchor: .bottom) }
+        withAnimation { proxy.scrollTo(Self.confirmID, anchor: .center) }
     }
 
     private func confirmCollected(_ order: PickupOrder) {
