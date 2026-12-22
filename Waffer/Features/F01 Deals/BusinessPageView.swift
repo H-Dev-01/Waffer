@@ -126,6 +126,9 @@ struct BusinessPageView: View {
                     Text("\(business.ratingText) (\(business.reviewCountText) reviews) · \(business.area.name)")
                         .font(.subheadline).foregroundStyle(WafferTheme.muted)
                 }
+                // Stars and text read once, as one line.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(business.ratingText) out of 5 stars, \(business.reviewCount) reviews, \(business.area.name)")
             }
 
             // 4 Registered home business badge
