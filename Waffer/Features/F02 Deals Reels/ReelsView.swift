@@ -218,6 +218,8 @@ struct ReelPage: View {
             }
         }
         .onChange(of: isActive) { _, active in active ? play() : stop() }
+        // A new reel's video arrives after the reel itself (BE-3).
+        .onChange(of: reel.videoURL) { if isActive, !isPaused { play() } }
         .onAppear { if isActive { play() } }               // also resumes after switching tabs
         .onDisappear { stop() }
     }
@@ -227,9 +229,10 @@ struct ReelPage: View {
     @ViewBuilder
     private var media: some View {
         if let player {
-            VideoPlayer(player: player)
-                .disabled(true)
-                .aspectRatio(contentMode: .fill)
+            // In an overlay, so a wide video can't push the caption and buttons off the screen.
+            Color.black
+                .overlay { VideoPlayer(player: player).disabled(true).aspectRatio(9 / 16, contentMode: .fill) }
+                .clipped()
         } else if let data = reel.imageData, let image = UIImage(data: data) {
             Color.black.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
         } else {

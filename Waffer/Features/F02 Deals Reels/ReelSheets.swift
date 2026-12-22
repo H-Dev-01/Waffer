@@ -20,7 +20,14 @@ struct CommentsSheet: View {
     let reelID: UUID
 
     @State private var text = ""
+    @State private var couldNotLoad = false
     @FocusState private var composing: Bool
+
+    /// The reel has comments, but none have arrived yet.
+    private var isWaiting: Bool {
+        guard let reel = store.reel(id: reelID) else { return false }
+        return reel.comments.isEmpty && reel.commentCount > 0
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -30,7 +37,12 @@ struct CommentsSheet: View {
             let comments = store.reel(id: reelID)?.comments ?? []
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    if comments.isEmpty, (store.reel(id: reelID)?.commentCount ?? 0) > 0 {
+                    if isWaiting, couldNotLoad {
+                        Text("Comments couldn't be loaded. Check your internet connection.")
+                            .font(.subheadline)
+                            .foregroundStyle(WafferTheme.muted)
+                            .padding(.vertical, 20)
+                    } else if isWaiting {
                         ProgressView("Loading comments…")
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 20)
@@ -81,7 +93,15 @@ struct CommentsSheet: View {
             }
         }
         .padding(16)
-        .task { await store.followComments(of: reelID) }     // live while the sheet is open (BE-3)
+        // Live while the sheet is open; starts again when the live reel replaces a sample one (BE-3).
+        .task(id: store.reel(id: reelID)?.isLive) { await store.followComments(of: reelID) }
+        // Stops the spinner after 8 seconds. Comments that arrive later still show.
+        .task(id: isWaiting) {
+            couldNotLoad = false
+            guard isWaiting else { return }
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            couldNotLoad = true
+        }
         // Dark text on the cream sheet in dark mode too (QA-F02 check 12).
         .foregroundStyle(WafferTheme.ink)
         .presentationDetents([.medium, .large])

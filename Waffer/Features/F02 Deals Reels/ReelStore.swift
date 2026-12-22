@@ -204,7 +204,7 @@ final class ReelStore {
                         imageData: media.previewImageData, photoURL: photoURL,
                         likes: 0, comments: [], postedAt: .now)
         if Backend.isLive {
-            Task { await uploadAndPublish(reel) }
+            publishLive(reel)
         } else {
             reels.append(reel)
         }
@@ -214,6 +214,9 @@ final class ReelStore {
 
     /// Set when a new reel's video or photo could not be uploaded; the admin console shows it.
     var publishProblem: String?
+    /// Videos and photos that aren't on Cloudinary yet, kept between launches.
+    private(set) var pendingMedia: [PendingReelMedia] = []
+    private var uploadingIDs: Set<UUID> = []
 
     /// The signed-in user whose likes, saves and follows are shown. A like is refused until the
     /// liked list has loaded, so one customer can never be counted twice.
@@ -234,6 +237,7 @@ final class ReelStore {
     /// Follows reels and the customer's own lists until the app quits.
     private func follow() async {
         guard Backend.isLive else { return }
+        pendingMedia = PendingReelMedia.loadAll()
         let uid: String
         do { uid = try await Backend.ensureSignedIn() } catch {
             Backend.log.error("Reels stay on sample data: \(error.localizedDescription, privacy: .public)")
@@ -397,30 +401,65 @@ final class ReelStore {
 
     // MARK: Publishing a live reel
 
-    /// Uploads the seller's video or photo to Cloudinary, then adds the reel for everyone.
-    /// If the upload fails the reel is still added, with its artwork, and the admin is told.
-    private func uploadAndPublish(_ reel: Reel) async {
+    /// Adds the reel for everyone at once, with its artwork, then uploads its video or photo.
+    /// The file is kept on this phone until the upload works, so nothing is lost if the
+    /// upload fails or the app closes: the admin console shows it with "Try again".
+    private func publishLive(_ reel: Reel) {
         var reel = reel
         let localVideo = reel.videoURL.flatMap { $0.isFileURL && $0.isPlayableMedia ? $0 : nil }
         if reel.videoURL?.isFileURL == true { reel.videoURL = nil }
+
+        var media: PendingReelMedia?
         do {
             if let localVideo {
-                let data = try await Task.detached { try Data(contentsOf: localVideo) }.value
-                let video = try await CloudinaryUploader.uploadVideo(data, folder: "reels").secureURL
-                reel.videoURL = video
-                // Cloudinary makes a picture of the video when its link ends in .jpg.
-                reel.photoURL = video.deletingPathExtension().appendingPathExtension("jpg")
+                media = try .saveVideo(localVideo, reelID: reel.id, businessName: reel.business.name, title: reel.caption)
             } else if reel.photoURL == nil, let photo = reel.imageData {
-                reel.photoURL = try await CloudinaryUploader.uploadImage(photo, folder: "reels").secureURL
+                media = try .savePhoto(photo, reelID: reel.id, businessName: reel.business.name, title: reel.caption)
             }
         } catch {
-            Backend.log.error("Reel media upload failed: \(error.localizedDescription, privacy: .public)")
-            publishProblem = "\(reel.business.name)'s reel was published without its video or photo. \(error.localizedDescription)"
+            Backend.log.error("Reel media not kept: \(error.localizedDescription, privacy: .public)")
+            publishProblem = "\(reel.business.name)'s reel is live without its video or photo. \(error.localizedDescription)"
         }
+
         var record = ReelRecord(reel)
         record.commentCount = 0
         Backend.save("new reel") { batch in
             try batch.setData(from: record, forDocument: Self.document(reel.id))
+        }
+        if let media {
+            pendingMedia.append(media)
+            uploadMedia(media)
+        }
+    }
+
+    func isUploading(_ media: PendingReelMedia) -> Bool { uploadingIDs.contains(media.id) }
+
+    /// Uploads a reel's video or photo and adds it to the same reel. Also the admin's "Try again".
+    func uploadMedia(_ media: PendingReelMedia) {
+        guard Backend.isLive, uploadingIDs.insert(media.id).inserted else { return }
+        Task {
+            defer { uploadingIDs.remove(media.id) }
+            do {
+                var fields: [AnyHashable: Any] = [:]
+                if media.isVideo {
+                    let data = try await ReelVideo.compressed(media.fileURL, maxBytes: CloudinaryUploader.maxVideoBytes)
+                    let video = try await CloudinaryUploader.uploadVideo(data, folder: "reels").secureURL
+                    fields["videoURL"] = video.absoluteString
+                    // Cloudinary makes a picture of the video when its link ends in .jpg.
+                    fields["photoURL"] = video.deletingPathExtension().appendingPathExtension("jpg").absoluteString
+                } else {
+                    let data = try Data(contentsOf: media.fileURL)
+                    fields["photoURL"] = try await CloudinaryUploader.uploadImage(data, folder: "reels").secureURL.absoluteString
+                }
+                // The file is only deleted after the server has the link.
+                try await Self.document(media.id).updateData(fields)
+                media.delete()
+                pendingMedia.removeAll { $0.id == media.id }
+            } catch {
+                Backend.log.error("Reel media upload failed: \(error.localizedDescription, privacy: .public)")
+                publishProblem = "\(media.businessName)'s reel is live without its \(media.isVideo ? "video" : "photo"). "
+                    + "Use Try again on the Moderation screen. \(error.localizedDescription)"
+            }
         }
     }
 
