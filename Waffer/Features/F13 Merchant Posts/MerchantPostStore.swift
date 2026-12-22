@@ -8,7 +8,8 @@
 //  The signed-in seller's reels and photos. An offer submitted with a photo or
 //  video (F05) becomes a post here: In review, then Live once an admin approves
 //  it (F07). Hiding or deleting a post also takes its reel out of the customer
-//  feed (F02) through `ReelStore.setHidden`.
+//  feed (F02) through `ReelStore.setHidden`, and so does sending its offer back
+//  to review, until an admin approves it again.
 //
 
 import Foundation
@@ -21,8 +22,10 @@ final class MerchantPostStore {
 
     /// The last deleted post, kept so the toast can undo it.
     private(set) var lastDeleted: DeletedPost?
-    /// Live offers whose post was deleted, so `sync` doesn't add it again.
-    @ObservationIgnored private var deletedOfferIDs: Set<UUID> = []
+    /// The deleted post of each offer, to know if a new one still has the same picture.
+    @ObservationIgnored private var deletedOfferPosts: [UUID: MerchantPost] = [:]
+    /// Customer reels that belong to a post of their own, also after that post is deleted.
+    private let ownReelIDs: Set<UUID>
 
     struct DeletedPost: Hashable {
         let post: MerchantPost
@@ -32,7 +35,9 @@ final class MerchantPostStore {
     }
 
     init(sample: Bool = true) {
-        posts = sample ? Self.samplePosts() : []
+        let posts = sample ? Self.samplePosts() : []
+        self.posts = posts
+        ownReelIDs = Set(posts.compactMap(\.reelID))
         stats = sample ? MerchantPageStats(views: 12_400, followers: 860, saves: 312) : MerchantPageStats()
     }
 
@@ -42,11 +47,12 @@ final class MerchantPostStore {
 
     func posts(of kind: MerchantPostKind) -> [MerchantPost] { posts.filter { $0.kind == kind } }
 
-    /// The customer reel made from this post. A post from an approved offer finds it by the offer.
+    /// The customer reel made from this post. A post from an approved offer finds it by the offer,
+    /// but never takes the reel of another post for the same offer.
     func reel(for post: MerchantPost, in reels: ReelStore) -> Reel? {
         if let reelID = post.reelID { return reels.reel(id: reelID) }
-        guard post.isFromOffer, let offerID = post.offerID else { return nil }
-        return reels.reels.first { $0.offerID == offerID }
+        guard post.isFromOffer, !post.hasOldReel, let offerID = post.offerID else { return nil }
+        return reels.reels.first { $0.offerID == offerID && !ownReelIDs.contains($0.id) }
     }
 
     func status(of post: MerchantPost, reels: ReelStore, moderation: ModerationStore) -> MerchantPostStatus {
@@ -108,19 +114,18 @@ final class MerchantPostStore {
     }
 
     /// Removes the post from the seller's page and the For you feed.
-    /// `undoDelete` brings it back until the next delete or `clearUndo`.
+    /// `undoDelete` brings it back until the next delete, `clearUndo`, or a new post for its offer.
     func delete(postID: UUID, offers: MerchantOfferStore, reels: ReelStore) {
         guard let index = posts.firstIndex(where: { $0.id == postID }) else { return }
         let post = posts.remove(at: index)
         var media: OfferMedia?
         if let reel = reel(for: post, in: reels) { reels.setHidden(true, reelID: reel.id) }
         if post.isFromOffer, let offerID = post.offerID {
+            deletedOfferPosts[offerID] = post
             if post.isInReview {
                 // Take the photo or video off the offer, so approving it doesn't publish the reel.
                 media = offers.offer(id: offerID)?.media
                 offers.updateMedia(nil, for: offerID)
-            } else {
-                deletedOfferIDs.insert(offerID)
             }
         }
         lastDeleted = DeletedPost(post: post, index: index, offerMedia: media)
@@ -131,12 +136,17 @@ final class MerchantPostStore {
         lastDeleted = nil
         posts.insert(deleted.post, at: min(deleted.index, posts.count))
         if let offerID = deleted.post.offerID {
-            deletedOfferIDs.remove(offerID)
+            deletedOfferPosts[offerID] = nil
             if let media = deleted.offerMedia { offers.updateMedia(media, for: offerID) }
         }
-        if let reel = reel(for: deleted.post, in: reels) {
-            reels.setHidden(deleted.post.isHiddenBySeller || isHiddenByAdmin(reel.id, moderation), reelID: reel.id)
-        }
+        updateReel(of: deleted.post, reels: reels, moderation: moderation)
+    }
+
+    /// Customers see the post's reel only while the post is live.
+    private func updateReel(of post: MerchantPost, reels: ReelStore, moderation: ModerationStore) {
+        guard let reel = reel(for: post, in: reels) else { return }
+        let isHidden = post.isInReview || post.isHiddenBySeller || isHiddenByAdmin(reel.id, moderation)
+        if reel.isHidden != isHidden { reels.setHidden(isHidden, reelID: reel.id) }
     }
 
     func clearUndo() { lastDeleted = nil }
@@ -145,7 +155,9 @@ final class MerchantPostStore {
 
     /// Adds the photo or video of each submitted offer and follows the admin's decision.
     /// The sample offers have no picture, so only the seller's own uploads are added.
-    func sync(with offers: MerchantOfferStore, now: Date = .now) {
+    /// WafferApp calls it after every change to the offers, so a reel leaves the feed as soon
+    /// as its offer goes back to review, even if the seller doesn't open Posts.
+    func sync(with offers: MerchantOfferStore, reels: ReelStore, moderation: ModerationStore, now: Date = .now) {
         for offer in offers.offers {
             let index = posts.firstIndex { $0.isFromOffer && $0.offerID == offer.id }
             switch offer.status(at: now) {
@@ -158,23 +170,24 @@ final class MerchantPostStore {
                 if let index {
                     posts[index] = post
                 } else {
-                    deletedOfferIDs.remove(offer.id)
+                    if let deleted = deletedOfferPosts.removeValue(forKey: offer.id),
+                       reels.reels.contains(where: { $0.offerID == offer.id }) {
+                        post.hasOldReel = deleted.hasOldReel || deleted.imageData != post.imageData
+                            || deleted.videoURL != post.videoURL
+                    }
                     posts.insert(post, at: 0)
+                    // The offer has a new post now, so undoing the old delete would show it twice.
+                    if let deleted = lastDeleted?.post, deleted.isFromOffer, deleted.offerID == offer.id { clearUndo() }
                 }
+                updateReel(of: post, reels: reels, moderation: moderation)
             case .live:
-                if let index {
-                    guard posts[index].isInReview else { continue }
-                    posts[index].isInReview = false
-                    posts[index].postedAt = now
-                } else {
-                    guard let media = offer.media, media.previewImageData != nil,
-                          !deletedOfferIDs.contains(offer.id) else { continue }
-                    var post = MerchantPost(id: UUID(), kind: .photo, caption: offer.title, postedAt: now)
-                    Self.apply(media, of: offer, to: &post)
-                    posts.insert(post, at: 0)
-                }
+                // A post is always added while its offer is in review, so there is nothing to add here.
+                guard let index, posts[index].isInReview else { continue }
+                posts[index].isInReview = false
+                posts[index].postedAt = now
+                updateReel(of: posts[index], reels: reels, moderation: moderation)
             case .rejected, .draft:
-                // Back in My offers until the seller edits and resubmits it.
+                // Back in My offers until the seller edits and resubmits it. Its reel stays hidden.
                 if let index { posts.remove(at: index) }
             case .expired:
                 continue

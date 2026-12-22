@@ -48,6 +48,10 @@ struct WafferApp: App {
                     }
                     ExpiryReminderScheduler.reschedule(savedOffers: savedOffersStore.items)
                 }
+                // F13: My posts and their reels follow the seller's offers and the admin's decisions.
+                .onChange(of: merchantOfferStore.offers, initial: true) {
+                    merchantPostStore.sync(with: merchantOfferStore, reels: reelStore, moderation: moderationStore)
+                }
                 // F02: a shared reel link (waffer://reel/<id>) opens that reel.
                 .onOpenURL { router.open($0) }
                 .task {

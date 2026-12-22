@@ -44,7 +44,6 @@ struct MyPostsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .bottom) { deletedToast }            // 6
         .animation(.spring(duration: 0.3), value: store.lastDeleted)
-        .onChange(of: offers.offers, initial: true) { store.sync(with: offers) }
         .task(id: store.lastDeleted) {
             // Hide the toast after a few seconds; later with VoiceOver, which needs time to reach Undo.
             guard store.lastDeleted != nil else { return }
@@ -221,8 +220,8 @@ struct MerchantPostImage: View {
         Group {
             if let data = post.imageData, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill()
-            } else if let name = post.imageName {
-                Image(name).resizable().scaledToFill()
+            } else if let name = post.imageName, let image = UIImage(named: name) {
+                Image(uiImage: image).resizable().scaledToFill()
             } else {
                 ArtworkView(symbol: post.symbol, cornerRadius: 0)
             }

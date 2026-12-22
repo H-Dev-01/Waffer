@@ -65,6 +65,9 @@ struct MerchantPost: Identifiable, Hashable {
     var reelID: UUID?                  // the customer reel (F02)
     /// True when the post was made from an offer the seller submitted with its own photo or video.
     var isFromOffer = false
+    /// True when the offer's customer reel still shows a picture the seller deleted before sending
+    /// a new one. That reel stays hidden, so this post doesn't use it.
+    var hasOldReel = false
 
     // Numbers
     var views = 0

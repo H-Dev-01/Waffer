@@ -81,6 +81,7 @@ struct EditCaptionSheet: View {
 
     var body: some View {
         let error = MerchantPost.captionError(caption)
+        let count = caption.trimmingCharacters(in: .whitespacesAndNewlines).count   // what is saved
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Edit caption")
@@ -95,10 +96,10 @@ struct EditCaptionSheet: View {
                 HStack(alignment: .firstTextBaseline) {
                     if let error { ErrorText(error) }
                     Spacer()
-                    Text("\(caption.count)/\(MerchantPost.captionLimit)")
+                    Text("\(count)/\(MerchantPost.captionLimit)")
                         .wafferFont(.caption)
                         .foregroundStyle(WafferTheme.muted)
-                        .accessibilityLabel("\(caption.count) of \(MerchantPost.captionLimit) characters")
+                        .accessibilityLabel("\(count) of \(MerchantPost.captionLimit) characters")
                 }
                 Button("Save caption") {
                     if store.setCaption(caption, postID: post.id) { dismiss() }

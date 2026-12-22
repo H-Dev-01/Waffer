@@ -36,9 +36,11 @@ struct PostInsightsView: View {
 
     @State private var sheet: ActiveSheet?
     @State private var deleteConfirmed = false
+    /// Kept while this screen closes, so it never shows "Post not found" on its way out.
+    @State private var deletedPost: MerchantPost?
 
     var body: some View {
-        if let post = store.post(id: postID) {
+        if let post = store.post(id: postID) ?? deletedPost {
             content(post, status: store.status(of: post, reels: reels, moderation: moderation))
         } else {
             ContentUnavailableView("Post not found", systemImage: "play.rectangle")
@@ -59,6 +61,7 @@ struct PostInsightsView: View {
         }
         .wafferScreen("\(post.kind.name) insights")
         .animation(.default, value: post)
+        .disabled(deletedPost != nil)
         .sheet(item: $sheet, onDismiss: finishDelete) { sheet in
             switch sheet {
             case .delete:
@@ -77,8 +80,9 @@ struct PostInsightsView: View {
     private func finishDelete() {
         guard deleteConfirmed else { return }
         deleteConfirmed = false
-        router.popToRoot()
+        deletedPost = store.post(id: postID)
         store.delete(postID: postID, offers: offers, reels: reels)
+        router.popToRoot()
     }
 
     // MARK: 1 Post
@@ -168,11 +172,16 @@ struct PostInsightsView: View {
     private func postedLine(_ post: MerchantPost, status: MerchantPostStatus) -> String {
         let date = post.postedAt.formatted(.dateTime.day().month(.abbreviated))
         return switch status {
-        case .live: "Posted \(date) · \(post.kind == .reel ? "shown in For you" : "on your page")"
+        case .live: "Posted \(date) · \(isShownInForYou(post) ? "shown in For you" : "on your page")"
         case .inReview: "Sent \(date) · waiting for an admin"
         case .hidden: "Posted \(date) · not shown to customers"
         case .hiddenByAdmin: "Posted \(date) · hidden after reports"
         }
+    }
+
+    /// A reel from an offer is in For you only when customers have a reel for it.
+    private func isShownInForYou(_ post: MerchantPost) -> Bool {
+        post.kind == .reel && (!post.isFromOffer || store.reel(for: post, in: reels) != nil)
     }
 
     // MARK: 2 Numbers
