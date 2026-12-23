@@ -6,25 +6,43 @@
 //  one navigation stack per tab. Every screen that can be pushed is registered
 //  once in `wafferDestinations()`, so any tab can open any screen.
 //
-//  Profile (S.5) is a placeholder until it is merged. The admin console (F07) is AdminRootView; the
-//  seller side of the app (F05, F09, F10) is in MerchantShell.swift.
+//  Before the tabs: Welcome / sign in and onboarding (AUTH), or the application status for a
+//  business applicant (F12). Profile is AUTH's ProfileView. The admin console (F07) is
+//  AdminRootView; the seller side of the app (F05, F09, F10) is in MerchantShell.swift.
 //
 
 import SwiftUI
 
 struct ContentView: View {
     @AppStorage("app.mode") private var mode: AppMode = .customer
+    @Environment(AccountStore.self) private var account
+    @Environment(BusinessAccountStore.self) private var business
 
     var body: some View {
         Group {
             switch mode {
-            case .customer: CustomerRootView()
+            case .customer: customerApp
             case .merchant: MerchantRootView()   // F05 / F09 / F10 – see MerchantShell.swift
             case .admin: AdminRootView()         // F07 – Waffer staff
             }
         }
+        .syncPersonalisedOffers()   // AUTH: Privacy › Personalised offers, also after a restart
         .transition(.opacity)
         .animation(.default, value: mode)
+    }
+
+    /// AUTH and F12: a business applicant sees their application status; otherwise Welcome /
+    /// sign in, then onboarding once, then the tabs.
+    @ViewBuilder private var customerApp: some View {
+        if let application = business.activeApplication {
+            NavigationStack { BusinessStatusView(application: application) }
+        } else if !account.isSignedIn {
+            AuthFlowView()
+        } else if account.currentUser?.onboardingComplete == false {
+            OnboardingFlowView()
+        } else {
+            CustomerRootView()
+        }
     }
 }
 
@@ -89,64 +107,16 @@ extension View {
             case .playAndWin: PlayAndWinView()
             case .playCampaign(let id): GameView(campaignID: id)
             case .voucherWallet: VoucherWalletView()
+            // F11
+            case .checkout: CheckoutView()
+            case .basketOrderPlaced(let id): BasketOrderPlacedView(orderID: id)
+            // AUTH
+            case .accountManagement: AccountManagementView()
+            case .editProfile: EditProfileView()
+            case .changePassword: ChangePasswordView()
+            case .privacy: PrivacyView()
             }
         }
-    }
-}
-
-/// TEMPORARY Profile (S.5): links to the features that live under Profile.
-private struct ProfileView: View {
-    @Environment(DiscoveryStore.self) private var discovery
-    @AppStorage("profile.firstName") private var firstName = ""
-    @AppStorage("app.mode") private var mode: AppMode = .customer
-
-    var body: some View {
-        List {
-            Section("Your name") {
-                TextField("First name", text: $firstName)
-                    .textContentType(.givenName)
-            }
-            Section("Activity") {
-                NavigationLink(value: AppRoute.myOrders) { Label("My orders", systemImage: "bag") }
-                NavigationLink(value: AppRoute.savedOffers) { Label("Saved offers", systemImage: "bookmark") }
-                NavigationLink(value: AppRoute.savedReels) { Label("Saved reels", systemImage: "play.square.stack") }
-                NavigationLink(value: AppRoute.notificationSettings) { Label("Notifications", systemImage: "bell") }
-            }
-            Section("Selling on Waffer") {
-                Button {
-                    withAnimation { mode = .merchant }
-                } label: {
-                    Label("Switch to seller account", systemImage: "storefront")
-                }
-            }
-            Section {
-                Button {
-                    withAnimation { mode = .admin }
-                } label: {
-                    Label("Admin console", systemImage: "checkmark.shield")
-                }
-            } header: {
-                Text("Waffer staff")
-            } footer: {
-                Text("For the Waffer moderation team. Requires staff sign-in once accounts are connected.")
-            }
-            Section("Favourite businesses") {
-                let favourites = discovery.businesses.filter { discovery.isFavourite($0) }
-                if favourites.isEmpty {
-                    Text("Tap the heart on a business page to add it here.")
-                        .font(.subheadline)
-                        .foregroundStyle(WafferTheme.muted)
-                }
-                ForEach(favourites) { business in
-                    NavigationLink(value: AppRoute.business(business)) {
-                        Label(business.name, systemImage: "heart.fill")
-                    }
-                }
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(WafferTheme.cream.ignoresSafeArea())
-        .navigationTitle("Profile")
     }
 }
 
@@ -162,4 +132,9 @@ private struct ProfileView: View {
         .environment(SavedOffersStore())
         .environment(ReelStore())
         .environment(ModerationStore())
+        .environment(RewardsStore())
+        .environment(PickupSettingsStore())
+        .environment(AccountStore())
+        .environment(BasketStore())
+        .environment(BusinessAccountStore())
 }

@@ -19,6 +19,9 @@ struct WafferApp: App {
     @State private var campaignStore = CampaignStore()        // F10
     @State private var rewardsStore = RewardsStore()          // F04
     @State private var pickupSettingsStore = PickupSettingsStore() // F09
+    @State private var accountStore = AccountStore()          // AUTH
+    @State private var basketStore = BasketStore()            // F11
+    @State private var businessAccountStore = BusinessAccountStore() // F12
 
     init() {
         // BE-0: Firebase and Cloudinary. Without GoogleService-Info.plist the app runs on sample data.
@@ -43,6 +46,9 @@ struct WafferApp: App {
                 .environment(campaignStore)
                 .environment(rewardsStore)
                 .environment(pickupSettingsStore)
+                .environment(accountStore)
+                .environment(basketStore)
+                .environment(businessAccountStore)
                 .onAppear {
                     // F09: the seller's pickup settings (9.5) give F03 its pickup times.
                     orderStore.pickupSchedule = { [pickupSettingsStore] business, now in
