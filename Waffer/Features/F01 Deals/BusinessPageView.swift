@@ -247,7 +247,7 @@ struct BusinessPageView: View {
 
     private var actions: some View {
         VStack(spacing: 10) {
-            Label("Earn 50 points on every order", systemImage: "star.fill")
+            Label("Earn 10 points per BD 1 on every order", systemImage: "star.fill")
                 .font(.caption)
                 .foregroundStyle(WafferTheme.muted)
                 .labelStyle(PointsLabelStyle())

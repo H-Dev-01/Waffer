@@ -93,7 +93,7 @@ struct OfferCodeSheet: View {
                             .contentTransition(.numericText())
                             .animation(.default, value: code)
                             .accessibilityLabel("Code \(code.map(String.init).joined(separator: " "))")
-                        Text("Code refreshes in \(remaining / 60):\(String(format: "%02d", remaining % 60)) · +50 points on every order")
+                        Text("Code refreshes in \(remaining / 60):\(String(format: "%02d", remaining % 60))")
                             .font(.caption).foregroundStyle(WafferTheme.muted)
                             .monospacedDigit()
 
@@ -101,7 +101,7 @@ struct OfferCodeSheet: View {
                         HStack(spacing: 8) {
                             if isRedeemed {
                                 Image(systemName: "checkmark.seal.fill").foregroundStyle(WafferTheme.green)
-                                Text("Redeemed · +50 points added").foregroundStyle(WafferTheme.green)
+                                Text("Redeemed").foregroundStyle(WafferTheme.green)
                             } else {
                                 ProgressView().controlSize(.small).tint(WafferTheme.red)
                                 Text("Waiting for the seller to scan…").foregroundStyle(WafferTheme.muted)

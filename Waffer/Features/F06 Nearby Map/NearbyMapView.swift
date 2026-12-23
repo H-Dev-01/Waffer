@@ -22,19 +22,13 @@ struct NearbyMapView: View {
     @State private var keepCamera = false        // true while the app (not a swipe) changes the card
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
-    /// See `DiscoveryStore.mapUsesChosenArea`.
-    private var usesChosenArea: Bool { discovery.mapUsesChosenArea }
     @ScaledMetric(relativeTo: .body) private var scaledButtonSize = 44.0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Round buttons grow with the text, but not so much that they squeeze the area field.
     private var buttonSize: CGFloat { min(scaledButtonSize, 56) }
 
-    private var reference: CLLocation {
-        usesChosenArea
-            ? CLLocation(latitude: discovery.selectedArea.latitude, longitude: discovery.selectedArea.longitude)
-            : discovery.referenceLocation(user: location.location)
-    }
+    private var reference: CLLocation { discovery.referenceLocation(user: location.location) }
 
     /// What VoiceOver reads for a pin: the business and its offer.
     private func pinLabel(_ business: Business) -> String {
@@ -106,8 +100,6 @@ struct NearbyMapView: View {
         }
         .sheet(isPresented: $showingAreaPicker) {
             ChooseAreaSheet {
-                // The customer picked an area here, so use it instead of their location.
-                discovery.mapUsesChosenArea = true
                 centre(on: discovery.selectedArea.coordinate)
                 selectFirstCard()
             }
@@ -159,7 +151,7 @@ struct NearbyMapView: View {
         Button { showingAreaPicker = true } label: {
             HStack(spacing: 6) {
                 Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
-                Text("Home businesses near \(showsUserLocation && !usesChosenArea ? "you" : discovery.selectedArea.name)")
+                Text("Home businesses near \(showsUserLocation && !discovery.usesChosenArea ? "you" : discovery.selectedArea.name)")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(WafferTheme.ink)
                     .lineLimit(2)
@@ -290,9 +282,10 @@ struct NearbyMapView: View {
         if location.isDenied {
             showingLocationOff = true
         } else if !location.isAuthorized {
+            discovery.usesChosenArea = false   // use their location once they allow it
             location.requestPermission()
         } else if let user = location.location, DiscoveryStore.isInBahrain(user) {
-            discovery.mapUsesChosenArea = false
+            discovery.usesChosenArea = false
             selectFirstCard()
             withAnimation { camera = .userLocation(fallback: .automatic) }
         } else {

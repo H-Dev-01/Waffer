@@ -15,6 +15,7 @@ import SwiftUI
 struct LocationPermissionView: View {
     @Environment(LocationService.self) private var location
     @Environment(AppRouter.self) private var router
+    @Environment(DiscoveryStore.self) private var discovery
 
     @State private var showingAreaPicker = false
     @State private var waitingForAnswer = false
@@ -89,6 +90,7 @@ struct LocationPermissionView: View {
                     }
                 } else {
                     waitingForAnswer = true
+                    discovery.usesChosenArea = false   // use their location once they allow it
                     location.requestPermission()
                     if location.isAuthorized { router.replaceTop(with: .nearbyMap) }
                 }

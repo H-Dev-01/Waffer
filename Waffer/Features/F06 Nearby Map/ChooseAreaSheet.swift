@@ -7,7 +7,7 @@
 //  Developer: Ali Khalifa (202303526)
 //
 //  Fallback when location is off, or when the customer prefers to choose.
-//  The chosen area is used by Home (1.1) and the map (6.2).
+//  The chosen area is used by Home (1.1), Search (1.3) and the map (6.2).
 //
 
 import SwiftUI
@@ -65,7 +65,10 @@ struct ChooseAreaSheet: View {
 
             // 5 Done
             Button("Done") {
-                if let draft { discovery.selectedArea = draft }
+                if let draft {
+                    discovery.selectedArea = draft
+                    discovery.usesChosenArea = true   // instead of their location
+                }
                 dismiss()
                 onDone?()
             }
