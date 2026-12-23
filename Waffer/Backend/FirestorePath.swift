@@ -33,6 +33,9 @@ enum FirestorePath {
     static let reports = "reports"
     /// staff/{uid}: who can open the Admin console (Hussain M.).
     static let staff = "staff"
+    /// counters/{name}: shared running numbers. counters/orders `last` is the last order
+    /// number given out, so two customers never get the same one (Husain F03).
+    static let counters = "counters"
 
     // MARK: Sub-collections
 

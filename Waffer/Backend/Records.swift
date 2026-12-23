@@ -66,9 +66,36 @@ nonisolated struct BusinessRecord: Codable, Sendable {
     var isRegistered: Bool
     /// Fulfilment raw values, e.g. ["Pickup", "Delivery"].
     var fulfilment: [String]
+    /// The seller's "Accepting pickup orders" switch (F09, screen 9.1).
     var isTakingOrders: Bool
     var symbol: String
     var photoURL: String?
+
+    // Pickup settings (F09, screen 9.5), saved by the seller's phone in BE-5. nil until
+    // the seller saves them; the business then uses the demo pickup times. The pickup
+    // address and map pin are `address`, `latitude` and `longitude` above, so the map
+    // (F06) and the business page follow the seller's changes.
+
+    /// Opening hours, one entry per group of days.
+    var openingHours: [OpeningHoursRecord]? = nil
+    /// Minutes between pickup times: 15, 30, 45 or 60.
+    var slotLengthMinutes: Int? = nil
+    /// Orders one pickup time can take. Replaces `OrderStore.demoSlotCapacity` once set.
+    var maxOrdersPerSlot: Int? = nil
+}
+
+/// One group of opening hours (F09 `OpeningHours`), times in minutes after midnight.
+nonisolated struct OpeningHoursRecord: Codable, Sendable, Hashable {
+    var id: String
+    /// e.g. "Sat – Thu".
+    var title: String
+    /// Calendar weekday numbers: 1 = Sunday … 7 = Saturday.
+    var weekdays: [Int]
+    var isOpen: Bool
+    /// e.g. 600 = 10:00 AM.
+    var opensAt: Int
+    /// e.g. 1380 = 11:00 PM; 0 = midnight.
+    var closesAt: Int
 }
 
 /// The app models are main-actor types, so converting to and from them happens on the main actor.

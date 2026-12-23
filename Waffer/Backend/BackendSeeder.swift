@@ -42,7 +42,8 @@ enum BackendSeeder {
 
         for business in SampleData.businesses {
             let reference = Backend.collection(FirestorePath.businesses).document(business.id.uuidString)
-            try batch.setData(from: BusinessRecord(business), forDocument: reference)
+            // merge: true keeps a seller's saved pickup settings (BE-5) when seeding again.
+            try batch.setData(from: BusinessRecord(business), forDocument: reference, merge: true)
             written += 1
         }
 
