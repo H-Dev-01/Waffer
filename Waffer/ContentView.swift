@@ -6,8 +6,7 @@
 //  one navigation stack per tab. Every screen that can be pushed is registered
 //  once in `wafferDestinations()`, so any tab can open any screen.
 //
-//  Rewards (F04 – Abbas Naser) and Profile (S.5) are placeholders until
-//  those features are merged. The admin console (F07) is AdminRootView; the
+//  Profile (S.5) is a placeholder until it is merged. The admin console (F07) is AdminRootView; the
 //  seller side of the app (F05, F09, F10) is in MerchantShell.swift.
 //
 
@@ -48,9 +47,7 @@ struct CustomerRootView: View {
             }
             Tab("Rewards", systemImage: "star", value: AppTab.rewards) {
                 NavigationStack(path: $router.rewardsPath) {
-                    ComingSoonView(title: "Rewards", symbol: "gift",
-                                   message: "Play & win and your voucher wallet arrive with F04.")
-                        .wafferDestinations()
+                    RewardsView().wafferDestinations()    // F04
                 }
             }
             Tab("Profile", systemImage: "person", value: AppTab.profile) {
@@ -88,21 +85,12 @@ extension View {
             // F08
             case .savedOffers: SavedOffersView()
             case .notificationSettings: NotificationSettingsView()
+            // F04
+            case .playAndWin: PlayAndWinView()
+            case .playCampaign(let id): GameView(campaignID: id)
+            case .voucherWallet: VoucherWalletView()
             }
         }
-    }
-}
-
-/// Placeholder tab for a feature that hasn't been merged yet.
-private struct ComingSoonView: View {
-    let title: String
-    let symbol: String
-    let message: String
-
-    var body: some View {
-        ContentUnavailableView(title, systemImage: symbol, description: Text(message))
-            .background(WafferTheme.cream.ignoresSafeArea())
-            .navigationTitle(title)
     }
 }
 

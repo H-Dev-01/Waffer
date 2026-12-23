@@ -7,7 +7,7 @@
 //  from Profile (customer) or the seller header (merchant).
 //
 //  Offers – F05 (Mohamed Aswad) · Rewards – F10 (Mohamed Aswad)
-//  Orders – F09 (Abbas Naser) and Posts are placeholders until merged.
+//  Orders – F09 (Abbas Naser) · Posts is a placeholder until merged.
 //
 
 import SwiftUI
@@ -30,6 +30,9 @@ enum MerchantRoute: Hashable {
     // F10
     case campaignForm(UUID?)     // 10.2 – nil for a new campaign
     case campaignSummary(UUID)   // 10.3
+    // F09
+    case pickupSettings          // 9.5 – also opened from F12's "Set up" step
+    case merchantOrder(UUID)     // 9.2 – order detail, reject (9.3) and handover (9.4)
 }
 
 @Observable
@@ -77,8 +80,7 @@ struct MerchantRootView: View {
             }
             Tab("Orders", systemImage: "list.bullet.rectangle", value: MerchantTab.orders) {
                 NavigationStack(path: $router.ordersPath) {
-                    MerchantComingSoon(title: "Orders", symbol: "list.bullet.rectangle",
-                                       message: "The pickup order queue arrives with F09.")
+                    OrderQueueView().merchantDestinations()   // F09
                 }
             }
             Tab("Posts", systemImage: "play.circle", value: MerchantTab.posts) {
@@ -120,6 +122,8 @@ extension View {
                 case .offerSubmitted(let id): OfferSubmittedView(offerID: id)
                 case .campaignForm(let id): CampaignFormView(campaignID: id)
                 case .campaignSummary(let id): CampaignSummaryView(campaignID: id)
+                case .pickupSettings: PickupSettingsView()
+                case .merchantOrder(let id): MerchantOrderDetailView(orderID: id)
                 }
             }
             .toolbarVisibility(.hidden, for: .tabBar)   // the seller tab bar is drawn by MerchantRootView
