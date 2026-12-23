@@ -20,7 +20,7 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            switch mode {
+            switch allowedMode {
             case .customer: customerApp
             case .merchant: MerchantRootView()   // F05 / F09 / F10 – see MerchantShell.swift
             case .admin: AdminRootView()         // F07 – Waffer staff
@@ -29,6 +29,25 @@ struct ContentView: View {
         .syncPersonalisedOffers()   // AUTH: Privacy › Personalised offers, also after a restart
         .transition(.opacity)
         .animation(.default, value: mode)
+        .onChange(of: allowedMode, initial: true) { _, allowed in
+            if allowed != mode { mode = allowed }
+        }
+        .onChange(of: mode, initial: true) { _, current in
+            if current == .customer { business.endSellerSession() }
+        }
+    }
+
+    /// AUTH-4 and F12: the side saved in app.mode opens only for someone allowed on it. The
+    /// admin console needs a staff account; the seller side needs a seller session on this
+    /// device or a signed-in account with an approved business. Anyone else gets the customer app.
+    private var allowedMode: AppMode {
+        switch mode {
+        case .customer: .customer
+        case .admin: account.currentUser?.isStaff == true ? .admin : .customer
+        case .merchant:
+            business.hasSellerSession || business.hasApprovedBusiness(email: account.currentUser?.email)
+                ? .merchant : .customer
+        }
     }
 
     /// AUTH and F12: a business applicant sees their application status; otherwise Welcome /

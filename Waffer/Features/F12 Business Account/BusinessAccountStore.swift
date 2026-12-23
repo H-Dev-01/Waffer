@@ -190,6 +190,9 @@ final class BusinessAccountStore {
     private(set) var applications: [BusinessApplication]
     /// The applicant signed in on this device (status screens), if any.
     private(set) var activeApplicationID: UUID?
+    /// True after a seller signs in to the seller side on this device (an approved applicant's
+    /// Go to my business dashboard, or the debug demo seller). Cleared when they leave it.
+    private(set) var hasSellerSession: Bool
     var draft = BusinessDraft()
 
     private(set) var verificationCode: String?
@@ -200,6 +203,7 @@ final class BusinessAccountStore {
     private enum Keys {
         static let applications = "business.applications"
         static let active = "business.activeApplication"
+        static let sellerSession = "business.sellerSession"
     }
 
     static let demoEmail = "ummali@example.com"
@@ -230,6 +234,7 @@ final class BusinessAccountStore {
             applications = Self.sampleApplications()
         }
         activeApplicationID = defaults.string(forKey: Keys.active).flatMap(UUID.init(uuidString:))
+        hasSellerSession = defaults.bool(forKey: Keys.sellerSession)
         if activeApplicationID != nil, activeApplication == nil { activeApplicationID = nil }
     }
 
@@ -240,6 +245,12 @@ final class BusinessAccountStore {
     }
 
     func application(id: UUID) -> BusinessApplication? { applications.first { $0.id == id } }
+
+    /// Whether this email has an approved business (Profile › Switch to seller account).
+    func hasApprovedBusiness(email: String?) -> Bool {
+        guard let email = email?.lowercased(), !email.isEmpty else { return false }
+        return applications.contains { $0.email.lowercased() == email && $0.status == .approved }
+    }
 
     /// Oldest first (Business applications, New tab).
     func applications(with status: ApplicationStatus) -> [BusinessApplication] {
@@ -261,6 +272,7 @@ final class BusinessAccountStore {
         // Demo seller shortcut (debug builds only): opens the seller app.
         if normalised == Self.demoEmail,
            AccountStore.hash(password, salt: Self.demoSalt) == Self.demoPasswordHash {
+            setSellerSession(true)
             return true
         }
         #endif
@@ -371,7 +383,13 @@ final class BusinessAccountStore {
 
     /// The applicant leaves the status screen after approval (Go to my business dashboard).
     func finishApplicantSession() {
+        if activeApplication?.status == .approved { setSellerSession(true) }
         setActive(nil)
+    }
+
+    /// The app is back on the customer side, so the seller session has ended.
+    func endSellerSession() {
+        if hasSellerSession { setSellerSession(false) }
     }
 
     // MARK: Admin decisions
@@ -406,6 +424,11 @@ final class BusinessAccountStore {
     }
 
     // MARK: Private
+
+    private func setSellerSession(_ on: Bool) {
+        hasSellerSession = on
+        defaults.set(on, forKey: Keys.sellerSession)
+    }
 
     private func setActive(_ id: UUID?) {
         activeApplicationID = id

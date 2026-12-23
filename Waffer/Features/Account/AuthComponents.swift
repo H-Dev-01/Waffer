@@ -198,6 +198,12 @@ struct TermsSheet: View {
     }
 }
 
+/// Apple and Google buttons stay hidden until Sign in with Apple and Google Sign-In are set up
+/// for the app (BE-1, #102). Until then every tap signed in to the same sample identity.
+enum SignInProviders {
+    static let isConfigured = false
+}
+
 /// "—— or continue with ——"
 struct OrDivider: View {
     let text: String

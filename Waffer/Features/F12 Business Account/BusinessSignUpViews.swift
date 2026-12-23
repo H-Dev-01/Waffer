@@ -149,9 +149,11 @@ struct BusinessSignInView: View {
                 #if DEBUG
                 InfoNote(text: "Demo business: \(BusinessAccountStore.demoEmail) · \(BusinessAccountStore.demoPassword)")
                 #endif
-                OrDivider(text: "or continue with")
-                ProviderButton(provider: .apple, title: "Continue with Apple") { social(.apple) }
-                ProviderButton(provider: .google, title: "Continue with Google") { social(.google) }
+                if SignInProviders.isConfigured {
+                    OrDivider(text: "or continue with")
+                    ProviderButton(provider: .apple, title: "Continue with Apple") { social(.apple) }
+                    ProviderButton(provider: .google, title: "Continue with Google") { social(.google) }
+                }
                 VStack(spacing: 8) {
                     HStack(spacing: 4) {
                         Text("Not a business?").foregroundStyle(WafferTheme.muted)
