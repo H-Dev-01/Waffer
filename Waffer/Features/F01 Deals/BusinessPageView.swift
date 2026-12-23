@@ -95,7 +95,7 @@ struct BusinessPageView: View {
     // MARK: 1–2 Photo (Back, share and favourite are in the navigation bar, see `body`)
 
     private var hero: some View {
-        ArtworkView(symbol: business.symbol, cornerRadius: 0, symbolScale: 0.3)
+        ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 0, symbolScale: 0.3)
             .frame(height: 320)
     }
 
@@ -117,7 +117,7 @@ struct BusinessPageView: View {
 
             // 3 Name and rating
             VStack(alignment: .leading, spacing: 6) {
-                Text(business.name).font(.wafferHeadline(30)).foregroundStyle(WafferTheme.ink)
+                Text(business.name).wafferHeadlineFont(30).foregroundStyle(WafferTheme.ink)
                 Text("By \(business.owner) · since \(String(business.sinceYear))")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
                 // Stacked at the largest text sizes so the line doesn't break letter by letter (#91).
@@ -126,6 +126,9 @@ struct BusinessPageView: View {
                     Text("\(business.ratingText) (\(business.reviewCountText) reviews) · \(business.area.name)")
                         .font(.subheadline).foregroundStyle(WafferTheme.muted)
                 }
+                // Stars and text read once, as one line.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(business.ratingText) out of 5 stars, \(business.reviewCount) reviews, \(business.area.name)")
             }
 
             // 4 Registered home business badge
@@ -163,7 +166,7 @@ struct BusinessPageView: View {
                         Button { selectedItem = item } label: {
                             // Stacked at the largest text sizes so names aren't split (#91).
                             AdaptiveStack(spacing: 12) { isStacked in
-                                ArtworkView(symbol: item.symbol, cornerRadius: 10).frame(width: 56, height: 56)
+                                ArtworkView(symbol: item.symbol, photoID: item.id, cornerRadius: 10).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.name).font(.subheadline.weight(.semibold))
                                     Text(item.details).font(.caption).foregroundStyle(WafferTheme.muted)

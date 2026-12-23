@@ -59,7 +59,7 @@ struct OrderPlacedView: View {
                 .background(WafferTheme.red, in: .circle)
                 .accessibilityHidden(true)
             Text("Order placed").wafferHeadlineFont()
-            Text("Order #\(order.number) was sent to \(order.business.name). We'll tell you when they accept it.")
+            Text("Order #\(order.number) was sent to \(order.business.name). You'll see it here as soon as they accept it.")
                 .font(.subheadline)
                 .foregroundStyle(WafferTheme.muted)
                 .multilineTextAlignment(.center)

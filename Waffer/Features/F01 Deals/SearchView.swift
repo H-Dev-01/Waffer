@@ -175,7 +175,7 @@ struct SearchView: View {
                         searchFocused = false   // or iOS brings the keyboard back with the page (#95)
                         router.push(.business(item.business))
                     } label: {
-                        row(symbol: item.symbol, title: item.name,
+                        row(symbol: item.symbol, photoID: item.id, title: item.name,
                             subtitle: "\(item.business.name) · \(item.price.bd)")
                     }
                     .buttonStyle(.plain)
@@ -191,13 +191,13 @@ struct SearchView: View {
         let subtitle = [result.offer?.title, result.business.area.name, DiscoveryStore.distanceText(result.distance)]
             .compactMap { $0 }
             .joined(separator: " · ")
-        return row(symbol: result.business.symbol, title: result.business.name, subtitle: subtitle)
+        return row(symbol: result.business.symbol, photoID: result.business.id, title: result.business.name, subtitle: subtitle)
     }
 
-    private func row(symbol: String, title: String, subtitle: String) -> some View {
+    private func row(symbol: String, photoID: UUID, title: String, subtitle: String) -> some View {
         // Stacked, with the full subtitle, at the largest text sizes (no "…").
         AdaptiveStack(spacing: 12) { isStacked in
-            ArtworkView(symbol: symbol, cornerRadius: 10).frame(width: 50, height: 50)
+            ArtworkView(symbol: symbol, photoID: photoID, cornerRadius: 10).frame(width: 50, height: 50)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                 Text(subtitle).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(isStacked ? nil : 1)
@@ -283,7 +283,7 @@ struct SearchView: View {
                 .foregroundStyle(WafferTheme.muted)
                 .frame(width: 72, height: 72)
                 .background(WafferTheme.beige, in: .circle)
-            Text("Nothing matches yet").font(.wafferHeadline(24))
+            Text("Nothing matches yet").wafferHeadlineFont(24)
             Text(noResultsMessage)
                 .font(.subheadline)
                 .foregroundStyle(WafferTheme.muted)

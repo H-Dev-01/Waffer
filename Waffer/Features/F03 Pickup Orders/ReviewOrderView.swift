@@ -27,6 +27,8 @@ struct ReviewOrderView: View {
     @State private var showingVoucherPicker = false
     @State private var unavailableSlot: PickupSlot?   // drives screen 3.2
     @State private var errorMessage: String?
+    /// True while a live order is being saved, so it can't be placed twice.
+    @State private var isPlacing = false
 
     private let maxQuantity = 10
 
@@ -69,6 +71,9 @@ struct ReviewOrderView: View {
             loadSlots()
             useWalletCopyOfVoucher()
         }
+        // BE-4: live booking counts, so a time another customer just filled shows as full.
+        .task(id: offer.business.id) { await store.followSlots(for: offer.business) }
+        .onChange(of: store.bookingCounts(for: offer.business)) { loadSlots() }
         .alert("That time just filled up",
                isPresented: Binding(get: { unavailableSlot != nil },
                                     set: { if !$0 { unavailableSlot = nil } }),
@@ -180,12 +185,15 @@ struct ReviewOrderView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(slots) { slot in
-                        SlotChip(slot: slot, isSelected: slot == selectedSlot,
+                        SlotChip(slot: slot, isFull: slot.isFull,
+                                 isSelected: slot == selectedSlot && !slot.isFull,
                                  dayTag: dayTag(for: slot)) {
-                            if slot.isFull {
-                                unavailableSlot = slot
+                            // Read the time as it stands now: it may have filled up live (BE-4).
+                            let current = slots.first { $0 == slot } ?? slot
+                            if current.isFull {
+                                unavailableSlot = current
                             } else {
-                                selectedSlot = slot
+                                selectedSlot = current
                             }
                         }
                     }
@@ -295,7 +303,7 @@ struct ReviewOrderView: View {
         VStack(spacing: 12) {
             Button("Place pickup order", action: placeOrder)
                 .buttonStyle(.wafferPrimary)
-                .disabled(selectedSlot == nil)
+                .disabled(selectedSlot == nil || isPlacing)
             Text(selectedSlot == nil
                  ? "Choose a pickup time to continue."
                  : "No card needed. Pay at the door when you collect. You can cancel until the seller accepts.")
@@ -337,11 +345,19 @@ struct ReviewOrderView: View {
     }
 
     private func placeOrder() {
-        guard let slot = selectedSlot else { return }
+        guard let slot = selectedSlot, !isPlacing else { return }
+        isPlacing = true
+        Task {
+            defer { isPlacing = false }
+            await place(slot: slot)
+        }
+    }
+
+    private func place(slot: PickupSlot) async {
         do {
-            let order = try store.placeOrder(offer: offer, quantity: quantity,
-                                             slot: slot, voucher: selectedVoucher,
-                                             customerName: firstName)
+            let order = try await store.placeOrder(offer: offer, quantity: quantity,
+                                                   slot: slot, voucher: selectedVoucher,
+                                                   customerName: firstName)
             router.reset(to: [.orderPlaced(order.id)])
         } catch PlaceOrderError.slotFull {
             unavailableSlot = slot
@@ -365,6 +381,9 @@ struct ReviewOrderView: View {
 
 private struct SlotChip: View {
     let slot: PickupSlot
+    /// Passed on its own: PickupSlot compares by time only, so without this SwiftUI wouldn't
+    /// redraw a chip whose time just filled up (BE-4 test: "Full" appeared only after a tap).
+    let isFull: Bool
     let isSelected: Bool
     /// "Tomorrow" when the slot falls after midnight; nil for the same day as the section.
     var dayTag: String?
@@ -373,7 +392,7 @@ private struct SlotChip: View {
     private var title: String {
         var parts = [slot.label]
         if let dayTag { parts.append(dayTag) }
-        if slot.isFull { parts.append("Full") }
+        if isFull { parts.append("Full") }
         return parts.joined(separator: " · ")
     }
 
@@ -381,10 +400,10 @@ private struct SlotChip: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? WafferTheme.white : slot.isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
+                .foregroundStyle(isSelected ? WafferTheme.white : isFull ? WafferTheme.muted.opacity(0.7) : WafferTheme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(isSelected ? WafferTheme.red : slot.isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
+                .background(isSelected ? WafferTheme.red : isFull ? WafferTheme.beige.opacity(0.5) : WafferTheme.beige,
                             in: .capsule)
         }
         .buttonStyle(.plain)

@@ -6,13 +6,30 @@
 //  one navigation stack per tab. Every screen that can be pushed is registered
 //  once in `wafferDestinations()`, so any tab can open any screen.
 //
-//  Reels (F02 – Hasan Abbas), Rewards (F04 – Abbas Naser) and Profile (S.5)
-//  are placeholders until those features are merged.
+//  Profile (S.5) is a placeholder until it is merged. The admin console (F07) is AdminRootView; the
+//  seller side of the app (F05, F09, F10) is in MerchantShell.swift.
 //
 
 import SwiftUI
 
 struct ContentView: View {
+    @AppStorage("app.mode") private var mode: AppMode = .customer
+
+    var body: some View {
+        Group {
+            switch mode {
+            case .customer: CustomerRootView()
+            case .merchant: MerchantRootView()   // F05 / F09 / F10 – see MerchantShell.swift
+            case .admin: AdminRootView()         // F07 – Waffer staff
+            }
+        }
+        .transition(.opacity)
+        .animation(.default, value: mode)
+    }
+}
+
+/// The customer app's tab bar.
+struct CustomerRootView: View {
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -25,16 +42,12 @@ struct ContentView: View {
             }
             Tab("Reels", systemImage: "play.circle", value: AppTab.reels) {
                 NavigationStack(path: $router.reelsPath) {
-                    ComingSoonView(title: "Reels", symbol: "play.rectangle",
-                                   message: "Short videos from home businesses arrive with F02.")
-                        .wafferDestinations()
+                    ReelsView().wafferDestinations()      // F02
                 }
             }
             Tab("Rewards", systemImage: "star", value: AppTab.rewards) {
                 NavigationStack(path: $router.rewardsPath) {
-                    ComingSoonView(title: "Rewards", symbol: "gift",
-                                   message: "Play & win and your voucher wallet arrive with F04.")
-                        .wafferDestinations()
+                    RewardsView().wafferDestinations()    // F04
                 }
             }
             Tab("Profile", systemImage: "person", value: AppTab.profile) {
@@ -63,27 +76,21 @@ extension View {
             case .orderPlaced(let id): OrderPlacedView(orderID: id)
             case .myOrders: MyOrdersView()
             case .orderStatus(let id): OrderStatusView(orderID: id)
+            // F02
+            case .savedReels: SavedReelsView()
+            case .savedReel(let id): SavedReelPlayerView(startAt: id)
             // F06
             case .locationPermission: LocationPermissionView()
             case .nearbyMap: NearbyMapView()
             // F08
             case .savedOffers: SavedOffersView()
             case .notificationSettings: NotificationSettingsView()
+            // F04
+            case .playAndWin: PlayAndWinView()
+            case .playCampaign(let id): GameView(campaignID: id)
+            case .voucherWallet: VoucherWalletView()
             }
         }
-    }
-}
-
-/// Placeholder tab for a feature that hasn't been merged yet.
-private struct ComingSoonView: View {
-    let title: String
-    let symbol: String
-    let message: String
-
-    var body: some View {
-        ContentUnavailableView(title, systemImage: symbol, description: Text(message))
-            .background(WafferTheme.cream.ignoresSafeArea())
-            .navigationTitle(title)
     }
 }
 
@@ -91,6 +98,7 @@ private struct ComingSoonView: View {
 private struct ProfileView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @AppStorage("profile.firstName") private var firstName = ""
+    @AppStorage("app.mode") private var mode: AppMode = .customer
 
     var body: some View {
         List {
@@ -101,7 +109,26 @@ private struct ProfileView: View {
             Section("Activity") {
                 NavigationLink(value: AppRoute.myOrders) { Label("My orders", systemImage: "bag") }
                 NavigationLink(value: AppRoute.savedOffers) { Label("Saved offers", systemImage: "bookmark") }
+                NavigationLink(value: AppRoute.savedReels) { Label("Saved reels", systemImage: "play.square.stack") }
                 NavigationLink(value: AppRoute.notificationSettings) { Label("Notifications", systemImage: "bell") }
+            }
+            Section("Selling on Waffer") {
+                Button {
+                    withAnimation { mode = .merchant }
+                } label: {
+                    Label("Switch to seller account", systemImage: "storefront")
+                }
+            }
+            Section {
+                Button {
+                    withAnimation { mode = .admin }
+                } label: {
+                    Label("Admin console", systemImage: "checkmark.shield")
+                }
+            } header: {
+                Text("Waffer staff")
+            } footer: {
+                Text("For the Waffer moderation team. Requires staff sign-in once accounts are connected.")
             }
             Section("Favourite businesses") {
                 let favourites = discovery.businesses.filter { discovery.isFavourite($0) }
@@ -126,8 +153,13 @@ private struct ProfileView: View {
 #Preview {
     ContentView()
         .environment(AppRouter())
+        .environment(MerchantRouter())
+        .environment(MerchantOfferStore())
+        .environment(CampaignStore())
         .environment(DiscoveryStore())
         .environment(LocationService())
         .environment(OrderStore())
         .environment(SavedOffersStore())
+        .environment(ReelStore())
+        .environment(ModerationStore())
 }

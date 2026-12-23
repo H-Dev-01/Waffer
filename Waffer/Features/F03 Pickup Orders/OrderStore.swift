@@ -5,7 +5,9 @@
 //  F03 – Customer Pickup Order Placement and Status
 //  Developer: Husain Jaafar (202303186)
 //
-//  Keeps the customer's pickup orders and voucher wallet in memory.
+//  Keeps the customer's pickup orders and voucher wallet. In demo mode they live in
+//  memory; when the app is live (BE-4) they are saved in Firestore and followed live:
+//  orders/{id}, users/{uid}/vouchers and businesses/{id}/slots (see OrderRecords.swift).
 //  Used by other features:
 //  - F04 (Rewards – Abbas Naser) adds vouchers with `addVoucher` and marks one used
 //    when a seller scans its code (`markVoucherUsed`).
@@ -15,6 +17,8 @@
 
 import Foundation
 import Observation
+import OSLog
+import FirebaseFirestore
 
 enum PlaceOrderError: LocalizedError, Equatable {
     /// The slot filled up while the customer was on Review Order (screen 3.2).
@@ -74,6 +78,8 @@ final class OrderStore {
     private(set) var vouchers: [Voucher]
     /// Slots that are full, keyed by business.
     private var fullSlots: [UUID: Set<Date>] = [:]
+    /// Live booking counts per business and pickup time (`SlotRecord.key`), from Firestore.
+    private var liveBookings: [UUID: [String: Int]] = [:]
 
     /// Set by the app once F09 is merged: returns the seller's pickup schedule, or nil for a
     /// business that hasn't set up pickup in the app (it gets the demo slots). The second
@@ -109,20 +115,43 @@ final class OrderStore {
             // The seller's own times: a slot is full once it has as many orders as the seller
             // allows. Collected orders still count; only rejected or cancelled ones free a place.
             return schedule.times.map { time in
-                // Only pickup orders take a pickup place; a delivery at the same time doesn't.
-                let booked = orders.filter {
-                    $0.business.id == business.id && $0.pickupTime == time && $0.fulfilment == .pickup
-                        && $0.status != .rejected && $0.status != .cancelled
-                }.count
-                let isFull = booked >= schedule.maxOrdersPerSlot || fullSlots[business.id]?.contains(time) == true
+                let isFull = booked(business, at: time) >= schedule.maxOrdersPerSlot
+                    || fullSlots[business.id]?.contains(time) == true
                 return PickupSlot(time: time, isFull: isFull)
             }
         }
         return Self.upcomingSlotTimes(now: now).enumerated().map { index, time in
             // The 4th slot is full in the demo, to show the "Time slot unavailable" state (screen 3.2).
             let isFull = index == 3 || fullSlots[business.id]?.contains(time) == true
+                || (Backend.isLive && booked(business, at: time) >= Self.demoSlotCapacity)
             return PickupSlot(time: time, isFull: isFull)
         }
+    }
+
+    /// Orders a business can take at one demo pickup time, when it has no pickup settings yet.
+    static let demoSlotCapacity = 3
+
+    /// How many orders one pickup time can take.
+    func slotCapacity(for business: Business, now: Date = .now) -> Int {
+        pickupSchedule?(business, now)?.maxOrdersPerSlot ?? Self.demoSlotCapacity
+    }
+
+    /// Pickup orders booked at a time. Live, this counts every customer's orders
+    /// (businesses/{id}/slots); in demo mode only the orders on this phone.
+    private func booked(_ business: Business, at time: Date) -> Int {
+        // Only pickup orders take a pickup place; a delivery at the same time doesn't.
+        let local = orders.filter {
+            $0.business.id == business.id && $0.pickupTime == time && $0.fulfilment == .pickup
+                && $0.status != .rejected && $0.status != .cancelled
+        }.count
+        guard Backend.isLive else { return local }
+        return max(local, liveBookings[business.id]?[SlotRecord.key(time)] ?? 0)
+    }
+
+    /// Live booking counts for a business, keyed by `SlotRecord.key(_:)`. Review order
+    /// reloads its times when these change.
+    func bookingCounts(for business: Business) -> [String: Int] {
+        liveBookings[business.id] ?? [:]
     }
 
     /// Slots for one offer: only times before the offer ends can be picked.
@@ -168,10 +197,40 @@ final class OrderStore {
     /// Places a pickup order (screen 3.1 -> 3.3). Throws if the slot filled up (screen 3.2),
     /// the slot's time has passed, the offer ended, or the voucher left the wallet or
     /// doesn't apply to this order.
+    ///
+    /// Live, prefer the `async` version: it books the slot and uses the voucher in one
+    /// Firestore transaction, so two customers can't take the last place.
     @discardableResult
     func placeOrder(offer: Offer, quantity: Int, slot: PickupSlot, voucher: Voucher?,
                     customerName: String = PickupOrder.defaultCustomerName,
                     now: Date = .now) throws -> PickupOrder {
+        let order = try makeOrder(offer: offer, quantity: quantity, slot: slot, voucher: voucher,
+                                  customerName: customerName, now: now)
+        finishPlacing(order)
+        if Backend.isLive { saveNewOrder(order) }
+        return order
+    }
+
+    /// Places a pickup order and, when the app is live, saves it in one Firestore transaction:
+    /// the slot's booking count goes up only if it still has room (otherwise `slotFull`), and
+    /// the voucher leaves the wallet only if it is still there (otherwise `voucherUnavailable`).
+    @discardableResult
+    func placeOrder(offer: Offer, quantity: Int, slot: PickupSlot, voucher: Voucher?,
+                    customerName: String = PickupOrder.defaultCustomerName,
+                    now: Date = .now) async throws -> PickupOrder {
+        var order = try makeOrder(offer: offer, quantity: quantity, slot: slot, voucher: voucher,
+                                  customerName: customerName, now: now)
+        if Backend.isLive {
+            // The transaction gives the order the next shared number (counters/orders).
+            order.number = try await saveNewOrderInTransaction(order)
+        }
+        finishPlacing(order, walletAlreadyUpdated: Backend.isLive)
+        return order
+    }
+
+    /// Checks an offer order and builds it, without changing anything.
+    private func makeOrder(offer: Offer, quantity: Int, slot: PickupSlot, voucher: Voucher?,
+                           customerName: String, now: Date) throws -> PickupOrder {
         guard offer.pickupAvailable else { throw PlaceOrderError.pickupUnavailable }
         guard !offer.isExpired(at: now) else { throw PlaceOrderError.offerExpired }
         // Re-check the slot at the moment of placing. A slot that is no longer offered
@@ -193,9 +252,9 @@ final class OrderStore {
         }
         let walletVoucher = voucher.flatMap { chosen in vouchers.first { $0.id == chosen.id } }
 
-        let order = PickupOrder(
+        var order = PickupOrder(
             id: UUID(),
-            number: nextOrderNumber(),
+            number: previewNextOrderNumber,
             pickupCode: String(format: "%04d", Int.random(in: 0...9999)),
             offer: offer,
             quantity: quantity,
@@ -208,10 +267,23 @@ final class OrderStore {
             status: .placed,
             statusUpdatedAt: now,
             placedByCurrentUser: true)
-
-        if let walletVoucher { vouchers.removeAll { $0.id == walletVoucher.id } }
-        orders.insert(order, at: 0)
+        order.customerUID = Backend.currentUserID
         return order
+    }
+
+    /// Adds a placed order on this phone and takes its voucher out of the wallet.
+    private func finishPlacing(_ order: PickupOrder, walletAlreadyUpdated: Bool = false) {
+        noteOrderNumber(order.number)
+        if let voucher = order.voucher {
+            if walletAlreadyUpdated {
+                vouchers.removeAll { $0.id == voucher.id }
+            } else {
+                removeFromWallet(voucherID: voucher.id)
+            }
+        }
+        // The live listener may already have added it.
+        orders.removeAll { $0.id == order.id }
+        orders.insert(order, at: 0)
     }
 
     /// Places a basket order from F11 checkout (Hussain Mohammed). The lines already carry the
@@ -252,9 +324,9 @@ final class OrderStore {
             address = trimmed
         }
 
-        let order = PickupOrder(
+        var order = PickupOrder(
             id: UUID(),
-            number: nextOrderNumber(),
+            number: previewNextOrderNumber,
             pickupCode: String(format: "%04d", Int.random(in: 0...9999)),
             offer: Self.referenceOffer(for: business, lines: basket, todaysOffer: offer, now: now),
             quantity: basket.reduce(0) { $0 + $1.quantity },
@@ -271,8 +343,10 @@ final class OrderStore {
             deliveryAddress: address,
             payment: payment,
             placedByCurrentUser: true)
+        order.customerUID = Backend.currentUserID
 
-        orders.insert(order, at: 0)
+        finishPlacing(order)
+        if Backend.isLive { saveNewOrder(order) }
         return order
     }
 
@@ -300,6 +374,7 @@ final class OrderStore {
         orders[index].status = .cancelled
         orders[index].statusUpdatedAt = .now
         returnVoucher(at: index)
+        saveStatus(of: orders[index], freesSlot: true)
     }
 
     /// Called by the seller (F09, screens 9.2 and 9.4). Only allowed steps are applied:
@@ -312,6 +387,7 @@ final class OrderStore {
         if status == .rejected || status == .cancelled { returnVoucher(at: index) }
         orders[index].status = status
         orders[index].statusUpdatedAt = .now
+        saveStatus(of: orders[index], freesSlot: status == .rejected || status == .cancelled)
         return true
     }
 
@@ -326,15 +402,20 @@ final class OrderStore {
         orders[index].statusUpdatedAt = .now
         orders[index].rejectionReason = reason
         returnVoucher(at: index)
+        saveStatus(of: orders[index], freesSlot: true)
         return true
     }
 
     // MARK: Wallet (F04)
 
     /// Saves a voucher won or redeemed in F04. Adding the same voucher twice does nothing.
+    /// Live, it is saved in the customer's wallet (users/{uid}/vouchers).
     func addVoucher(_ voucher: Voucher) {
         guard !vouchers.contains(where: { $0.id == voucher.id }) else { return }
         vouchers.append(voucher)
+        if Backend.isLive, let uid = Backend.currentUserID {
+            _ = try? walletDocument(uid, voucher.id).setData(from: VoucherRecord(voucher))
+        }
     }
 
     /// The seller scanned the voucher's code at the door (F04 screen 4.4), so it leaves the
@@ -342,8 +423,15 @@ final class OrderStore {
     @discardableResult
     func markVoucherUsed(id: UUID) -> Bool {
         guard vouchers.contains(where: { $0.id == id }) else { return false }
-        vouchers.removeAll { $0.id == id }
+        removeFromWallet(voucherID: id)
         return true
+    }
+
+    private func removeFromWallet(voucherID: UUID) {
+        vouchers.removeAll { $0.id == voucherID }
+        if Backend.isLive, let uid = Backend.currentUserID {
+            walletDocument(uid, voucherID).delete()
+        }
     }
 
     /// Lets the demo mark a slot as full so screen 3.2 can be tested.
@@ -353,15 +441,292 @@ final class OrderStore {
 
     private var lastOrderNumber = 1041
 
-    private func nextOrderNumber() -> String {
-        lastOrderNumber += 1
-        return "W-\(lastOrderNumber)"
-    }
-
+    /// Gives a rejected or cancelled order's voucher back. Live, only the customer's own phone
+    /// can write their wallet, so a seller's phone leaves it to the customer's listener.
     private func returnVoucher(at index: Int) {
         guard let voucher = orders[index].voucher, !orders[index].voucherReturned else { return }
-        vouchers.append(voucher)
+        if Backend.isLive, orders[index].customerUID != Backend.currentUserID { return }
         orders[index].voucherReturned = true
+        addVoucher(voucher)
+    }
+
+    // MARK: Live sync (BE-4)
+
+    /// Follows the signed-in customer's orders and wallet in Firestore until the task ends.
+    /// Started once by the app (WafferApp). Does nothing in demo mode.
+    func follow() async {
+        guard Backend.isLive, let uid = try? await Backend.ensureSignedIn() else { return }
+        async let ordersFollowed: Void = followOrders(uid: uid)
+        async let walletFollowed: Void = followWallet(uid: uid)
+        async let counterFollowed: Void = followOrderCounter()
+        _ = await (ordersFollowed, walletFollowed, counterFollowed)
+    }
+
+    /// Follows counters/orders, so the number shown before placing (F11's BenefitPay
+    /// screen) is the next one across all customers, not just this phone.
+    private func followOrderCounter() async {
+        let query = Backend.collection(FirestorePath.counters)
+            .whereField(FieldPath.documentID(), isEqualTo: Self.orderCounterID)
+        for await last in Backend.listen(to: query, { snapshot in
+            snapshot.documents.first?.get("last") as? Int
+        }) {
+            if let last { lastOrderNumber = max(lastOrderNumber, last) }
+        }
+    }
+
+    /// Keeps `lastOrderNumber` at least at a number given out, e.g. "W-1042".
+    private func noteOrderNumber(_ number: String) {
+        if let value = Int(number.dropFirst(2)) { lastOrderNumber = max(lastOrderNumber, value) }
+    }
+
+    /// Changes an order's number on this phone once Firestore has given it its shared number.
+    private func renumber(_ orderID: UUID, to number: String) {
+        guard let index = orders.firstIndex(where: { $0.id == orderID }),
+              orders[index].number != number else { return }
+        orders[index].number = number
+        noteOrderNumber(number)
+    }
+
+    /// Follows the booking counts of one business's pickup times while Review order is open,
+    /// so a time another customer just filled shows as full.
+    func followSlots(for business: Business) async {
+        guard Backend.isLive, (try? await Backend.ensureSignedIn()) != nil else { return }
+        let query = slotsCollection(business.id)
+            .whereField("time", isGreaterThan: Date.now.addingTimeInterval(-3600))
+        for await counts in Backend.listen(to: query, { snapshot in
+            var counts: [String: Int] = [:]
+            for document in snapshot.documents {
+                if let record = try? document.data(as: SlotRecord.self) {
+                    counts[SlotRecord.key(record.time)] = record.booked
+                }
+            }
+            return counts
+        }) {
+            liveBookings[business.id] = counts
+        }
+    }
+
+    private func followOrders(uid: String) async {
+        let query = Backend.collection(FirestorePath.orders).whereField("customerUID", isEqualTo: uid)
+        for await records in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: OrderRecord.self)).map { (document.documentID, $0) }
+            }
+        }) {
+            applyRemoteOrders(records, uid: uid)
+        }
+    }
+
+    /// Replaces this customer's orders with the ones in Firestore. Orders of other customers
+    /// (a seller's queue, BE-5) are kept; the demo history is dropped once live.
+    private func applyRemoteOrders(_ records: [(String, OrderRecord)], uid: String) {
+        let remote = records.compactMap { $0.1.order(id: $0.0, currentUID: uid) }
+        let others = orders.filter { $0.customerUID != nil && $0.customerUID != uid }
+        orders = remote + others
+        // Order numbers carry on from the customer's highest one.
+        let highest = remote.compactMap { Int($0.number.dropFirst(2)) }.max() ?? 0
+        lastOrderNumber = max(lastOrderNumber, highest)
+        // A seller rejected an order on their phone: its voucher comes back here, once.
+        for order in remote where (order.status == .rejected || order.status == .cancelled)
+            && order.voucher != nil && !order.voucherReturned {
+            guard let index = orders.firstIndex(where: { $0.id == order.id }) else { continue }
+            returnVoucher(at: index)
+            Backend.collection(FirestorePath.orders).document(order.id.uuidString)
+                .updateData(["voucherReturned": true])
+        }
+    }
+
+    /// Follows every order placed at one business while the seller's order queue is open
+    /// (F09, BE-5). They sit next to the signed-in customer's own orders, so
+    /// `merchantOrders(for:)`, `updateStatus(orderID:to:)` and `reject(orderID:reason:)` work
+    /// on them as before. Stops when the calling task ends. Does nothing in demo mode.
+    func followBusinessOrders(_ businessID: UUID) async {
+        guard Backend.isLive, let uid = try? await Backend.ensureSignedIn() else { return }
+        let query = Backend.collection(FirestorePath.orders)
+            .whereField("businessID", isEqualTo: businessID.uuidString)
+        for await records in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: OrderRecord.self)).map { (document.documentID, $0) }
+            }
+        }) {
+            applyBusinessOrders(records, businessID: businessID, uid: uid)
+        }
+    }
+
+    /// Replaces other customers' orders at one business with the ones in Firestore. The
+    /// signed-in customer's own orders stay as `followOrders` keeps them.
+    private func applyBusinessOrders(_ records: [(String, OrderRecord)], businessID: UUID, uid: String) {
+        let remote = records.compactMap { $0.1.order(id: $0.0, currentUID: uid) }
+            .filter { $0.customerUID != uid }
+        let remoteIDs = Set(remote.map(\.id))
+        let kept = orders.filter { order in
+            !remoteIDs.contains(order.id)
+                && !(order.business.id == businessID && order.customerUID != nil && order.customerUID != uid)
+        }
+        orders = kept + remote
+    }
+
+    private func followWallet(uid: String) async {
+        let wallet = Backend.userCollection(uid, FirestorePath.vouchers)
+        var checkedNewWallet = false
+        for await records in Backend.listen(to: wallet, { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: VoucherRecord.self)).map { (document.documentID, $0) }
+            }
+        }) {
+            if records.isEmpty, !checkedNewWallet {
+                checkedNewWallet = true
+                await addDemoVouchersIfNewWallet(uid: uid)
+            }
+            vouchers = records.compactMap { $0.1.voucher(id: $0.0) }
+        }
+    }
+
+    /// A new account gets the two demo vouchers once, so the voucher picker can be tried
+    /// before F04 (Play & Win) gives real ones. Remembered on users/{uid}.
+    private func addDemoVouchersIfNewWallet(uid: String) async {
+        let user = Backend.userDocument(uid)
+        guard let snapshot = try? await user.getDocument(),
+              snapshot.get("demoVouchersAdded") as? Bool != true else { return }
+        let batch = Backend.db.batch()
+        for voucher in SampleData.vouchers {
+            _ = try? batch.setData(from: VoucherRecord(voucher), forDocument: walletDocument(uid, UUID()))
+        }
+        batch.setData(["demoVouchersAdded": true], forDocument: user, merge: true)
+        do { try await batch.commit() } catch {
+            Backend.log.error("Demo vouchers not added: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Saves a new order from the non-async paths (basket orders from F11, and the non-async
+    /// `placeOrder`), in the background: the order with the next shared number, and its slot
+    /// booking. These callers already showed the order, so a full slot isn't refused here;
+    /// if the shared number differs from the one shown, the order on this phone is updated.
+    private func saveNewOrder(_ order: PickupOrder) {
+        guard let uid = order.customerUID ?? Backend.currentUserID else {
+            Backend.log.error("Order \(order.number, privacy: .public) not saved: nobody is signed in.")
+            return
+        }
+        let record = OrderRecord(order, customerUID: uid)
+        let orderRef = Backend.collection(FirestorePath.orders).document(order.id.uuidString)
+        let counterRef = orderCounterDocument
+        let slotRef = order.fulfilment == .pickup ? slotDocument(order.business.id, order.pickupTime) : nil
+        let floor = lastOrderNumber - 1
+        Task {
+            do {
+                let value = try await Backend.db.runTransaction { transaction, errorPointer in
+                    do {
+                        let last = try transaction.getDocument(counterRef).get("last") as? Int ?? 0
+                        let next = max(last, floor) + 1
+                        var numbered = record
+                        numbered.number = "W-\(next)"
+                        transaction.setData(["last": next], forDocument: counterRef, merge: true)
+                        try transaction.setData(from: numbered, forDocument: orderRef)
+                        if let slotRef {
+                            transaction.setData(["time": record.pickupTime, "booked": FieldValue.increment(Int64(1))],
+                                                forDocument: slotRef, merge: true)
+                        }
+                        return next
+                    } catch {
+                        errorPointer?.pointee = error as NSError
+                        return nil
+                    }
+                }
+                if let next = value as? Int { renumber(order.id, to: "W-\(next)") }
+            } catch {
+                Backend.log.error("Order not saved: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    /// Saves a new offer order in one transaction: books the slot only if it still has room
+    /// and uses the voucher only if it is still in the wallet. Firestore runs the body on its
+    /// own queue, so it only uses the values copied in below. All reads come before the
+    /// writes, as Firestore requires.
+    /// Returns the order's shared number, e.g. "W-1043".
+    private func saveNewOrderInTransaction(_ order: PickupOrder) async throws -> String {
+        let uid = try await Backend.ensureSignedIn()
+        let record = OrderRecord(order, customerUID: uid)
+        let counterRef = orderCounterDocument
+        // Never below a number this phone already showed (the demo history starts at 1041).
+        let floor = lastOrderNumber
+        let orderRef = Backend.collection(FirestorePath.orders).document(order.id.uuidString)
+        let slotRef = order.fulfilment == .pickup ? slotDocument(order.business.id, order.pickupTime) : nil
+        let capacity = slotCapacity(for: order.business)
+        let voucherRef = order.voucher.map { walletDocument(uid, $0.id) }
+        let errorDomain = Self.errorDomain
+        do {
+            let value = try await Backend.db.runTransaction { transaction, errorPointer in
+                do {
+                    let booked = try slotRef.map { try transaction.getDocument($0).get("booked") as? Int ?? 0 } ?? 0
+                    let voucherExists = try voucherRef.map { try transaction.getDocument($0).exists } ?? true
+                    let last = try transaction.getDocument(counterRef).get("last") as? Int ?? 0
+                    if slotRef != nil, booked >= capacity {
+                        errorPointer?.pointee = NSError(domain: errorDomain, code: 1)
+                        return nil
+                    }
+                    if !voucherExists {
+                        errorPointer?.pointee = NSError(domain: errorDomain, code: 2)
+                        return nil
+                    }
+                    if let slotRef {
+                        transaction.setData(["time": record.pickupTime, "booked": booked + 1],
+                                            forDocument: slotRef, merge: true)
+                    }
+                    if let voucherRef { transaction.deleteDocument(voucherRef) }
+                    let next = max(last, floor) + 1
+                    var numbered = record
+                    numbered.number = "W-\(next)"
+                    transaction.setData(["last": next], forDocument: counterRef, merge: true)
+                    try transaction.setData(from: numbered, forDocument: orderRef)
+                    return next
+                } catch {
+                    errorPointer?.pointee = error as NSError
+                    return nil
+                }
+            }
+            // The transaction only finishes without an error after returning the number.
+            return "W-\((value as? Int) ?? floor + 1)"
+        } catch let error as NSError where error.domain == errorDomain {
+            // 1: the time filled up; 2: the voucher left the wallet.
+            throw error.code == 1 ? PlaceOrderError.slotFull : PlaceOrderError.voucherUnavailable
+        }
+    }
+
+    nonisolated private static let errorDomain = "Waffer.PlaceOrder"
+    nonisolated private static let orderCounterID = "orders"
+
+    private var orderCounterDocument: DocumentReference {
+        Backend.collection(FirestorePath.counters).document(Self.orderCounterID)
+    }
+
+    /// Saves a status change. A rejected or cancelled pickup order gives its slot place back.
+    private func saveStatus(of order: PickupOrder, freesSlot: Bool) {
+        guard Backend.isLive else { return }
+        var fields: [String: Any] = [
+            "status": order.status.rawValue,
+            "statusUpdatedAt": order.statusUpdatedAt ?? Date.now,
+            "voucherReturned": order.voucherReturned,
+        ]
+        if let reason = order.rejectionReason { fields["rejectionReason"] = reason }
+        Backend.collection(FirestorePath.orders).document(order.id.uuidString).updateData(fields)
+        if freesSlot, order.fulfilment == .pickup {
+            slotDocument(order.business.id, order.pickupTime)
+                .updateData(["booked": FieldValue.increment(Int64(-1))])
+        }
+    }
+
+    private func walletDocument(_ uid: String, _ voucherID: UUID) -> DocumentReference {
+        Backend.userCollection(uid, FirestorePath.vouchers).document(voucherID.uuidString)
+    }
+
+    private func slotsCollection(_ businessID: UUID) -> CollectionReference {
+        Backend.collection(FirestorePath.businesses).document(businessID.uuidString)
+            .collection(FirestorePath.slots)
+    }
+
+    private func slotDocument(_ businessID: UUID, _ time: Date) -> DocumentReference {
+        slotsCollection(businessID).document(SlotRecord.key(time))
     }
 
     // MARK: Demo data

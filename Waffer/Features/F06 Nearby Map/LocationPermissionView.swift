@@ -20,6 +20,30 @@ struct LocationPermissionView: View {
     @State private var waitingForAnswer = false
 
     var body: some View {
+        // Scrolls when the text is too tall for the screen (largest text sizes), so nothing is
+        // cut off with "…". At smaller sizes it fills the screen and stays centred.
+        GeometryReader { proxy in
+            ScrollView {
+                content.frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .wafferScreen("Nearby")
+        .onChange(of: location.authorizationStatus) { _, _ in
+            // Open the map as soon as the customer answers the iOS prompt.
+            guard waitingForAnswer else { return }
+            if location.isAuthorized {
+                router.replaceTop(with: .nearbyMap)
+            } else if location.isDenied {
+                showingAreaPicker = true
+            }
+        }
+        .sheet(isPresented: $showingAreaPicker) {
+            ChooseAreaSheet { router.replaceTop(with: .nearbyMap) }
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 20) {
             Spacer(minLength: 20)
 
@@ -33,7 +57,7 @@ struct LocationPermissionView: View {
 
             VStack(spacing: 10) {
                 Text("Find home businesses near you")
-                    .font(.wafferHeadline(28))
+                    .wafferHeadlineFont(28)
                     .multilineTextAlignment(.center)
                 // 3 Explanation
                 Text("Waffer uses your location only while the app is open, to show distances and the offers closest to you.")
@@ -81,19 +105,6 @@ struct LocationPermissionView: View {
             Spacer(minLength: 20)
         }
         .padding(16)
-        .wafferScreen("Nearby")
-        .onChange(of: location.authorizationStatus) { _, _ in
-            // Open the map as soon as the customer answers the iOS prompt.
-            guard waitingForAnswer else { return }
-            if location.isAuthorized {
-                router.replaceTop(with: .nearbyMap)
-            } else if location.isDenied {
-                showingAreaPicker = true
-            }
-        }
-        .sheet(isPresented: $showingAreaPicker) {
-            ChooseAreaSheet { router.replaceTop(with: .nearbyMap) }
-        }
     }
 
     private func usage(_ symbol: String, _ text: String) -> some View {

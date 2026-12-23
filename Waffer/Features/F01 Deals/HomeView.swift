@@ -137,7 +137,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(firstName.isEmpty ? "Craving something homemade?"
                                    : "Craving something homemade, \(firstName.split(separator: " ").first ?? "")?")
-                .font(.wafferHeadline(30))
+                .wafferHeadlineFont(30)
                 .foregroundStyle(WafferTheme.ink)
             Text("Cooked, baked and made by hand in Bahraini homes.")
                 .font(.subheadline)
@@ -195,7 +195,7 @@ struct HomeView: View {
                     ForEach(discovery.favouriteItems) { item in
                         Button { selectedItem = item } label: {
                             VStack(alignment: .leading, spacing: 3) {
-                                ArtworkView(symbol: item.symbol)
+                                ArtworkView(symbol: item.symbol, photoID: item.id)
                                     .frame(width: cardWidth, height: 148)
                                 Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(isLarge ? nil : 1)
                                 Text(item.business.name).font(.caption).foregroundStyle(WafferTheme.muted)
@@ -217,7 +217,7 @@ struct HomeView: View {
     // MARK: 1.2 Deals feed
 
     private var dealsFeed: some View {
-        let deals = demoEmptyFeed ? [] : discovery.feed(category: feedCategory, from: reference)
+        let deals = demoEmptyFeed ? [] : discovery.homeFeed(category: feedCategory, from: reference)
         return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Deals near you") {
                 Button {
@@ -346,7 +346,7 @@ struct BannerCarousel: View {
     private func banner(_ offer: Offer) -> some View {
         Button { onSelect(offer) } label: {
             ZStack(alignment: .bottomLeading) {
-                ArtworkView(symbol: offer.symbol, cornerRadius: 18, symbolScale: 0.0)
+                ArtworkView(symbol: offer.symbol, photoID: offer.id, cornerRadius: 18, symbolScale: 0.0)
                 LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
                     .clipShape(.rect(cornerRadius: 18))
                 Image(systemName: offer.symbol)
@@ -364,7 +364,7 @@ struct BannerCarousel: View {
                             .background(Color(hex: 0xB4873A), in: .rect(cornerRadius: 6))
                     }
                     Text("\(offer.title) from \(offer.business.name)")
-                        .font(.wafferHeadline(22))
+                        .wafferHeadlineFont(22)
                         .foregroundStyle(WafferTheme.white)
                         .multilineTextAlignment(.leading)
                     Text(offer.business.isTakingOrders && offer.pickupAvailable ? "Order now" : "View offer")
