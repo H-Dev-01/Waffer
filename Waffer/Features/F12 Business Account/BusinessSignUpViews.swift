@@ -54,12 +54,11 @@ struct AccountTypeSheet: View {
         .presentationBackground(WafferTheme.cream)
     }
 
+    /// Records the choice, then closes. The welcome screen opens the chosen screen once the
+    /// sheet has fully closed (its onDismiss), so there's no fixed delay to guess.
     private func choose(_ action: @escaping () -> Void) {
+        action()
         dismiss()
-        Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            action()
-        }
     }
 
     private func option(title: String, badge: String?, detail: String, tags: [String], symbol: String,

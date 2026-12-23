@@ -62,6 +62,9 @@ struct WelcomeView: View {
     @Binding var path: [AuthRoute]
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
     @State private var showingAccountType = false
+    /// The screen chosen on the account type sheet. It's opened only once the sheet has
+    /// fully closed: pushing while the sheet was still closing showed two back buttons.
+    @State private var routeAfterSheet: AuthRoute?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -145,14 +148,18 @@ struct WelcomeView: View {
         }
         .background(WafferTheme.cream.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showingAccountType) {
-            AccountTypeSheet(onPersonal: { path.append(.createAccount) },
-                             onBusiness: {
-                                 business.startNewApplication()
-                                 path.append(.businessOwner)
-                             },
-                             onSignIn: { path.append(.signIn) })
+        .sheet(isPresented: $showingAccountType, onDismiss: openChosenRoute) {
+            AccountTypeSheet(onPersonal: { routeAfterSheet = .createAccount },
+                             onBusiness: { routeAfterSheet = .businessOwner },
+                             onSignIn: { routeAfterSheet = .signIn })
         }
+    }
+
+    private func openChosenRoute() {
+        guard let route = routeAfterSheet else { return }
+        routeAfterSheet = nil
+        if route == .businessOwner { business.startNewApplication() }
+        path.append(route)
     }
 }
 
