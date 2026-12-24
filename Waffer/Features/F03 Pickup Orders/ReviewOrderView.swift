@@ -109,40 +109,28 @@ struct ReviewOrderView: View {
     }
 
     private var itemCard: some View {
-        // Side by side when it fits; otherwise stacked, also at large sizes below the
-        // accessibility range, so the screen never grows wider than the phone.
-        ViewThatFits(in: .horizontal) {
-            if !isLargeText { itemRow(stacked: false) }
-            itemRow(stacked: true)
+        rowLayout {
+            OfferThumbnail(symbol: offer.symbol, size: 64)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(offer.itemName).font(.headline)
+                Text("\(offer.business.name) · \(offerShortLabel)")
+                    .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                priceLine
+            }
+            if !isLargeText { Spacer(minLength: 0) }
+            // Never more than the offer has left ("Only 6 left").
+            QuantityStepper(value: $quantity, range: 1...max(1, min(maxQuantity, offer.quantityLeft ?? maxQuantity)))
+                .fixedSize()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .wafferCard()
     }
 
-    private func itemRow(stacked: Bool) -> some View {
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                             : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            OfferThumbnail(symbol: offer.symbol, size: 64)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(offer.itemName).font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("\(offer.business.name) · \(offerShortLabel)")
-                    .font(.subheadline).foregroundStyle(WafferTheme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                priceLine(stacked: stacked)
-            }
-            if !stacked { Spacer(minLength: 0) }
-            // Never more than the offer has left ("Only 6 left").
-            QuantityStepper(value: $quantity, range: 1...max(1, min(maxQuantity, offer.quantityLeft ?? maxQuantity)))
-                .fixedSize()
-        }
-    }
-
-    /// The offer price and the crossed-out original price. Next to the stepper the line
-    /// keeps its size so "BD 10.200" never breaks; when stacked, the two prices may wrap.
+    /// The offer price and the crossed-out original price, on one line when there's room,
+    /// otherwise on two lines. A price never breaks ("BD 10.200"), and the row never grows
+    /// wider than the phone: forcing one line next to the stepper did that at large text.
     @ViewBuilder
-    private func priceLine(stacked: Bool) -> some View {
+    private var priceLine: some View {
         let prices = HStack(spacing: 6) {
             Text(offer.offerPrice.bd).fontWeight(.bold).foregroundStyle(WafferTheme.red)
             if offer.discountPercent > 0 {
@@ -153,20 +141,17 @@ struct ReviewOrderView: View {
         .font(.subheadline)
         .lineLimit(1)
 
-        if stacked {
-            ViewThatFits(in: .horizontal) {
-                prices
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(offer.offerPrice.bd).fontWeight(.bold).foregroundStyle(WafferTheme.red)
-                    if offer.discountPercent > 0 {
-                        Text(offer.originalPrice.bd).strikethrough()
-                            .font(.caption).foregroundStyle(WafferTheme.muted)
-                    }
+        ViewThatFits(in: .horizontal) {
+            prices
+            VStack(alignment: .leading, spacing: 2) {
+                Text(offer.offerPrice.bd).fontWeight(.bold).foregroundStyle(WafferTheme.red)
+                if offer.discountPercent > 0 {
+                    Text(offer.originalPrice.bd).strikethrough()
+                        .font(.caption).foregroundStyle(WafferTheme.muted)
                 }
-                .font(.subheadline)
             }
-        } else {
-            prices.fixedSize()
+            .font(.subheadline)
+            .lineLimit(1)
         }
     }
 
