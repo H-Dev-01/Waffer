@@ -14,6 +14,9 @@ enum AdminRoute: Hashable {
     case listingReview(UUID)      // 7.3
     case reports                  // 7.4
     case reportDetail(UUID)       // 7.5
+    // F12 – business applications (Hussain Mohammed)
+    case applications             // 12.6
+    case applicationReview(UUID)  // 12.7
 }
 
 /// The admin console: one navigation stack, no tab bar.
@@ -31,6 +34,9 @@ struct AdminRootView: View {
                     case .listingReview(let id): ListingReviewView(listingID: id)
                     case .reports: ReportsQueueView()
                     case .reportDetail(let id): ReportDetailView(caseID: id)
+                    // F12
+                    case .applications: BusinessApplicationsView()
+                    case .applicationReview(let id): ApplicationReviewView(applicationID: id)
                     }
                 }
         }
