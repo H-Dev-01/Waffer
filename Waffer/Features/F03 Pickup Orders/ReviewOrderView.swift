@@ -118,7 +118,8 @@ struct ReviewOrderView: View {
                 priceLine
             }
             if !isLargeText { Spacer(minLength: 0) }
-            QuantityStepper(value: $quantity, range: 1...maxQuantity)
+            // Never more than the offer has left ("Only 6 left").
+            QuantityStepper(value: $quantity, range: 1...max(1, min(maxQuantity, offer.quantityLeft ?? maxQuantity)))
                 .fixedSize()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
