@@ -162,6 +162,8 @@ nonisolated struct OfferRecord: Codable, Sendable {
     var originalPrice: Double
     var discountPercent: Int
     var exactOfferPrice: Double?
+    /// Missing on documents saved before the field existed, which means same day.
+    var noticeDays: Int?
     var endsAt: Date
     var symbol: String
     var pickupAvailable: Bool
@@ -180,7 +182,8 @@ extension OfferRecord {
     init(_ offer: Offer, photoURL: String? = nil, createdAt: Date = .now) {
         self.init(title: offer.title, itemName: offer.itemName, businessID: offer.business.id.uuidString,
                   originalPrice: offer.originalPrice, discountPercent: offer.discountPercent,
-                  exactOfferPrice: offer.exactOfferPrice, endsAt: offer.endsAt, symbol: offer.symbol,
+                  exactOfferPrice: offer.exactOfferPrice,
+                  noticeDays: offer.noticeDays > 0 ? offer.noticeDays : nil, endsAt: offer.endsAt, symbol: offer.symbol,
                   pickupAvailable: offer.pickupAvailable, badge: offer.badge, terms: offer.terms,
                   quantityLeft: offer.quantityLeft, featuredTag: offer.featuredTag,
                   status: offer.isApproved ? .approved : .pending, photoURL: photoURL, createdAt: createdAt)
@@ -193,6 +196,7 @@ extension OfferRecord {
                      originalPrice: originalPrice, discountPercent: discountPercent, endsAt: endsAt,
                      symbol: symbol, pickupAvailable: pickupAvailable, badge: badge, terms: terms,
                      quantityLeft: quantityLeft, featuredTag: featuredTag,
-                     isApproved: status == .approved, exactOfferPrice: exactOfferPrice)
+                     isApproved: status == .approved, exactOfferPrice: exactOfferPrice,
+                     noticeDays: noticeDays ?? 0)
     }
 }

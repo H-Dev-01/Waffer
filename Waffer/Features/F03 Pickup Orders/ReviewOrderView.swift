@@ -318,7 +318,7 @@ struct ReviewOrderView: View {
     /// Why the slot list is empty: the offer ends before the business's next pickup
     /// time, or the business has no pickup times right now.
     private var noSlotsMessage: String {
-        store.slots(for: offer.business).isEmpty
+        store.slots(for: offer.business, noticeDays: offer.noticeDays).isEmpty
             ? "No pickup times are available right now. Please try again later."
             : "No pickup times are left before this offer ends."
     }
