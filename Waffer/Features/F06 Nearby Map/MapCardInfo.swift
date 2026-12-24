@@ -23,8 +23,9 @@ enum DrivingEstimate {
     /// "about 8 min drive", "about 1 h 5 min drive".
     static func text(straightLine metres: CLLocationDistance) -> String {
         let minutes = Int((metres * roadFactor / metresPerMinute + extraMinutes).rounded())
-        if minutes < 60 { return "about \(minutes) min drive" }
-        return "about \(minutes / 60) h \(minutes % 60) min drive"
+        let time = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
+        // Non-breaking spaces, so a card's line never splits the time.
+        return "about \(time) drive".replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 }
 

@@ -220,6 +220,9 @@ struct NearbyMapView: View {
         // where a swipe leaves it. With the default anchor the card stopped off by about
         // 30 pt, and the next swipe could snap a card half off screen.
         .scrollPosition(id: $focusedID, anchor: .leading)
+        // A new type or area gives a new list. Start the strip afresh, or it keeps its old
+        // offset and shows a different card from the selected pin.
+        .id("\(category?.rawValue ?? "all") \(discovery.selectedArea.id)")
         // A ScrollView takes all the height it is offered. Without this the card strip
         // filled the screen, the map itself was 0 points tall, and every camera change
         // fell back to showing the whole world.
