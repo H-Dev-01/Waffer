@@ -7,8 +7,8 @@
 //
 //  Accounts are kept on this device until the app has a backend. Passwords are
 //  stored only as salted SHA-256 hashes, never as text. The demo account from
-//  the prototype is ahmed@example.com / waffer123, and the demo staff account
-//  for the Admin console (AUTH-4, debug builds) is staff@waffer.bh / waffer123.
+//  the prototype is ahmed@example.com / waffer123. Debug builds also have a
+//  staff account for the Admin console (AUTH-4).
 //
 
 import Foundation
