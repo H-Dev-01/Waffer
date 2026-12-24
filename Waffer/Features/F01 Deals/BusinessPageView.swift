@@ -223,7 +223,10 @@ struct BusinessPageView: View {
                 Text("\(offers.count) offers").font(.title3.weight(.bold)).padding(.top, 6)
             }
             ForEach(offers) { item in
-                offerBox(item, canChoose: offers.count > 1)
+                VStack(alignment: .leading, spacing: 0) {
+                    offerBox(item, canChoose: offers.count > 1)
+                    ReportOfferButton(offer: item)
+                }
             }
         }
     }
@@ -395,4 +398,5 @@ private extension BusinessPageView {
     .environment(AppRouter())
     .environment(SavedOffersStore())
     .environment(PickupSettingsStore())
+    .environment(ModerationStore())
 }

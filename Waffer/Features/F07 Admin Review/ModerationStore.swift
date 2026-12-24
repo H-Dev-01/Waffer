@@ -180,6 +180,40 @@ final class ModerationStore {
             business: item.business.name, symbol: item.symbol)
     }
 
+    // MARK: Offer reports (filed by customers on the business page, F01)
+
+    func submitReport(reason: ReportReason, details: String, about offer: Offer) {
+        let report = Report(reason: reason,
+                            details: String(details.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)),
+                            date: .now)
+        if Backend.isLive {
+            Task { await saveReport(report, about: offer) }
+            return
+        }
+        if let index = cases.firstIndex(where: { $0.target == .offer(offer.id) && $0.isOpen }) {
+            cases[index].reports.append(report)
+        } else {
+            cases.append(ReportCase(id: UUID(), target: .offer(offer.id), title: offer.title,
+                                    business: offer.business, symbol: offer.symbol, reports: [report]))
+        }
+    }
+
+    private func saveReport(_ report: Report, about offer: Offer) async {
+        do {
+            let uid = try await Backend.ensureSignedIn()
+            let record = ReportRecord(targetType: .offer, targetID: offer.id.uuidString, title: offer.title,
+                                      businessID: offer.business.id.uuidString, symbol: offer.symbol,
+                                      reason: report.reason.rawValue, details: report.details,
+                                      reporterUID: uid, createdAt: report.date)
+            Backend.save("report") { batch in
+                try batch.setData(from: record, forDocument: Backend.collection(FirestorePath.reports)
+                    .document(report.id.uuidString))
+            }
+        } catch {
+            Backend.log.error("Report not sent: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     // MARK: Listing decisions (screen 7.3)
 
     /// Approves a listing: the offer goes Live on Home and, with its photo or video, in Reels.
