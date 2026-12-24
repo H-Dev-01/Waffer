@@ -25,6 +25,8 @@ nonisolated struct ReelComment: Identifiable, Hashable, Codable {
     let author: String
     let text: String
     let date: Date
+    /// users/{uid} of the customer who wrote it; nil for sample comments and comments kept on this phone.
+    var authorUID: String?
 }
 
 struct Reel: Identifiable, Hashable {
@@ -173,10 +175,36 @@ final class ReelStore {
         if reels[index].isLive { return saveComment(comment, to: reelID) }
         reels[index].comments.insert(comment, at: 0)
         postedComments[reelID.uuidString, default: []].insert(comment, at: 0)
-        if let data = try? JSONEncoder().encode(postedComments) {
-            defaults.set(data, forKey: Keys.comments)
-        }
+        persistComments()
         return true
+    }
+
+    private func persistComments() {
+        guard let data = try? JSONEncoder().encode(postedComments) else { return }
+        defaults.set(data, forKey: Keys.comments)
+    }
+
+    /// True for the customer's own comment: they can delete it, and report anyone else's (2.3).
+    func isOwnComment(_ comment: ReelComment, on reelID: UUID) -> Bool {
+        if let authorUID = comment.authorUID { return authorUID == userID }
+        return postedComments[reelID.uuidString]?.contains { $0.id == comment.id } ?? false
+    }
+
+    /// Deletes the customer's own comment for everyone. Someone else's comment is never deleted.
+    func deleteComment(_ comment: ReelComment, from reelID: UUID) {
+        guard isOwnComment(comment, on: reelID), let reel = self.reel(id: reelID) else { return }
+        guard reel.isLive else { return removeLocalComment(comment.id, from: reelID) }
+        Backend.save("deleted comment") { batch in
+            batch.deleteDocument(Self.commentDocument(comment.id, on: reelID))
+            batch.updateData(["commentCount": FieldValue.increment(Int64(-1))], forDocument: Self.document(reelID))
+        }
+    }
+
+    private func removeLocalComment(_ commentID: UUID, from reelID: UUID) {
+        guard let index = reels.firstIndex(where: { $0.id == reelID }) else { return }
+        reels[index].comments.removeAll { $0.id == commentID }
+        postedComments[reelID.uuidString]?.removeAll { $0.id == commentID }
+        persistComments()
     }
 
     // MARK: Admin (F07) and sellers (F05)
@@ -189,6 +217,17 @@ final class ReelStore {
             }
         }
         reels[index].isHidden = hidden
+    }
+
+    /// Hides a reported comment from every customer.
+    func hideComment(_ commentID: UUID, on reelID: UUID) {
+        guard let reel = self.reel(id: reelID) else { return }
+        guard reel.isLive else { return removeLocalComment(commentID, from: reelID) }
+        // If its author already deleted the comment, the server refuses both changes and the count stays right.
+        Backend.save("hidden comment") { batch in
+            batch.updateData(["isHidden": true], forDocument: Self.commentDocument(commentID, on: reelID))
+            batch.updateData(["commentCount": FieldValue.increment(Int64(-1))], forDocument: Self.document(reelID))
+        }
     }
 
     /// Creates a reel from an approved offer that has a photo or video.
@@ -232,6 +271,10 @@ final class ReelStore {
 
     private static func document(_ reelID: UUID) -> DocumentReference {
         Backend.collection(FirestorePath.reels).document(reelID.uuidString)
+    }
+
+    private static func commentDocument(_ commentID: UUID, on reelID: UUID) -> DocumentReference {
+        document(reelID).collection(FirestorePath.comments).document(commentID.uuidString)
     }
 
     /// Follows reels and the customer's own lists until the app quits.
@@ -392,8 +435,7 @@ final class ReelStore {
         Backend.save("comment") { batch in
             let record = ReelCommentRecord(author: comment.author, authorUID: userID,
                                            text: comment.text, createdAt: comment.date)
-            try batch.setData(from: record, forDocument: Self.document(reelID)
-                .collection(FirestorePath.comments).document(comment.id.uuidString))
+            try batch.setData(from: record, forDocument: Self.commentDocument(comment.id, on: reelID))
             batch.updateData(["commentCount": FieldValue.increment(Int64(1))], forDocument: Self.document(reelID))
         }
         return true

@@ -153,6 +153,17 @@ struct ReelPager: View {
     }
 }
 
+// MARK: - When the offer ends
+
+extension DiscoveryStore {
+    /// A reel stays in the feed after its offer ends, because it still shows the business's work.
+    /// It says "Offer ended" and its button opens the business page instead. False while the
+    /// offers are still loading, so a live offer is never shown as ended.
+    func offerEnded(for reel: Reel, now: Date = .now) -> Bool {
+        offers.first { $0.id == reel.offerID }?.isExpired(at: now) ?? false
+    }
+}
+
 // MARK: - One reel
 
 struct ReelPage: View {
@@ -274,6 +285,8 @@ struct ReelPage: View {
 
     // MARK: 7, 9 Business, follow, caption, offer chip
 
+    private var offerEnded: Bool { discovery.offerEnded(for: reel) }
+
     private var details: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
@@ -298,7 +311,8 @@ struct ReelPage: View {
             Text(reel.caption).font(.subheadline).lineLimit(3)
 
             Button { openOffer() } label: {
-                Label(reel.offerChip, systemImage: "tag")
+                Label(offerEnded ? "Offer ended · \(reel.business.name)" : reel.offerChip,
+                      systemImage: offerEnded ? "clock" : "tag")
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .padding(.horizontal, 10)
@@ -328,17 +342,17 @@ struct ReelPage: View {
 
             Button { openOffer() } label: {
                 VStack(spacing: 3) {
-                    Image(systemName: "tag.fill").font(.title3)
-                    Text("Offer")
+                    Image(systemName: offerEnded ? "house.fill" : "tag.fill").font(.title3)
+                    Text(offerEnded ? LocalizedStringKey("Shop") : "Offer")
                         .font(.caption2.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(.white)
                 .frame(width: 56, height: 56)
-                .background(WafferTheme.red, in: .rect(cornerRadius: 16))
+                .background(offerEnded ? Color.white.opacity(0.25) : WafferTheme.red, in: .rect(cornerRadius: 16))
             }
-            .accessibilityLabel("Open the offer")
+            .accessibilityLabel(offerEnded ? "Offer ended. Open the business page" : "Open the offer")
         }
         .sensoryFeedback(.selection, trigger: store.isLiked(reel))
     }
