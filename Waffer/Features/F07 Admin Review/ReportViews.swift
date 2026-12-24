@@ -116,7 +116,7 @@ struct ReportDetailView: View {
                                     titleVisibility: .visible) {
                     Button("Hide from customers", role: .destructive) { resolve(item, .hidden) }
                 } message: {
-                    Text("Customers will no longer see it. \(item.business.name) is notified.")
+                    Text("Customers will no longer see it.")
                 }
             } else {
                 ContentUnavailableView("Report not found", systemImage: "flag")
@@ -217,7 +217,7 @@ struct ReportDetailView: View {
     private func confirmation(_ item: ReportCase, _ resolution: ReportResolution) -> some View {
         let kind = item.kindLabel
         let text = switch resolution {
-        case .hidden: "\(kind) hidden. \(item.business.name) was notified and the report moved to Resolved."
+        case .hidden: "\(kind) hidden and the report moved to Resolved."
         case .warned: "Warning sent to \(item.business.name). The report moved to Resolved."
         case .dismissed: "Report dismissed with no change. It moved to Resolved."
         }
