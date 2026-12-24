@@ -264,13 +264,18 @@ final class DiscoveryStore {
         businesses.filter { category == nil || $0.category == category }
     }
 
-    /// The point distances are measured from: the area if the customer chose one, otherwise
-    /// the user's location if known, otherwise the default area.
+    /// Whether distances come from the user's own location, not from an area.
     /// A user location outside Bahrain (e.g. the simulator's default) is ignored.
+    func usesLocation(of user: CLLocation?) -> Bool {
+        guard !usesChosenArea, let user else { return false }
+        return Self.isInBahrain(user)
+    }
+
+    /// The point distances are measured from: the area if the customer chose one, otherwise
+    /// the user's location if known, otherwise the area shown on Home.
     func referenceLocation(user: CLLocation?) -> CLLocation {
-        let areaCenter = CLLocation(latitude: selectedArea.latitude, longitude: selectedArea.longitude)
-        guard !usesChosenArea, let user, Self.isInBahrain(user) else { return areaCenter }
-        return user
+        if let user, usesLocation(of: user) { return user }
+        return CLLocation(latitude: selectedArea.latitude, longitude: selectedArea.longitude)
     }
 
     static func isInBahrain(_ location: CLLocation) -> Bool {

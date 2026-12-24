@@ -100,7 +100,7 @@ struct NearbyMapView: View {
         }
         .sheet(isPresented: $showingAreaPicker) {
             ChooseAreaSheet {
-                centre(on: discovery.selectedArea.coordinate)
+                centre(on: reference.coordinate)   // their location if no area was tapped
                 selectFirstCard()
             }
         }

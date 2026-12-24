@@ -20,6 +20,7 @@ struct ChooseAreaSheet: View {
     var onDone: (() -> Void)?
 
     @State private var search = ""
+    /// The area tapped in this sheet; nil until the customer taps one, so Done alone changes nothing.
     @State private var draft: Area?
 
     private var areas: [Area] {
@@ -75,14 +76,13 @@ struct ChooseAreaSheet: View {
             .buttonStyle(.wafferPrimary)
         }
         .padding(20)
-        .onAppear { draft = discovery.selectedArea }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
     }
 
     private func row(_ area: Area) -> some View {
-        let isSelected = area.id == draft?.id
+        let isSelected = area.id == (draft ?? discovery.selectedArea).id
         let count = discovery.businessCount(in: area)
         return HStack {
             VStack(alignment: .leading, spacing: 2) {

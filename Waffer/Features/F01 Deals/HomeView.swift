@@ -219,7 +219,9 @@ struct HomeView: View {
     private var dealsFeed: some View {
         let deals = demoEmptyFeed ? [] : discovery.homeFeed(category: feedCategory, from: reference)
         return VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Deals near \(discovery.usesChosenArea ? discovery.selectedArea.name : "you")") {
+            // "you" only when the distances really come from the customer's location.
+            let place = discovery.usesLocation(of: location.location) ? "you" : discovery.selectedArea.name
+            SectionHeader(title: "Deals near \(place)") {
                 Button {
                     openMap()
                 } label: {
