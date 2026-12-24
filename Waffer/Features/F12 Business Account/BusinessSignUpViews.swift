@@ -238,6 +238,7 @@ struct BusinessOwnerStepView: View {
     @Environment(BusinessAccountStore.self) private var business
     @Binding var path: [AuthRoute]
 
+    @State private var confirmPassword = ""
     @State private var acceptedTerms = false
     @State private var submitted = false
     @State private var serverError: String?
@@ -265,6 +266,8 @@ struct BusinessOwnerStepView: View {
                               contentType: .newPassword)
                     PasswordRules(password: draft.password)
                 }
+                AuthField(label: "Confirm password", placeholder: "Type it again", text: $confirmPassword, isSecure: true,
+                          error: submitted ? confirmError : nil, contentType: .newPassword)
                 SellerTermsCheckbox(accepted: $acceptedTerms, error: submitted && !acceptedTerms)
                 Button("Continue", action: next).buttonStyle(.wafferPrimary)
                 HStack(spacing: 4) {
@@ -281,12 +284,17 @@ struct BusinessOwnerStepView: View {
         .onChange(of: draft.email) { serverError = nil }
     }
 
+    private var confirmError: String? {
+        if confirmPassword.isEmpty { return "Type your password again." }
+        return confirmPassword == business.draft.password ? nil : "The passwords don't match."
+    }
+
     private func next() {
         submitted = true
         let draft = business.draft
         guard AccountValidation.isValidName(draft.ownerName), AccountValidation.isValidMobile(draft.mobile),
               AccountValidation.isValidEmail(draft.email), AccountValidation.isValidPassword(draft.password),
-              acceptedTerms else { return }
+              confirmError == nil, acceptedTerms else { return }
         do {
             try business.checkOwnerDetails()
             path.append(.businessDetails)

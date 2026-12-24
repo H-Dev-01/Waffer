@@ -306,6 +306,7 @@ struct CreateAccountView: View {
     @State private var mobile = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var confirm = ""
     @State private var acceptedTerms = false
     @State private var submitted = false
     @State private var serverError: String?
@@ -316,6 +317,11 @@ struct CreateAccountView: View {
         if !AccountValidation.isValidMobile(mobile) { errors["mobile"] = "Enter an 8-digit Bahraini mobile number starting with 3 or 6." }
         if !AccountValidation.isValidEmail(email) { errors["email"] = "Enter a valid email address." }
         if !AccountValidation.isValidPassword(password) { errors["password"] = "Use at least 8 characters, including a number." }
+        if confirm.isEmpty {
+            errors["confirm"] = "Type your password again."
+        } else if confirm != password {
+            errors["confirm"] = "The passwords don't match."
+        }
         return errors
     }
 
@@ -334,6 +340,8 @@ struct CreateAccountView: View {
                               error: submitted ? errors["password"] : nil, contentType: .newPassword)
                     PasswordRules(password: password)
                 }
+                AuthField(label: "Confirm password", placeholder: "Type it again", text: $confirm, isSecure: true,
+                          error: submitted ? errors["confirm"] : nil, contentType: .newPassword)
                 TermsCheckbox(accepted: $acceptedTerms, error: submitted && !acceptedTerms)
                 if submitted && !acceptedTerms {
                     ErrorText("Please agree to the Terms and Privacy Policy.")
