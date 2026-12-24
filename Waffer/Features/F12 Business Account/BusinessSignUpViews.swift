@@ -50,6 +50,8 @@ struct AccountTypeSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(440), .large])
+        // iPad shows sheets as a small form; at the largest text sizes use the page size.
+        .pageSizingAtLargeText(typeSize.isAccessibilitySize)
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
     }
@@ -77,12 +79,11 @@ struct AccountTypeSheet: View {
                     }
                     Text(detail).font(.subheadline).foregroundStyle(WafferTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 6) {
-                        ForEach(tags, id: \.self) { tag in
-                            Text(tag).font(.caption2.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                                .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(WafferTheme.beige, in: .capsule)
-                        }
+                    // Tags sit in a row when they fit, otherwise one per line, so a word
+                    // never breaks in the middle at large text sizes (QA on #69).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { tagViews(tags) }
+                        VStack(alignment: .leading, spacing: 6) { tagViews(tags) }
                     }
                 }
                 Spacer(minLength: 0)
@@ -91,6 +92,23 @@ struct AccountTypeSheet: View {
             .wafferCard()
         }
         .buttonStyle(.plain)
+    }
+
+    private func tagViews(_ tags: [String]) -> some View {
+        ForEach(tags, id: \.self) { tag in
+            Text(tag).font(.caption2.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                .fixedSize()
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(WafferTheme.beige, in: .capsule)
+        }
+    }
+}
+
+extension View {
+    /// iPad shows sheets as a small form; at the largest text sizes use the page size instead.
+    /// (`.page` and `.form` are different types, so they can't share one `?:`.)
+    @ViewBuilder func pageSizingAtLargeText(_ isLarge: Bool) -> some View {
+        if isLarge { presentationSizing(.page) } else { presentationSizing(.form) }
     }
 }
 

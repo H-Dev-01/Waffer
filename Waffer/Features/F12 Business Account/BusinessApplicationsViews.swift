@@ -369,8 +369,11 @@ struct DeclineApplicationSheet: View {
 
     @State private var reason: DeclineReason = .crMismatch
     @State private var note = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Scrolls, so every reason and the Decline button can be reached at large text (QA on #70).
+        ScrollView {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Decline \(businessName)?").font(.headline)
@@ -415,7 +418,11 @@ struct DeclineApplicationSheet: View {
             Button("Cancel") { dismiss() }.buttonStyle(.wafferSecondary)
         }
         .padding(20)
-        .presentationDetents([.height(560)])
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(560), .large])
+        .pageSizingAtLargeText(typeSize.isAccessibilitySize)
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
     }

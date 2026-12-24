@@ -60,7 +60,7 @@ struct BusinessStatusView: View {
             timelineRow(state: .done, title: "Application submitted",
                         detail: application.submittedAt.formatted(.relative(presentation: .named)).capitalizedFirstLetter, isLast: false)
             timelineRow(state: .current, title: "Waffer review", detail: "In progress · we may call to confirm", isLast: false)
-            timelineRow(state: .upcoming, title: "Start selling", detail: "We'll let you know by SMS and in the app", isLast: true)
+            timelineRow(state: .upcoming, title: "Start selling", detail: "You'll see the decision on this screen", isLast: true)
         }
         .wafferCard()
 
@@ -183,9 +183,10 @@ struct BusinessStatusView: View {
     }
 
     private enum StepState { case done, current, upcoming }
+    @ScaledMetric(relativeTo: .subheadline) private var timelineDot = 22.0
 
     private func timelineRow(state: StepState, title: String, detail: String, isLast: Bool) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(spacing: 0) {
                 ZStack {
                     switch state {
@@ -199,7 +200,9 @@ struct BusinessStatusView: View {
                         Circle().stroke(WafferTheme.border, lineWidth: 2)
                     }
                 }
-                .frame(width: 22, height: 22)
+                .frame(width: timelineDot, height: timelineDot)
+                // Lines the circle up with the title, also at large text sizes (QA on #69).
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + timelineDot * 0.25 }
                 if !isLast {
                     Rectangle().fill(state == .done ? WafferTheme.green : WafferTheme.border).frame(width: 2, height: 24)
                 }
