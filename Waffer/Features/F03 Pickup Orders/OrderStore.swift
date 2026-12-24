@@ -38,6 +38,8 @@ enum PlaceOrderError: LocalizedError, Equatable {
     case deliveryAddressMissing
     /// More than the offer has left ("Only 6 left"); 0 means it sold out (Ali's note on #108).
     case notEnoughLeft(Int)
+    /// The business stopped taking orders (pickup or delivery) while the customer was checking out.
+    case notTakingOrders
 
     var errorDescription: String? {
         switch self {
@@ -50,6 +52,7 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .emptyBasket: "Your basket is empty"
         case .deliveryAddressMissing: "Add a delivery address"
         case .notEnoughLeft(let left): left == 0 ? "Sold out" : "Only \(left) left"
+        case .notTakingOrders: "Not taking orders"
         }
     }
 
@@ -66,6 +69,7 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .notEnoughLeft(let left):
             left == 0 ? "This offer has sold out, so it can't be ordered any more."
                       : "Only \(left) of this offer \(left == 1 ? "is" : "are") left. Lower the quantity to order."
+        case .notTakingOrders: "This business isn't taking orders right now. Please try again later."
         }
     }
 }
@@ -312,6 +316,9 @@ final class OrderStore {
         // A line set to 0 is left out, and a basket with nothing left is empty.
         let basket = lines.filter { $0.quantity > 0 }
         guard !basket.isEmpty else { throw PlaceOrderError.emptyBasket }
+        // Same rule as `makeOrder`: no orders while the business is closed (Business page shows
+        // "Not taking orders today").
+        guard business.isTakingOrders else { throw PlaceOrderError.notTakingOrders }
         let time: Date
         let address: String?
         switch fulfilment {
