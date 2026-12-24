@@ -135,7 +135,7 @@ enum SampleData {
 
     static let mathrooba = Offer(
         id: .sample(10, group: 2), title: "10% off a mathrooba pot", itemName: "Mathrooba pot",
-        business: ummAli, originalPrice: 5.000, discountPercent: 10,
+        business: ummAli, originalPrice: 4.000, discountPercent: 10,
         endsAt: .now.addingTimeInterval(3 * 86_400), symbol: "frying.pan",
         terms: "Order a day ahead", noticeDays: 1)
 
