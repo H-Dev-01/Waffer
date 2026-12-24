@@ -14,6 +14,7 @@ struct NearbyMapView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(LocationService.self) private var location
     @Environment(AppRouter.self) private var router
+    @Environment(PickupSettingsStore.self) private var pickupSettings
     @Environment(\.dismiss) private var dismiss
 
     @State private var category: BusinessCategory?
@@ -22,6 +23,8 @@ struct NearbyMapView: View {
     @State private var keepCamera = false        // true while the app (not a swipe) changes the card
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
+    @State private var travelTimes = TravelTimes()
+    @State private var now = Date.now            // for "accepting orders now"
     @ScaledMetric(relativeTo: .body) private var scaledButtonSize = 44.0
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -30,9 +33,22 @@ struct NearbyMapView: View {
 
     private var reference: CLLocation { discovery.referenceLocation(user: location.location) }
 
-    /// What VoiceOver reads for a pin: the business and its offer.
+    /// What VoiceOver reads for a pin: the business, its offer and whether it takes orders.
     private func pinLabel(_ business: Business) -> String {
-        "\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now")"
+        "\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now"), "
+            + (isAccepting(business) ? "accepting orders now" : "not taking orders now")
+    }
+
+    private func isAccepting(_ business: Business) -> Bool {
+        business.isAcceptingOrders(with: pickupSettings.settings(for: business), at: now)
+    }
+
+    /// The card in view and its neighbours, which need a driving time.
+    private var nearbyCards: [Business] {
+        let all = businesses
+        guard !all.isEmpty else { return [] }
+        let index = all.firstIndex { $0.id == focusedID } ?? 0
+        return Array(all[max(index - 1, 0)...min(index + 2, all.count - 1)])
     }
 
     /// Businesses of the chosen type, nearest first.
@@ -60,7 +76,8 @@ struct NearbyMapView: View {
                     Button { select(business) } label: {
                         BusinessPin(business: business,
                                     badge: discovery.currentOffer(for: business)?.badge,
-                                    isFocused: business.id == focusedID)
+                                    isFocused: business.id == focusedID,
+                                    isAccepting: isAccepting(business))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(pinLabel(business))
@@ -79,6 +96,15 @@ struct NearbyMapView: View {
             location.refresh()
             centre(on: reference.coordinate, animated: false)   // the chosen area if one was picked here
             selectFirstCard()   // selects the nearest card without zooming in
+        }
+        .task {
+            while !Task.isCancelled {
+                now = .now
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+        .task(id: [TravelTimes.originKey(reference)] + nearbyCards.map(\.id.uuidString)) {
+            await travelTimes.load(nearbyCards, from: reference)
         }
         .onChange(of: discovery.selectedArea) { _, area in
             centre(on: area.coordinate)
@@ -188,12 +214,12 @@ struct NearbyMapView: View {
             // first card's height and cut longer offers on later cards).
             HStack(spacing: 12) {
                 ForEach(businesses) { business in
-                    Button { router.push(.business(business)) } label: {
-                        BusinessMapCard(business: business,
-                                        offer: discovery.currentOffer(for: business),
-                                        distance: DiscoveryStore.distanceText(discovery.distance(to: business, from: reference)))
-                    }
-                    .buttonStyle(.plain)
+                    BusinessMapCard(business: business,
+                                    offer: discovery.currentOffer(for: business),
+                                    distance: DiscoveryStore.distanceText(discovery.distance(to: business, from: reference)),
+                                    travelTime: travelTimes.text(to: business, from: reference),
+                                    isAccepting: isAccepting(business),
+                                    open: { router.push(.business(business)) })
                     .containerRelativeFrame(.horizontal) { width, _ in width - 56 }
                     .id(business.id)
                 }
@@ -302,6 +328,7 @@ private struct BusinessPin: View {
     let business: Business
     let badge: String?
     let isFocused: Bool
+    let isAccepting: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -313,12 +340,33 @@ private struct BusinessPin: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(isFocused ? WafferTheme.white : WafferTheme.ink)
                     .fixedSize()
+                // A green dot marks a business accepting orders now; the selected pin says it.
+                if isAccepting {
+                    Circle()
+                        .fill(WafferTheme.green)
+                        .frame(width: 9, height: 9)
+                        .overlay(Circle().stroke(WafferTheme.white, lineWidth: 1.5))
+                }
             }
             .padding(.leading, 4)
             .padding(.trailing, 10)
             .padding(.vertical, 4)
             .background(isFocused ? WafferTheme.red : WafferTheme.card, in: .capsule)
             .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+            // Above the pill, so the pin's point stays on the business.
+            .overlay(alignment: .top) {
+                if isFocused {
+                    Text(isAccepting ? "Accepting orders now" : "Not taking orders now")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(isAccepting ? WafferTheme.green : WafferTheme.muted)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(WafferTheme.card, in: .capsule)
+                        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+                        .fixedSize()
+                        .alignmentGuide(.top) { $0[.bottom] + 4 }
+                }
+            }
 
             Image(systemName: "triangle.fill")
                 .font(.system(size: 8))
@@ -338,8 +386,36 @@ private struct BusinessMapCard: View {
     let business: Business
     let offer: Offer?
     let distance: String
+    let travelTime: String?
+    let isAccepting: Bool
+    let open: () -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Two buttons side by side in the card, not one inside the other.
+            Button(action: open) { summary }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the business page")
+
+            // At large text sizes the button moves under the status.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    status.fixedSize()
+                    Spacer(minLength: 0)
+                    directionsButton
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    status
+                    directionsButton
+                }
+            }
+        }
+        .padding(12)
+        .background(WafferTheme.card, in: .rect(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+    }
+
+    private var summary: some View {
         HStack(spacing: 12) {
             ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 12)
                 .frame(width: 84, height: 84)
@@ -351,17 +427,33 @@ private struct BusinessMapCard: View {
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
                     .lineLimit(3)
                 // One Text, so at large sizes the line wraps with the star kept next to the rating.
-                Text("\(Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)) \(business.ratingText) · \(business.area.name) · \(distance)")
+                Text("\(Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)) \(business.ratingText) · \(business.area.name) · \(distance)\(travelTime.map { " · \($0)" } ?? "")")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
-        .background(WafferTheme.card, in: .rect(cornerRadius: 20))
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the business page")
+        .contentShape(.rect)
+    }
+
+    private var status: some View {
+        Text(isAccepting ? "Accepting orders now" : "Not taking orders now")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isAccepting ? WafferTheme.green : WafferTheme.muted)
+    }
+
+    private var directionsButton: some View {
+        Button { Directions.open(to: business) } label: {
+            Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(WafferTheme.white)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(WafferTheme.red, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Directions to \(business.name)")
+        .accessibilityHint("Opens Apple Maps")
     }
 }
 
@@ -370,4 +462,5 @@ private struct BusinessMapCard: View {
         .environment(DiscoveryStore())
         .environment(LocationService())
         .environment(AppRouter())
+        .environment(PickupSettingsStore())
 }
