@@ -261,11 +261,17 @@ struct ScratchCard: View {
                     VStack(spacing: 6) {
                         Image(systemName: outcome == .tryAgain ? "face.dashed" : "gift.fill")
                             .font(.largeTitle)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .foregroundStyle(outcome == .tryAgain ? WafferTheme.muted : WafferTheme.red)
+                            .accessibilityHidden(true)
                         Text(outcome?.label ?? "")
                             .font(.title2.weight(.bold))
                             .foregroundStyle(WafferTheme.ink)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.4)   // the card has a fixed size, so large text shrinks to fit
                     }
+                    .padding(12)
                 }
 
             // The foil, erased where the finger moves
@@ -286,6 +292,9 @@ struct ScratchCard: View {
                     if points.isEmpty {
                         Text(canScratch ? "Scratch here" : "Tap “Get a card” to play")
                             .font(.headline).foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.5)
+                            .padding(12)
                             .allowsHitTesting(false)
                     }
                 }
