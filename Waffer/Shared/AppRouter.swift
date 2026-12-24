@@ -33,6 +33,18 @@ enum AppRoute: Hashable {
     // F08 – Saved Offers and Expiry Visibility
     case savedOffers
     case notificationSettings
+    // F04 – Customer Rewards, Play & Win and Voucher Wallet
+    case playAndWin                  // 4.6
+    case playCampaign(UUID)          // 4.7 – the wheel or scratch card of one campaign
+    case voucherWallet               // 4.8
+    // F11 – Basket and checkout
+    case checkout                    // 11.3
+    case basketOrderPlaced(UUID)     // 11.4
+    // AUTH – Profile and account settings
+    case accountManagement
+    case editProfile
+    case changePassword
+    case privacy
 }
 
 @Observable

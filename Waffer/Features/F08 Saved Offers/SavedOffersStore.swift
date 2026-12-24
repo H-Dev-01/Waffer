@@ -7,10 +7,36 @@
 //
 //  The customer's saved offers. F01 (offer page) and F02 (reels) save offers
 //  through `toggle(_:)` – see SaveOfferButton.
+//  When the app is live (BE-4) they are kept in users/{uid}/savedOffers, so they come
+//  back after reinstalling. Expiry reminders are still scheduled on the phone.
 //
 
 import Foundation
 import Observation
+import OSLog
+import FirebaseFirestore
+
+/// users/{uid}/savedOffers/{offerID}: a copy of the offer and its business, so a saved
+/// offer still shows (greyed when expired) even after the seller removes it.
+nonisolated struct SavedOfferRecord: Codable, Sendable {
+    var offer: OfferRecord
+    var business: BusinessRecord
+    var savedAt: Date
+}
+
+@MainActor
+extension SavedOfferRecord {
+    init(_ saved: SavedOffer) {
+        self.init(offer: OfferRecord(saved.offer), business: BusinessRecord(saved.offer.business),
+                  savedAt: saved.savedAt)
+    }
+
+    func savedOffer(id documentID: String) -> SavedOffer? {
+        guard let business = business.business(id: offer.businessID),
+              let offer = offer.offer(id: documentID, business: business) else { return nil }
+        return SavedOffer(offer: offer, savedAt: savedAt)
+    }
+}
 
 struct SavedOffer: Identifiable, Hashable {
     var id: UUID { offer.id }
@@ -69,7 +95,9 @@ final class SavedOffersStore {
 
     func save(_ offer: Offer) {
         guard !isSaved(offer) else { return }
-        items.append(SavedOffer(offer: offer, savedAt: .now))
+        let saved = SavedOffer(offer: offer, savedAt: .now)
+        items.append(saved)
+        store([saved])
         onChange?(items)
         // The first save is when a reminder starts to matter, so ask for permission then
         // (only once, and only while the reminder is on). Once allowed, schedule again so
@@ -91,6 +119,9 @@ final class SavedOffersStore {
         items.removeAll { ids.contains($0.id) }
         // A second removal while the toast shows adds to it, so UNDO puts back both.
         if undoable { lastRemoved += removed }
+        if Backend.isLive, let uid = Backend.currentUserID {
+            for id in ids { savedOffersCollection(uid).document(id.uuidString).delete() }
+        }
         onChange?(items)
     }
 
@@ -99,8 +130,41 @@ final class SavedOffersStore {
         let restore = lastRemoved.filter { saved in !items.contains { $0.id == saved.id } }
         items.append(contentsOf: restore)
         lastRemoved = []
+        store(restore)
         onChange?(items)
     }
 
     func clearUndo() { lastRemoved = [] }
+
+    // MARK: Live sync (BE-4)
+
+    /// Follows the signed-in customer's saved offers until the task ends. Started once by
+    /// the app (WafferApp). Does nothing in demo mode, which keeps the sample list.
+    func follow() async {
+        guard Backend.isLive, let uid = try? await Backend.ensureSignedIn() else { return }
+        for await records in Backend.listen(to: savedOffersCollection(uid), { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: SavedOfferRecord.self)).map { (document.documentID, $0) }
+            }
+        }) {
+            items = records.compactMap { $0.1.savedOffer(id: $0.0) }
+            onChange?(items)
+        }
+    }
+
+    private func store(_ saved: [SavedOffer]) {
+        guard Backend.isLive, let uid = Backend.currentUserID else { return }
+        for item in saved {
+            do {
+                try savedOffersCollection(uid).document(item.offer.id.uuidString)
+                    .setData(from: SavedOfferRecord(item))
+            } catch {
+                Backend.log.error("Saved offer not stored: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private func savedOffersCollection(_ uid: String) -> CollectionReference {
+        Backend.userCollection(uid, FirestorePath.savedOffers)
+    }
 }

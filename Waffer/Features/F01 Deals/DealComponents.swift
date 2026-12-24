@@ -182,7 +182,9 @@ struct StarRating: View {
             }
         }
         .font(.caption)
-        .accessibilityLabel("Rated \(rating.formatted(.number.precision(.fractionLength(1)))) out of 5")
+        // One VoiceOver stop for the whole rating, not one per star or a repeated label.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(rating.formatted(.number.precision(.fractionLength(1)))) out of 5 stars")
     }
 }
 
@@ -196,6 +198,7 @@ struct SectionHeader<Trailing: View>: View {
         AdaptiveStack { isStacked in
             HStack {
                 Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(WafferTheme.gold)
+                    .accessibilityHidden(true)
                 Text(title).font(.title3.weight(.bold))
             }
             if !isStacked { Spacer() }

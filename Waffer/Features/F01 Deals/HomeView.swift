@@ -137,7 +137,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(firstName.isEmpty ? "Craving something homemade?"
                                    : "Craving something homemade, \(firstName.split(separator: " ").first ?? "")?")
-                .font(.wafferHeadline(30))
+                .wafferHeadlineFont(30)
                 .foregroundStyle(WafferTheme.ink)
             Text("Cooked, baked and made by hand in Bahraini homes.")
                 .font(.subheadline)
@@ -364,7 +364,7 @@ struct BannerCarousel: View {
                             .background(Color(hex: 0xB4873A), in: .rect(cornerRadius: 6))
                     }
                     Text("\(offer.title) from \(offer.business.name)")
-                        .font(.wafferHeadline(22))
+                        .wafferHeadlineFont(22)
                         .foregroundStyle(WafferTheme.white)
                         .multilineTextAlignment(.leading)
                     Text(offer.business.isTakingOrders && offer.pickupAvailable ? "Order now" : "View offer")

@@ -117,7 +117,7 @@ struct BusinessPageView: View {
 
             // 3 Name and rating
             VStack(alignment: .leading, spacing: 6) {
-                Text(business.name).font(.wafferHeadline(30)).foregroundStyle(WafferTheme.ink)
+                Text(business.name).wafferHeadlineFont(30).foregroundStyle(WafferTheme.ink)
                 Text("By \(business.owner) · since \(String(business.sinceYear))")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
                 // Stacked at the largest text sizes so the line doesn't break letter by letter (#91).
@@ -126,6 +126,9 @@ struct BusinessPageView: View {
                     Text("\(business.ratingText) (\(business.reviewCountText) reviews) · \(business.area.name)")
                         .font(.subheadline).foregroundStyle(WafferTheme.muted)
                 }
+                // Stars and text read once, as one line.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(business.ratingText) out of 5 stars, \(business.reviewCount) reviews, \(business.area.name)")
             }
 
             // 4 Registered home business badge

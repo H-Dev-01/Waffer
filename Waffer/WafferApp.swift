@@ -18,6 +18,11 @@ struct WafferApp: App {
     @State private var merchantOfferStore = MerchantOfferStore() // F05
     @State private var campaignStore = CampaignStore()        // F10
     @State private var merchantPostStore = MerchantPostStore() // F13
+    @State private var rewardsStore = RewardsStore()          // F04
+    @State private var pickupSettingsStore = PickupSettingsStore() // F09
+    @State private var accountStore = AccountStore()          // AUTH
+    @State private var basketStore = BasketStore()            // F11
+    @State private var businessAccountStore = BusinessAccountStore() // F12
 
     init() {
         // BE-0: Firebase and Cloudinary. Without GoogleService-Info.plist the app runs on sample data.
@@ -41,7 +46,19 @@ struct WafferApp: App {
                 .environment(merchantOfferStore)
                 .environment(campaignStore)
                 .environment(merchantPostStore)
+                .environment(rewardsStore)
+                .environment(pickupSettingsStore)
+                .environment(accountStore)
+                .environment(basketStore)
+                .environment(businessAccountStore)
                 .onAppear {
+                    // F09: the seller's pickup settings (9.5) give F03 its pickup times.
+                    orderStore.pickupSchedule = { [pickupSettingsStore] business, now in
+                        pickupSettingsStore.settings(for: business).map {
+                            PickupSchedule(times: $0.isAcceptingOrders ? $0.slotTimes(on: now) : [],
+                                           maxOrdersPerSlot: $0.maxOrdersPerSlot)
+                        }
+                    }
                     // F08: keep expiry reminders in step with the saved list.
                     savedOffersStore.onChange = { items in
                         ExpiryReminderScheduler.reschedule(savedOffers: items)
@@ -58,6 +75,9 @@ struct WafferApp: App {
                     // Until BE-1 adds real accounts, sign in anonymously so Firestore rules allow access.
                     await Backend.signInIfLive()
                 }
+                // BE-4: the customer's orders, wallet and saved offers, live from Firestore.
+                .task { await orderStore.follow() }
+                .task { await savedOffersStore.follow() }
         }
     }
 }

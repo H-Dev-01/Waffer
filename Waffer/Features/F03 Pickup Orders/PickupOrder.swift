@@ -194,6 +194,14 @@ struct PriceSummary: Hashable {
         voucherDiscount = min(voucher?.amount ?? 0, subtotal - offerDiscount)
     }
 
+    /// Prices as saved with an order (BE-4), so a stored order shows exactly what was charged.
+    init(subtotal: Double, offerDiscount: Double, voucherDiscount: Double, deliveryFee: Double = 0) {
+        self.subtotal = subtotal
+        self.offerDiscount = offerDiscount
+        self.voucherDiscount = voucherDiscount
+        self.deliveryFee = deliveryFee
+    }
+
     /// Prices for a basket order (F11): list prices, what today's offer took off, and the fee.
     init(lines: [OrderLine], deliveryFee: Double) {
         subtotal = lines.reduce(0) { $0 + $1.listPrice * Double($1.quantity) }
@@ -249,7 +257,7 @@ enum PaymentMethod: String, Hashable {
 
 struct PickupOrder: Identifiable, Hashable {
     let id: UUID
-    let number: String          // e.g. "W-1042", shown as "Order #W-1042"
+    var number: String          // e.g. "W-1042", shown as "Order #W-1042"; live, given by Firestore
     let pickupCode: String      // 4 digits, shown to the seller at handover
     /// The offer the order was placed from. A basket order (F11) stores today's offer, or a
     /// reference offer with no discount, only for its business and photo: its discount comes
@@ -276,8 +284,12 @@ struct PickupOrder: Identifiable, Hashable {
     /// True for orders the customer placed in the app, false for the sample orders.
     /// Privacy › Download my data exports only these (AUTH, #77).
     var placedByCurrentUser = false
+    /// The customer's account (users/{uid}) once the order is saved in Firestore (BE-4).
+    /// Nil for sample orders and in demo mode.
+    var customerUID: String?
 
-    static let defaultCustomerName = "Waffer customer"
+    /// `nonisolated` so it can be a default argument of the `async` placeOrder (BE-4).
+    nonisolated static let defaultCustomerName = "Waffer customer"
 
     var business: Business { offer.business }
     var isBasketOrder: Bool { !lines.isEmpty }

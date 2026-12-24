@@ -14,10 +14,15 @@ enum AdminRoute: Hashable {
     case listingReview(UUID)      // 7.3
     case reports                  // 7.4
     case reportDetail(UUID)       // 7.5
+    // F12 – business applications (Hussain Mohammed)
+    case applications             // 12.6
+    case applicationReview(UUID)  // 12.7
 }
 
 /// The admin console: one navigation stack, no tab bar.
 struct AdminRootView: View {
+    @Environment(ModerationStore.self) private var moderation
+    @Environment(ReelStore.self) private var reels
     @State private var path: [AdminRoute] = []
 
     var body: some View {
@@ -29,16 +34,30 @@ struct AdminRootView: View {
                     case .listingReview(let id): ListingReviewView(listingID: id)
                     case .reports: ReportsQueueView()
                     case .reportDetail(let id): ReportDetailView(caseID: id)
+                    // F12
+                    case .applications: BusinessApplicationsView()
+                    case .applicationReview(let id): ApplicationReviewView(applicationID: id)
                     }
                 }
         }
         .tint(WafferTheme.red)
+        .task { await moderation.follow() }      // live reports and pending offers (BE-3)
+        .alert("Upload didn't finish", isPresented: showsPublishProblem) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(reels.publishProblem ?? "")
+        }
+    }
+
+    private var showsPublishProblem: Binding<Bool> {
+        Binding { reels.publishProblem != nil } set: { if !$0 { reels.publishProblem = nil } }
     }
 }
 
 struct AdminHomeView: View {
     @Environment(ModerationStore.self) private var moderation
     @Environment(MerchantOfferStore.self) private var merchantOffers
+    @Environment(ReelStore.self) private var reels
     @AppStorage("app.mode") private var mode: AppMode = .admin
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -77,6 +96,12 @@ struct AdminHomeView: View {
                 }
                 .buttonStyle(.plain)
 
+                // Reels whose video or photo isn't uploaded yet (BE-3)
+                if !reels.pendingMedia.isEmpty {
+                    Text("Unfinished uploads").sectionLabel().padding(.top, 4)
+                    ForEach(reels.pendingMedia) { uploadRow($0) }
+                }
+
                 // 3 Recent actions
                 Text("Recent actions").sectionLabel().padding(.top, 4)
                 if moderation.actions.isEmpty {
@@ -113,7 +138,7 @@ struct AdminHomeView: View {
     }
 
     private var pendingCount: Int {
-        merchantOffers.count(of: .pending) + moderation.otherSellerListings.count
+        ListingQueue.all(merchantOffers: merchantOffers, moderation: moderation).count
     }
 
     private func counter(_ value: Int, _ label: String, background: Color) -> some View {
@@ -130,6 +155,28 @@ struct AdminHomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(background, in: .rect(cornerRadius: WafferTheme.cornerRadius))
         .accessibilityElement(children: .combine)
+    }
+
+    private func uploadRow(_ media: PendingReelMedia) -> some View {
+        AdaptiveRow(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(media.title).font(.subheadline.weight(.semibold)).lineLimit(isLarge ? nil : 2)
+                Text("\(media.businessName) · \(media.isVideo ? "Video" : "Photo")")
+                    .font(.caption).foregroundStyle(WafferTheme.muted)
+            }
+            .accessibilityElement(children: .combine)
+            if !isLarge { Spacer(minLength: 8) }
+            if reels.isUploading(media) {
+                ProgressView("Uploading…").font(.caption)
+            } else {
+                Button("Try again") { reels.uploadMedia(media) }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(WafferTheme.red)
+                    .frame(minHeight: 44)
+                    .accessibilityHint("Uploads the \(media.isVideo ? "video" : "photo") for this reel")
+            }
+        }
+        .wafferCard(padding: 12)
     }
 
     private func actionRow(_ action: AdminAction) -> some View {

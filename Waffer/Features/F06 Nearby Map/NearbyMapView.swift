@@ -22,8 +22,24 @@ struct NearbyMapView: View {
     @State private var keepCamera = false        // true while the app (not a swipe) changes the card
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
+    /// See `DiscoveryStore.mapUsesChosenArea`.
+    private var usesChosenArea: Bool { discovery.mapUsesChosenArea }
+    @ScaledMetric(relativeTo: .body) private var scaledButtonSize = 44.0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var reference: CLLocation { discovery.referenceLocation(user: location.location) }
+    /// Round buttons grow with the text, but not so much that they squeeze the area field.
+    private var buttonSize: CGFloat { min(scaledButtonSize, 56) }
+
+    private var reference: CLLocation {
+        usesChosenArea
+            ? CLLocation(latitude: discovery.selectedArea.latitude, longitude: discovery.selectedArea.longitude)
+            : discovery.referenceLocation(user: location.location)
+    }
+
+    /// What VoiceOver reads for a pin: the business and its offer.
+    private func pinLabel(_ business: Business) -> String {
+        "\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now")"
+    }
 
     /// Businesses of the chosen type, nearest first.
     private var businesses: [Business] {
@@ -44,14 +60,16 @@ struct NearbyMapView: View {
 
             // 5 Business pins with offer badges
             ForEach(businesses) { business in
-                Annotation(business.name, coordinate: business.coordinate, anchor: .bottom) {
+                // MapKit reads the annotation's title to VoiceOver, so the title carries the
+                // offer too (titles are hidden on the map itself).
+                Annotation(pinLabel(business), coordinate: business.coordinate, anchor: .bottom) {
                     Button { select(business) } label: {
                         BusinessPin(business: business,
                                     badge: discovery.currentOffer(for: business)?.badge,
                                     isFocused: business.id == focusedID)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now")")
+                    .accessibilityLabel(pinLabel(business))
                     .accessibilityHint("Shows its card")
                     .accessibilityAddTraits(business.id == focusedID ? .isSelected : [])
                 }
@@ -65,7 +83,7 @@ struct NearbyMapView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             location.refresh()
-            centre(on: discovery.referenceLocation(user: location.location).coordinate, animated: false)
+            centre(on: reference.coordinate, animated: false)   // the chosen area if one was picked here
             selectFirstCard()   // selects the nearest card without zooming in
         }
         .onChange(of: discovery.selectedArea) { _, area in
@@ -86,7 +104,14 @@ struct NearbyMapView: View {
             guard let business = businesses.first(where: { $0.id == id }) else { return }
             centre(on: business.coordinate, span: 0.05)
         }
-        .sheet(isPresented: $showingAreaPicker) { ChooseAreaSheet() }
+        .sheet(isPresented: $showingAreaPicker) {
+            ChooseAreaSheet {
+                // The customer picked an area here, so use it instead of their location.
+                discovery.mapUsesChosenArea = true
+                centre(on: discovery.selectedArea.coordinate)
+                selectFirstCard()
+            }
+        }
         .alert("Location is off", isPresented: $showingLocationOff) {
             Button("Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -102,34 +127,53 @@ struct NearbyMapView: View {
 
     private var topBar: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                roundButton("chevron.left", label: "Back") { dismiss() }
-
-                // 2–3 Area field opens Choose Area
-                Button { showingAreaPicker = true } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
-                        Text("Home businesses near \(showsUserLocation ? "you" : discovery.selectedArea.name)")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(WafferTheme.ink)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
+            if typeSize.isAccessibilitySize {
+                // Largest sizes: the area field gets its own full-width row, so the title isn't cut.
+                VStack(spacing: 8) {
+                    HStack {
+                        roundButton("chevron.left", label: "Back") { dismiss() }
+                        Spacer()
+                        roundButton("location", label: "Show my location") { locateMe() }
                     }
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .background(WafferTheme.card, in: .capsule)
-                    .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+                    areaField
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Choose another area")
-
-                roundButton("location", label: "Show my location") { locateMe() }
+                .padding(.horizontal, 16)
+            } else {
+                HStack(spacing: 10) {
+                    roundButton("chevron.left", label: "Back") { dismiss() }
+                    areaField
+                    roundButton("location", label: "Show my location") { locateMe() }
+                }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
 
             CategoryPills(selection: $category, style: .white)
         }
         .padding(.top, 4)
+        // The bar floats over the map: past this size it hid most of the pins.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    // 2–3 Area field opens Choose Area
+    private var areaField: some View {
+        Button { showingAreaPicker = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
+                Text("Home businesses near \(showsUserLocation && !usesChosenArea ? "you" : discovery.selectedArea.name)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(WafferTheme.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: buttonSize)
+            .background(WafferTheme.card, in: .capsule)
+            .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Choose another area")
     }
 
     private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -137,7 +181,7 @@ struct NearbyMapView: View {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(WafferTheme.ink)
-                .frame(width: 44, height: 44)
+                .frame(width: buttonSize, height: buttonSize)
                 .background(WafferTheme.card, in: .circle)
                 .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
         }
@@ -148,7 +192,9 @@ struct NearbyMapView: View {
 
     private var businessCards: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 12) {
+            // A plain HStack, so the strip is as tall as its tallest card (a LazyHStack took the
+            // first card's height and cut longer offers on later cards).
+            HStack(spacing: 12) {
                 ForEach(businesses) { business in
                     Button { router.push(.business(business)) } label: {
                         BusinessMapCard(business: business,
@@ -162,14 +208,19 @@ struct NearbyMapView: View {
             }
             .scrollTargetLayout()
         }
-        .contentMargins(.horizontal, 24, for: .scrollContent)
+        .contentMargins(.horizontal, Self.cardMargin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $focusedID)
+        // Leading anchor (applied inside the content margin): a pin tap scrolls its card to
+        // where a swipe leaves it. With the default anchor the card stopped off by about
+        // 30 pt, and the next swipe could snap a card half off screen.
+        .scrollPosition(id: $focusedID, anchor: .leading)
         // A ScrollView takes all the height it is offered. Without this the card strip
         // filled the screen, the map itself was 0 points tall, and every camera change
         // fell back to showing the whole world.
         .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, 8)
+        // The cards float over the map: past this size one card covered half the screen.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .overlay {
             if businesses.isEmpty {
                 // The list covers all of Bahrain, so the message doesn't mention the area.
@@ -180,6 +231,9 @@ struct NearbyMapView: View {
             }
         }
     }
+
+    /// Space before the first card; a swipe leaves each card this far from the left edge.
+    private static let cardMargin: CGFloat = 24
 
     // MARK: Camera
 
@@ -238,6 +292,8 @@ struct NearbyMapView: View {
         } else if !location.isAuthorized {
             location.requestPermission()
         } else if let user = location.location, DiscoveryStore.isInBahrain(user) {
+            discovery.mapUsesChosenArea = false
+            selectFirstCard()
             withAnimation { camera = .userLocation(fallback: .automatic) }
         } else {
             // Outside Bahrain (e.g. the simulator): fall back to the chosen area.
@@ -279,6 +335,9 @@ private struct BusinessPin: View {
         }
         .scaleEffect(isFocused ? 1.1 : 1)
         .animation(.snappy, value: isFocused)
+        // Pins stay small so they don't pile up on each other at large text sizes;
+        // VoiceOver reads the full name and offer.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
@@ -293,16 +352,15 @@ private struct BusinessMapCard: View {
                 .frame(width: 84, height: 84)
             VStack(alignment: .leading, spacing: 4) {
                 Text(business.name).font(.headline).foregroundStyle(WafferTheme.ink)
+                    .lineLimit(2)
                 Text(offer?.title ?? "No offer right now")
                     .font(.subheadline)
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
-                    .lineLimit(1)
-                HStack(spacing: 4) {
-                    Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
-                    Text("\(business.ratingText) · \(business.area.name) · \(distance)")
-                }
-                .font(.caption)
-                .foregroundStyle(WafferTheme.muted)
+                    .lineLimit(3)
+                // One Text, so at large sizes the line wraps with the star kept next to the rating.
+                Text("\(Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)) \(business.ratingText) · \(business.area.name) · \(distance)")
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
             }
             Spacer(minLength: 0)
         }

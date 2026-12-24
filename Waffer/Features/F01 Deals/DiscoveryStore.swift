@@ -46,6 +46,11 @@ final class DiscoveryStore {
         didSet { defaults.set(selectedArea.id, forKey: Keys.area) }
     }
 
+    /// True after the customer chooses an area on the map (F06): the map then uses that
+    /// area even when location is on, until they tap "Show my location". Kept here, not in
+    /// the map's own state, so it lasts when the map is closed and opened again.
+    var mapUsesChosenArea = false
+
     private(set) var favouriteBusinessIDs: Set<UUID>
     private(set) var recentSearches: [String]
 
