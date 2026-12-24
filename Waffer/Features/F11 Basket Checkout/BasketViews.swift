@@ -51,7 +51,8 @@ struct AddToBasketSheet: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                     : AnyLayout(HStackLayout(spacing: 10))
                 controls {
-                    ItemQuantityStepper(itemName: item.name, value: $quantity, range: 1...BasketStore.maxQuantity)
+                    ItemQuantityStepper(itemName: item.name, value: $quantity,
+                                        range: 1...BasketStore.limit(offer: BasketStore.offer(offer, isFor: item) ? offer : nil))
                         .padding(.horizontal, 8)
                         .frame(minHeight: 50)
                         .background(WafferTheme.beige, in: .rect(cornerRadius: 14))
@@ -291,7 +292,7 @@ private struct BasketLineRow: View {
                 ItemQuantityStepper(itemName: item.name,
                                     value: Binding(get: { line.quantity },
                                                    set: { basket.setQuantity($0, for: item) }),
-                                    range: 1...BasketStore.maxQuantity)
+                                    range: 1...BasketStore.limit(offer: line.offer))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
                     .background(WafferTheme.beige, in: .capsule)

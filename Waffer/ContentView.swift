@@ -17,6 +17,7 @@ struct ContentView: View {
     @AppStorage("app.mode") private var mode: AppMode = .customer
     @Environment(AccountStore.self) private var account
     @Environment(BusinessAccountStore.self) private var business
+    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
 
     var body: some View {
         Group {
@@ -29,6 +30,8 @@ struct ContentView: View {
         .syncPersonalisedOffers()   // AUTH: Privacy › Personalised offers, also after a restart
         .transition(.opacity)
         .animation(.default, value: mode)
+        // AUTH-3: Profile › Appearance (System, Light or Dark) applies to the whole app.
+        .preferredColorScheme(appearance.colorScheme)
         .onChange(of: allowedMode, initial: true) { _, allowed in
             if allowed != mode { mode = allowed }
         }

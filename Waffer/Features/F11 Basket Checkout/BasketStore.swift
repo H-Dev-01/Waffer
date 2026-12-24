@@ -95,12 +95,29 @@ final class BasketStore {
     func add(_ item: MenuItem, quantity: Int, offer: Offer?) {
         if wouldReplaceBasket(with: item) { lines.removeAll() }
         let itemOffer = Self.offer(offer, isFor: item) ? offer : nil
+        let limit = Self.limit(offer: itemOffer)
         if let index = lines.firstIndex(where: { $0.item.id == item.id }) {
-            lines[index].quantity = min(Self.maxQuantity, lines[index].quantity + quantity)
+            lines[index].quantity = min(limit, lines[index].quantity + quantity)
             lines[index].offer = itemOffer
         } else {
-            lines.append(BasketLine(item: item, quantity: min(Self.maxQuantity, quantity), offer: itemOffer))
+            lines.append(BasketLine(item: item, quantity: min(limit, quantity), offer: itemOffer))
         }
+    }
+
+    /// The most of an item the basket allows: 20, or fewer when its offer says "Only N left"
+    /// (the same limit as Review order). At least 1, so the stepper always has a range.
+    static func limit(offer: Offer?) -> Int {
+        max(1, min(Self.maxQuantity, offer?.quantityLeft ?? Self.maxQuantity))
+    }
+
+    /// The first line asking for more than its offer has left, if any, in the customer's words.
+    var stockProblem: String? {
+        for line in lines {
+            guard let left = line.offer?.quantityLeft, line.quantity > left else { continue }
+            return left == 0 ? "\(line.item.name) has sold out. Remove it to continue."
+                             : "Only \(left) \(line.item.name) left. Lower the quantity to continue."
+        }
+        return nil
     }
 
     func setQuantity(_ quantity: Int, for item: MenuItem) {
@@ -108,7 +125,7 @@ final class BasketStore {
         if quantity <= 0 {
             lines.remove(at: index)
         } else {
-            lines[index].quantity = min(Self.maxQuantity, quantity)
+            lines[index].quantity = min(Self.limit(offer: lines[index].offer), quantity)
         }
     }
 

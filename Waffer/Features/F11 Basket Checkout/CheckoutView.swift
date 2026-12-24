@@ -14,6 +14,7 @@ struct CheckoutView: View {
     @Environment(BasketStore.self) private var basket
     @Environment(OrderStore.self) private var orders
     @Environment(AppRouter.self) private var router
+    @Environment(DiscoveryStore.self) private var discovery
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -291,6 +292,11 @@ struct CheckoutView: View {
         /// What would stop the order, in the customer's words; nil when it can be placed.
         private func problemBeforePaying() -> String? {
             guard let business, !basket.isEmpty else { return "Your basket is empty." }
+            // Checked here too, so BenefitPay is never approved for an order that can't be placed.
+            if !(discovery.businesses.first { $0.id == business.id } ?? business).isTakingOrders {
+                return "\(business.name) isn't taking orders right now. Nothing was charged."
+            }
+            if let stock = basket.stockProblem { return stock }
             switch orderFulfilment {
             case .delivery:
                 return addressIsValid ? nil : "Add your delivery address (house, road and block)."
@@ -322,7 +328,9 @@ struct CheckoutView: View {
                 basket.clear()
                 router.reset(to: [.basketOrderPlaced(order.id)])
             } catch {
-                errorMessage = (error as? LocalizedError)?.errorDescription ?? "Please try again."
+                let reason = (error as? LocalizedError)?.errorDescription ?? "Please try again."
+                // BenefitPay approval is simulated until its SDK is connected, so nothing was taken.
+                errorMessage = paid ? "\(reason) Your payment wasn't taken." : reason
             }
         }
 
