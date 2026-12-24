@@ -67,8 +67,29 @@ struct WelcomeView: View {
     @State private var routeAfterSheet: AuthRoute?
 
     var body: some View {
+        // Scrolls when the content is taller than the screen (largest text sizes), so nothing is
+        // cut off; otherwise it fills the screen exactly as before.
+        GeometryReader { screen in
+            ScrollView {
+                content.frame(minHeight: screen.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background {
+            // Red behind the status bar and the hero, cream behind the bottom half.
+            VStack(spacing: 0) { WafferTheme.red; WafferTheme.cream }.ignoresSafeArea()
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showingAccountType, onDismiss: openChosenRoute) {
+            AccountTypeSheet(onPersonal: { routeAfterSheet = .createAccount },
+                             onBusiness: { routeAfterSheet = .businessOwner },
+                             onSignIn: { routeAfterSheet = .signIn })
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .topTrailing) {
+            ZStack(alignment: .top) {
                 WafferTheme.red
                     .overlay {
                         // Figma "Pattern/Naqsh light" behind the hero.
@@ -79,25 +100,19 @@ struct WelcomeView: View {
                     .overlay(LinearGradient(colors: [.clear, .black.opacity(0.32)], startPoint: .top, endPoint: .bottom))
                     .clipped()
                     .ignoresSafeArea(edges: .top)
-                Button {
-                    withAnimation { language = language == .english ? .arabic : .english }
-                } label: {
-                    Label(language == .english ? "العربية" : "English", systemImage: "globe")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(.white.opacity(0.18), in: .capsule)
-                }
-                .padding(16)
-                .accessibilityLabel("Language")
-
                 VStack(spacing: 14) {
-                    Spacer(minLength: 30)
+                    // In the flow (not on top of the logo), so it can't cover it at large text.
+                    HStack {
+                        Spacer()
+                        languageButton
+                    }
+                    Spacer(minLength: 16)
                     WafferLogo()   // Figma "Brand/Logo"
                     Text("Waffer").font(.waffer(.wordmark)).foregroundStyle(WafferTheme.white)
                     Label("Home businesses of Bahrain", systemImage: "house")
                         .font(.caption.weight(.semibold))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(WafferTheme.red)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -106,19 +121,18 @@ struct WelcomeView: View {
                         .font(.body)
                         .foregroundStyle(.white.opacity(0.95))
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 30)
-                    HStack(spacing: 8) {
-                        ForEach(["Home kitchens", "Handmade", "Points"], id: \.self) { tag in
-                            Text(LocalizedStringKey(tag))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .overlay(Capsule().stroke(.white.opacity(0.5)))
-                        }
+                    // In a row when they fit, otherwise one under another.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { heroTags(fixed: true) }
+                        VStack(spacing: 8) { heroTags(fixed: false) }
                     }
+                    .padding(.horizontal, 16)
                     Spacer(minLength: 30)
                 }
+                .padding(.top, 16)
+                .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity)
             }
             .overlay(alignment: .bottom) {
@@ -134,6 +148,7 @@ struct WelcomeView: View {
                 Text("Get started").font(.title3.weight(.bold))
                 Text("Create an account to order from home businesses near you, collect points and redeem vouchers.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button("Create account") { showingAccountType = true }
                     .buttonStyle(.wafferPrimary)
                 Button("I already have an account") { path.append(.signIn) }
@@ -141,17 +156,38 @@ struct WelcomeView: View {
                 Text("By continuing you agree to our **Terms and Privacy Policy**")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
             .padding(20)
             .background(WafferTheme.cream)
         }
-        .background(WafferTheme.cream.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showingAccountType, onDismiss: openChosenRoute) {
-            AccountTypeSheet(onPersonal: { routeAfterSheet = .createAccount },
-                             onBusiness: { routeAfterSheet = .businessOwner },
-                             onSignIn: { routeAfterSheet = .signIn })
+    }
+
+    private var languageButton: some View {
+        Button {
+            withAnimation { language = language == .english ? .arabic : .english }
+        } label: {
+            Label(language == .english ? "العربية" : "English", systemImage: "globe")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.white.opacity(0.18), in: .capsule)
+        }
+        .accessibilityLabel("Language")
+    }
+
+    @ViewBuilder private func heroTags(fixed: Bool) -> some View {
+        ForEach(["Home kitchens", "Handmade", "Points"], id: \.self) { tag in
+            Text(LocalizedStringKey(tag))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: fixed, vertical: true)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .overlay(Capsule().stroke(.white.opacity(0.5)))
         }
     }
 

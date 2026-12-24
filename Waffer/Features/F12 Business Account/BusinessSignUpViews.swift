@@ -66,38 +66,56 @@ struct AccountTypeSheet: View {
     private func option(title: String, badge: String?, detail: String, tags: [String], symbol: String,
                         tint: Color, background: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            // At the largest text sizes the icon goes above the text and the chevron is left out,
+            // so the text gets the card's full width (QA on #69).
+            let large = typeSize.isAccessibilitySize
+            let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                               : AnyLayout(HStackLayout(spacing: 14))
+            layout {
                 Image(systemName: symbol)
                     .font(.title3)
                     .foregroundStyle(tint)
                     .frame(width: 48, height: 48)
                     .background(background, in: .rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Text(title).font(.headline).foregroundStyle(WafferTheme.ink)
-                        if let badge { Pill(text: badge, foreground: WafferTheme.gold, background: WafferTheme.goldSoft) }
+                    // The badge goes under the title when both don't fit on one line.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            Text(title).font(.headline).foregroundStyle(WafferTheme.ink).fixedSize()
+                            if let badge { Pill(text: badge, foreground: WafferTheme.gold, background: WafferTheme.goldSoft) }
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(title).font(.headline).foregroundStyle(WafferTheme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let badge { Pill(text: badge, foreground: WafferTheme.gold, background: WafferTheme.goldSoft) }
+                        }
                     }
                     Text(detail).font(.subheadline).foregroundStyle(WafferTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     // Tags sit in a row when they fit, otherwise one per line, so a word
                     // never breaks in the middle at large text sizes (QA on #69).
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 6) { tagViews(tags) }
-                        VStack(alignment: .leading, spacing: 6) { tagViews(tags) }
+                        HStack(spacing: 6) { tagViews(tags, fixed: true) }
+                        VStack(alignment: .leading, spacing: 6) { tagViews(tags, fixed: false) }
                     }
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                if !large {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .wafferCard()
         }
         .buttonStyle(.plain)
     }
 
-    private func tagViews(_ tags: [String]) -> some View {
+    /// `fixed` keeps each tag on one line in the row, so the row is only used when it really fits.
+    /// One per line, a tag may wrap between words, so it never makes the card wider than the screen.
+    private func tagViews(_ tags: [String], fixed: Bool) -> some View {
         ForEach(tags, id: \.self) { tag in
             Text(tag).font(.caption2.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                .fixedSize()
+                .fixedSize(horizontal: fixed, vertical: true)
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(WafferTheme.beige, in: .capsule)
         }
