@@ -65,7 +65,7 @@ struct ReportsQueueView: View {
                 Text("\(item.kindLabel) · \(item.title)")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                     .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
-                Text([item.isOpen ? item.topReason?.shortTitle : item.resolution?.rawValue, item.business.name]
+                Text([item.isOpen ? item.topReason?.shortTitle : item.resolution?.title, item.business.name]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(WafferTheme.muted)
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
