@@ -136,6 +136,9 @@ struct Offer: Identifiable, Hashable {
     var business: Business
     var originalPrice: Double      // price of one item before the offer
     var discountPercent: Int       // e.g. 20 for "20% off"; used for "Biggest %" sorting
+    /// The first moment customers see it: a seller can plan an offer for a later day (F05).
+    /// nil when it starts as soon as it is approved.
+    var startsAt: Date?
     var endsAt: Date
     var symbol: String             // SF Symbol used as a placeholder photo
     var pickupAvailable: Bool
@@ -149,7 +152,7 @@ struct Offer: Identifiable, Hashable {
     var exactOfferPrice: Double?
 
     init(id: UUID = UUID(), title: String, itemName: String, business: Business,
-         originalPrice: Double, discountPercent: Int, endsAt: Date,
+         originalPrice: Double, discountPercent: Int, startsAt: Date? = nil, endsAt: Date,
          symbol: String = "takeoutbag.and.cup.and.straw", pickupAvailable: Bool = true,
          badge: String? = nil, terms: String = "", quantityLeft: Int? = nil,
          featuredTag: String? = nil, isApproved: Bool = true, exactOfferPrice: Double? = nil) {
@@ -159,6 +162,7 @@ struct Offer: Identifiable, Hashable {
         self.business = business
         self.originalPrice = originalPrice
         self.discountPercent = discountPercent
+        self.startsAt = startsAt
         self.endsAt = endsAt
         self.symbol = symbol
         self.pickupAvailable = pickupAvailable
@@ -174,6 +178,8 @@ struct Offer: Identifiable, Hashable {
     var offerPrice: Double { exactOfferPrice ?? originalPrice * Double(100 - discountPercent) / 100 }
 
     func isExpired(at now: Date = .now) -> Bool { endsAt <= now }
+
+    func hasStarted(at now: Date = .now) -> Bool { startsAt.map { $0 <= now } ?? true }
 
     /// Ending within the next 24 hours (and not already expired).
     func isEndingSoon(at now: Date = .now) -> Bool {

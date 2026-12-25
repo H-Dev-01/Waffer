@@ -68,6 +68,11 @@ struct MerchantOffer: Identifiable, Hashable {
         return storedStatus
     }
 
+    /// Approved, but customers only see it from its start date.
+    func isScheduled(at now: Date = .now) -> Bool {
+        status(at: now) == .live && Calendar.current.startOfDay(for: startDate) > now
+    }
+
     /// Offers run until the end of their last day.
     var endOfEndDate: Date {
         Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: endDate)) ?? endDate
@@ -150,7 +155,7 @@ struct MerchantOffer: Identifiable, Hashable {
     func customerOffer(business: Business) -> Offer {
         Offer(id: id, title: title, itemName: title, business: business,
               originalPrice: originalPrice ?? 0, discountPercent: discountPercent ?? 0,
-              endsAt: endOfEndDate, symbol: category.symbol, pickupAvailable: pickupAvailable,
+              startsAt: Calendar.current.startOfDay(for: startDate), endsAt: endOfEndDate, symbol: category.symbol, pickupAvailable: pickupAvailable,
               badge: badge, terms: terms,
               // The exact price the seller set: the rounded percent alone turned 7.000 → 5.000
               // into BD 4.970 for customers (Abbas's review on #60, Offer.exactOfferPrice by Ali).

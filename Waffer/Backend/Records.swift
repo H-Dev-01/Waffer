@@ -184,6 +184,8 @@ nonisolated struct OfferRecord: Codable, Sendable {
     var featuredTag: String?
     var status: Status
     var photoURL: String?
+    /// Missing on documents saved before the field existed, which means it started on approval.
+    var startsAt: Date?
     var createdAt: Date
 }
 
@@ -196,14 +198,16 @@ extension OfferRecord {
                   exactOfferPrice: offer.exactOfferPrice, endsAt: offer.endsAt, symbol: offer.symbol,
                   pickupAvailable: offer.pickupAvailable, badge: offer.badge, terms: offer.terms,
                   quantityLeft: offer.quantityLeft, featuredTag: offer.featuredTag,
-                  status: offer.isApproved ? .approved : .pending, photoURL: photoURL, createdAt: createdAt)
+                  status: offer.isApproved ? .approved : .pending, photoURL: photoURL,
+                  startsAt: offer.startsAt, createdAt: createdAt)
     }
 
     /// The app model for this record, with its business already loaded.
     func offer(id documentID: String, business: Business) -> Offer? {
         guard let id = UUID(uuidString: documentID) else { return nil }
         return Offer(id: id, title: title, itemName: itemName, business: business,
-                     originalPrice: originalPrice, discountPercent: discountPercent, endsAt: endsAt,
+                     originalPrice: originalPrice, discountPercent: discountPercent,
+                     startsAt: startsAt, endsAt: endsAt,
                      symbol: symbol, pickupAvailable: pickupAvailable, badge: badge, terms: terms,
                      quantityLeft: quantityLeft, featuredTag: featuredTag,
                      isApproved: status == .approved, exactOfferPrice: exactOfferPrice)
