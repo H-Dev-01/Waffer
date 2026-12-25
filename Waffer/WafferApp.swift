@@ -17,6 +17,7 @@ struct WafferApp: App {
     @State private var merchantRouter = MerchantRouter()      // seller app
     @State private var merchantOfferStore = MerchantOfferStore() // F05
     @State private var campaignStore = CampaignStore()        // F10
+    @State private var merchantPostStore = MerchantPostStore() // F13
     @State private var rewardsStore = RewardsStore()          // F04
     @State private var pickupSettingsStore = PickupSettingsStore() // F09
     @State private var accountStore = AccountStore()          // AUTH
@@ -44,6 +45,7 @@ struct WafferApp: App {
                 .environment(merchantRouter)
                 .environment(merchantOfferStore)
                 .environment(campaignStore)
+                .environment(merchantPostStore)
                 .environment(rewardsStore)
                 .environment(pickupSettingsStore)
                 .environment(accountStore)
@@ -62,6 +64,10 @@ struct WafferApp: App {
                         ExpiryReminderScheduler.reschedule(savedOffers: items)
                     }
                     ExpiryReminderScheduler.reschedule(savedOffers: savedOffersStore.items)
+                }
+                // F13: My posts and their reels follow the seller's offers and the admin's decisions.
+                .onChange(of: merchantOfferStore.offers, initial: true) {
+                    merchantPostStore.sync(with: merchantOfferStore, reels: reelStore, moderation: moderationStore)
                 }
                 // F02: a shared reel link (waffer://reel/<id>) opens that reel.
                 .onOpenURL { router.open($0) }

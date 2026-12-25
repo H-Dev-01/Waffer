@@ -148,6 +148,7 @@ extension View {
         .environment(MerchantRouter())
         .environment(MerchantOfferStore())
         .environment(CampaignStore())
+        .environment(MerchantPostStore())
         .environment(DiscoveryStore())
         .environment(LocationService())
         .environment(OrderStore())
