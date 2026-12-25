@@ -301,7 +301,7 @@ struct ScratchCard: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            guard canScratch else { return }
+                            guard canScratch, !isRevealed else { return }
                             let point = value.location
                             // Skip points right next to the last one, so a slow finger doesn't pile them up.
                             if let last = points.last, hypot(point.x - last.x, point.y - last.y) < 4 { return }
@@ -318,6 +318,10 @@ struct ScratchCard: View {
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
         .onChange(of: outcome) { points = []; scratched = [] }
+        // A new card starts covered, even when it has the same result as the last one.
+        .onChange(of: isRevealed) { _, revealed in
+            if !revealed { points = []; scratched = [] }
+        }
         .accessibilityElement()
         .accessibilityLabel(isRevealed ? "Scratch card: \(outcome?.label ?? "")" : "Scratch card")
         .accessibilityAction(named: "Reveal") { if canScratch { isRevealed = true } }
