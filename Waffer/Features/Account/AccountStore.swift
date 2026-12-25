@@ -5,10 +5,11 @@
 //  Sign-in, sign-up, verification, onboarding and profile – the customer account.
 //  Developer: Hussain Mohammed (202402183)
 //
-//  Accounts are kept on this device until the app has a backend. Passwords are
-//  stored only as salted SHA-256 hashes, never as text. The demo account from
-//  the prototype is ahmed@example.com / waffer123. Debug builds also have a
-//  staff account for the Admin console (AUTH-4).
+//  With Firebase (BE-1, `Backend.isLive`), accounts are Firebase Auth users with
+//  their profile in users/{uid}: see AccountBackend.swift. In demo mode they are
+//  kept on this device, with passwords stored only as salted SHA-256 hashes, never
+//  as text. The demo account from the prototype is ahmed@example.com / waffer123.
+//  Debug builds also have a demo staff account for the Admin console (AUTH-4).
 //
 
 import Foundation
@@ -43,6 +44,8 @@ struct UserAccount: Codable, Hashable, Identifiable {
     /// before this field existed still load; only the demo staff account sets it
     /// until staff accounts come from a backend.
     var staff: Bool? = nil
+    /// The Firebase user (BE-1); nil for accounts kept only on this phone (demo mode).
+    var uid: String? = nil
 
     var isStaff: Bool { staff == true }
 
@@ -139,6 +142,8 @@ final class AccountStore {
 
     enum AccountError: LocalizedError, Equatable {
         case wrongCredentials, emailTaken, mobileTaken, wrongCode, codeExpired, tooManyAttempts, wrongPassword, unknownEmail
+        // Firebase (BE-1)
+        case useEmail, invalidEmail, weakPassword, network, tooManyRequests, accountDisabled, sessionEnded, businessAccount
 
         var errorDescription: String? {
             switch self {
@@ -150,6 +155,14 @@ final class AccountStore {
             case .tooManyAttempts: "Too many wrong codes. Tap Resend code for a new one."
             case .wrongPassword: "Your current password isn't right."
             case .unknownEmail: "We couldn't find an account with that email."
+            case .useEmail: "Sign in with your email address."
+            case .invalidEmail: "Enter a valid email address."
+            case .weakPassword: "Use at least 8 characters, including a number."
+            case .network: "Couldn't connect. Check your internet connection and try again."
+            case .tooManyRequests: "Too many tries. Wait a few minutes and try again."
+            case .accountDisabled: "This account has been turned off. Contact Waffer support."
+            case .sessionEnded: "Your session has ended. Sign in again and try once more."
+            case .businessAccount: "This is a business account. Use Business sign in below."
             }
         }
     }
@@ -176,11 +189,54 @@ final class AccountStore {
 
     var isSignedIn: Bool { currentUser != nil }
 
+    // MARK: Firebase (BE-1)
+
+    /// True once `startLiveSession()` has run with Firebase configured. Accounts then come from
+    /// Firebase Auth and users/{uid}; in demo mode they stay on this phone.
+    private(set) var isLive = false
+
+    /// Forgot password: Firebase emails a link instead of the in-app code.
+    var resetsByEmailLink: Bool { isLive }
+
+    /// Called once the app is running (Backend.configure has run by then). Keeps the account
+    /// shown at launch only if Firebase still has it signed in.
+    func startLiveSession() async {
+        guard Backend.isLive, !isLive else { return }
+        isLive = true
+        // Accounts kept only on this phone can't be used with Firebase.
+        if currentUser != nil, currentUser?.uid == nil { setCurrent(nil) }
+        switch await AccountBackend.restoreAccount() {
+        case .signedIn(let account):
+            cache(account)
+            if account != currentUser { setCurrent(account) }
+        case .signedOut:
+            if currentUser != nil { setCurrent(nil) }
+        case .offline(let uid):
+            // No connection: keep the copy on the phone if it's the same user.
+            if currentUser?.uid != uid { setCurrent(nil) }
+        }
+    }
+
+    /// Keeps a copy of a Firebase account on the phone, so it shows straight away at the next launch.
+    private func cache(_ account: UserAccount) {
+        accounts.removeAll { $0.id == account.id }
+        accounts.append(account)
+        save()
+    }
+
     // MARK: Sign in
 
-    /// Signs in with an email address or a Bahrain mobile number.
-    func signIn(emailOrMobile: String, password: String) throws {
+    /// Signs in with an email address or a Bahrain mobile number (demo mode). With Firebase,
+    /// accounts sign in with their email.
+    func signIn(emailOrMobile: String, password: String) async throws {
         let normalised = emailOrMobile.trimmingCharacters(in: .whitespaces).lowercased()
+        if isLive {
+            guard AccountValidation.isValidEmail(normalised) else { throw AccountError.useEmail }
+            let account = try await AccountBackend.signIn(email: normalised, password: password)
+            cache(account)
+            setCurrent(account)
+            return
+        }
         let mobile = AccountValidation.digits(normalised)
         let match: (UserAccount) -> Bool = AccountValidation.isValidEmail(normalised)
             ? { $0.email.lowercased() == normalised }
@@ -192,17 +248,30 @@ final class AccountStore {
     }
 
     func signOut() {
+        // Firebase first, so the orders and saved offers that follow the account restart
+        // as the anonymous user, not the one who just left.
+        if isLive { AccountBackend.endSession() }
         setCurrent(nil)
+        if isLive { Task { await Backend.signInIfLive() } }
     }
 
     // MARK: Sign up + verification
 
-    func startSignUp(_ signUp: PendingSignUp) throws {
+    func startSignUp(_ signUp: PendingSignUp) async throws {
         var signUp = signUp
         signUp.email = signUp.email.trimmingCharacters(in: .whitespaces).lowercased()
         let email = signUp.email
-        guard !accounts.contains(where: { $0.email.lowercased() == email }) else { throw AccountError.emailTaken }
-        guard !accounts.contains(where: { $0.mobile == signUp.mobile }) else { throw AccountError.mobileTaken }
+        if isLive {
+            // The Firebase account is made now, so a used email shows here; the profile is saved
+            // once the code is checked. Going back and changing the details replaces it.
+            guard let password = signUp.password else { throw AccountError.wrongCredentials }
+            await AccountBackend.cancelUnfinishedAccount()
+            try await AccountBackend.createAuthAccount(email: email, password: password,
+                                                       fullName: signUp.fullName.trimmingCharacters(in: .whitespaces))
+        } else {
+            guard !accounts.contains(where: { $0.email.lowercased() == email }) else { throw AccountError.emailTaken }
+            guard !accounts.contains(where: { $0.mobile == signUp.mobile }) else { throw AccountError.mobileTaken }
+        }
         pendingSignUp = signUp
         // A sign-up and a password reset never share one code (review on #77).
         passwordResetEmail = nil
@@ -227,9 +296,19 @@ final class AccountStore {
     }
 
     /// Checks the code and creates the account (screen Verify).
-    func verify(code: String, now: Date = .now) throws {
+    func verify(code: String, now: Date = .now) async throws {
         guard let pendingSignUp else { throw AccountError.wrongCode }
         try checkCode(code, now: now)
+        if isLive {
+            var signUp = pendingSignUp
+            signUp.fullName = signUp.fullName.trimmingCharacters(in: .whitespaces)
+            let account = try await AccountBackend.finishAccount(signUp, createdAt: now)
+            self.pendingSignUp = nil
+            self.verificationCode = nil
+            cache(account)
+            setCurrent(account)
+            return
+        }
 
         let salt = UUID().uuidString
         let account = UserAccount(
@@ -249,6 +328,7 @@ final class AccountStore {
     func cancelSignUp() {
         pendingSignUp = nil
         verificationCode = nil
+        if isLive { Task { await AccountBackend.cancelUnfinishedAccount() } }
     }
 
     /// Shared by Verify and Forgot password: expiry first, then the attempt limit, then the code.
@@ -266,8 +346,17 @@ final class AccountStore {
 
     /// Checks the email exists and sends a reset code. It is delivered as a local
     /// notification until a backend sends real emails (see VerificationMessenger).
-    func requestPasswordReset(email: String) throws {
+    func requestPasswordReset(email: String) async throws {
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
+        if isLive {
+            // Firebase emails a link to set a new password on its page.
+            try await AccountBackend.sendPasswordReset(email: normalised)
+            pendingSignUp = nil
+            passwordResetEmail = normalised
+            passwordResetVerified = false
+            codeSentAt = .now
+            return
+        }
         guard accounts.contains(where: { $0.email.lowercased() == normalised }) else { throw AccountError.unknownEmail }
         // A reset and an unfinished sign-up never share one code (review on #77).
         pendingSignUp = nil
@@ -304,13 +393,23 @@ final class AccountStore {
             account.areaID = areaID
             account.onboardingComplete = true
         }
+        if isLive { Task { await AccountBackend.saveOnboarding(interests: interests, areaID: areaID) } }
     }
 
     // MARK: Profile settings
 
-    func updateProfile(fullName: String, email: String, mobile: String) throws {
+    func updateProfile(fullName: String, email: String, mobile: String) async throws {
         guard let current = currentUser else { return }
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
+        if isLive {
+            // The email is the sign-in, so it isn't changed here.
+            try await AccountBackend.saveProfile(fullName: fullName.trimmingCharacters(in: .whitespaces), mobile: mobile)
+            updateCurrent { account in
+                account.fullName = fullName.trimmingCharacters(in: .whitespaces)
+                account.mobile = mobile
+            }
+            return
+        }
         if accounts.contains(where: { $0.id != current.id && $0.email.lowercased() == normalised }) {
             throw AccountError.emailTaken
         }
@@ -324,9 +423,13 @@ final class AccountStore {
         }
     }
 
-    var canChangePassword: Bool { currentUser?.passwordHash != nil }
+    var canChangePassword: Bool { currentUser?.provider == .email }
 
-    func changePassword(current: String, new: String) throws {
+    func changePassword(current: String, new: String) async throws {
+        if isLive {
+            try await AccountBackend.changePassword(current: current, new: new)
+            return
+        }
         guard let user = currentUser, let hash = user.passwordHash,
               Self.hash(current, salt: user.salt) == hash else { throw AccountError.wrongPassword }
         updateCurrent { account in
@@ -352,9 +455,17 @@ final class AccountStore {
         return try? encoder.encode(user)
     }
 
-    /// Removes the account from this device and signs out.
-    func deleteCurrentAccount() {
+    /// Checks the password, deletes the account (from Firebase too when live) and signs out.
+    func deleteCurrentAccount(password: String) async throws {
         guard let current = currentUser else { return }
+        if isLive {
+            try await AccountBackend.deleteAccount(password: password)
+            accounts.removeAll { $0.id == current.id }
+            save()
+            setCurrent(nil)
+            return
+        }
+        guard verifyPassword(password) else { throw AccountError.wrongPassword }
         accounts.removeAll { $0.id == current.id }
         // Keep a demo customer and the demo staff account on the device.
         if !accounts.contains(where: { !$0.isStaff }) { accounts.insert(Self.demoAccount(), at: 0) }

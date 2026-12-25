@@ -8,12 +8,19 @@
 //
 //  A home business applies in four steps (owner, business, plan, verify).
 //  Waffer staff approve or decline the application in the admin console; until
-//  then the applicant sees its status. Kept on this device until there is a
-//  backend. Demo seller: ummali@example.com / waffer123.
+//  then the applicant sees its status. Demo seller: ummali@example.com / waffer123.
+//
+//  BE-1: with Firebase (`Backend.isLive`) applications are saved in applications/{id}
+//  and followed live, so staff on one phone see an application made on another. The
+//  applicant gets a Firebase account (users/{uid}, role seller) and signs in with it on
+//  Business sign in. In demo mode applications stay on this device.
 //
 
 import Foundation
 import Observation
+import FirebaseAuth
+import OSLog
+import FirebaseFirestore
 
 enum BusinessPlan: String, Codable, CaseIterable, Identifiable {
     case starter, pro, premium
@@ -147,6 +154,8 @@ struct BusinessApplication: Codable, Identifiable, Hashable {
     var decidedAt: Date?
     var declineReason: DeclineReason?
     var declineNote: String?
+    /// The applicant's Firebase account (BE-1); nil in demo mode.
+    var ownerUID: String? = nil
 
     var area: Area { Area.all.first { $0.id == areaID } ?? .muharraq }
     var symbol: String { category.symbol }
@@ -214,6 +223,8 @@ final class BusinessAccountStore {
 
     enum BusinessError: LocalizedError, Equatable {
         case wrongCredentials, emailTaken, wrongCode, codeExpired
+        // Firebase (BE-1)
+        case noApplication, network, weakPassword
 
         var errorDescription: String? {
             switch self {
@@ -221,7 +232,57 @@ final class BusinessAccountStore {
             case .emailTaken: "A business with this email already exists. Sign in instead."
             case .wrongCode: "That code isn't right. Check the message and try again."
             case .codeExpired: "That code has expired. Tap Resend code for a new one."
+            case .noApplication: "There's no business application for this email. Apply from Create account › Business account."
+            case .network: "Couldn't connect. Check your internet connection and try again."
+            case .weakPassword: "Use at least 8 characters, including a number."
             }
+        }
+    }
+
+    // MARK: Firebase (BE-1)
+
+    /// True once `startLiveSession()` has run with Firebase configured.
+    private(set) var isLive = false
+
+    /// Follows applications/{id} live for as long as the app runs. Called once from ContentView.
+    func startLiveSession() async {
+        guard Backend.isLive, !isLive else { return }
+        isLive = true
+        await Backend.signInIfLive()
+        let query = Backend.collection(FirestorePath.applications)
+        for await records in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: ApplicationRecord.self)).map { (document.documentID, $0) }
+            }
+        }) {
+            applications = records.compactMap { id, record in
+                UUID(uuidString: id).flatMap { record.application(id: $0) }
+            }
+            save()
+            if activeApplicationID != nil, activeApplication == nil { setActive(nil) }
+        }
+    }
+
+    /// Saves one application to applications/{id}. Firestore keeps the write while offline.
+    private func upload(_ id: UUID) {
+        guard isLive, let application = application(id: id) else { return }
+        do {
+            try Backend.collection(FirestorePath.applications).document(id.uuidString)
+                .setData(from: ApplicationRecord(application))
+        } catch {
+            Backend.log.error("Couldn't save the application: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Firebase errors in the applicant's words.
+    private static func businessError(_ error: Error, fallback: BusinessError) -> BusinessError {
+        if let known = error as? BusinessError { return known }
+        switch AccountBackend.accountError(error, fallback: .network) {
+        case .wrongCredentials: return .wrongCredentials
+        case .emailTaken: return .emailTaken
+        case .weakPassword: return .weakPassword
+        case .network: return fallback
+        default: return fallback
         }
     }
 
@@ -266,7 +327,7 @@ final class BusinessAccountStore {
     /// Returns true for the demo seller (opens the seller app). For an applicant,
     /// signs in to the application's status screen.
     @discardableResult
-    func signIn(email: String, password: String) throws -> Bool {
+    func signIn(email: String, password: String) async throws -> Bool {
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
         #if DEBUG
         // Demo seller shortcut (debug builds only): opens the seller app.
@@ -276,6 +337,26 @@ final class BusinessAccountStore {
             return true
         }
         #endif
+        if isLive {
+            // The applicant's Firebase account, then their application.
+            let uid: String
+            do {
+                uid = try await Auth.auth().signIn(withEmail: normalised, password: password).user.uid
+            } catch {
+                throw Self.businessError(error, fallback: .wrongCredentials)
+            }
+            guard let application = applications.first(where: { $0.ownerUID == uid })
+                    ?? applications.first(where: { $0.email.lowercased() == normalised }) else {
+                await AccountBackend.signOut()
+                throw BusinessError.noApplication
+            }
+            if application.status == .approved {
+                setSellerSession(true)
+                return true
+            }
+            setActive(application.id)
+            return false
+        }
         guard let application = applications.first(where: { $0.email.lowercased() == normalised }),
               let hash = application.passwordHash,
               AccountStore.hash(password, salt: application.salt) == hash else { throw BusinessError.wrongCredentials }
@@ -286,6 +367,7 @@ final class BusinessAccountStore {
     func signOutApplicant() {
         setActive(nil)
         draft = BusinessDraft()
+        if isLive { Task { await AccountBackend.signOut() } }
     }
 
     // MARK: Sign-up
@@ -314,17 +396,43 @@ final class BusinessAccountStore {
         return max(0, 30 - Int(now.timeIntervalSince(codeSentAt)))
     }
 
-    /// Verifies the mobile number and submits the application (step 4).
-    func verifyAndSubmit(code: String, now: Date = .now) throws {
+    /// Verifies the mobile number and submits the application (step 4). With Firebase the
+    /// applicant's account is made here (users/{uid}, role seller).
+    func verifyAndSubmit(code: String, now: Date = .now) async throws {
         guard let verificationCode, let codeExpiresAt else { throw BusinessError.wrongCode }
         guard now < codeExpiresAt else { throw BusinessError.codeExpired }
         guard code == verificationCode else { throw BusinessError.wrongCode }
+        var ownerUID: String?
+        if isLive && draft.resubmittingID == nil {
+            ownerUID = try await createSellerAccount(now: now)
+        }
         self.verificationCode = nil
-        submit(now: now)
+        submit(now: now, ownerUID: ownerUID)
+    }
+
+    /// The applicant's Firebase account and its users/{uid} profile with the seller role.
+    private func createSellerAccount(now: Date) async throws -> String {
+        let email = draft.email.trimmingCharacters(in: .whitespaces).lowercased()
+        let name = draft.ownerName.trimmingCharacters(in: .whitespaces)
+        do {
+            let user = try await Auth.auth().createUser(withEmail: email, password: draft.password).user
+            let change = user.createProfileChangeRequest()
+            change.displayName = name
+            try? await change.commitChanges()
+            let parts = name.split(separator: " ")
+            let record = UserRecord(firstName: parts.first.map(String.init) ?? name,
+                                    lastName: parts.dropFirst().joined(separator: " "),
+                                    email: email, phone: draft.mobile, role: .seller,
+                                    areaID: draft.areaID, createdAt: now)
+            try Backend.userDocument(user.uid).setData(from: record, merge: true)
+            return user.uid
+        } catch {
+            throw Self.businessError(error, fallback: .network)
+        }
     }
 
     /// Creates the application, or updates a declined one and sends it back for review.
-    func submit(now: Date = .now) {
+    func submit(now: Date = .now, ownerUID: String? = nil) {
         var draft = draft
         // Starter has no delivery: the business takes pickup orders instead, so it never
         // ends up with no way to take orders (review on #77).
@@ -353,6 +461,7 @@ final class BusinessAccountStore {
             applications[index].declineReason = nil
             applications[index].declineNote = nil
             save()
+            upload(id)
             setActive(id)
         } else {
             let salt = UUID().uuidString
@@ -364,9 +473,10 @@ final class BusinessAccountStore {
                 category: draft.category, areaID: draft.areaID,
                 crNumber: draft.crNumber.trimmingCharacters(in: .whitespaces),
                 offersPickup: draft.offersPickup, offersDelivery: draft.offersDelivery, plan: draft.plan,
-                status: .pending, submittedAt: now)
+                status: .pending, submittedAt: now, ownerUID: ownerUID)
             applications.append(application)
             save()
+            upload(application.id)
             setActive(application.id)
         }
         self.draft = BusinessDraft()
@@ -401,6 +511,7 @@ final class BusinessAccountStore {
         applications[index].declineReason = nil
         applications[index].declineNote = nil
         save()
+        upload(id)
     }
 
     func decline(id: UUID, reason: DeclineReason, note: String?, now: Date = .now) {
@@ -411,6 +522,7 @@ final class BusinessAccountStore {
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         applications[index].declineNote = trimmed.isEmpty ? nil : trimmed
         save()
+        upload(id)
     }
 
     /// Undo from the toast: back to the New tab.
@@ -421,6 +533,7 @@ final class BusinessAccountStore {
         applications[index].declineReason = nil
         applications[index].declineNote = nil
         save()
+        upload(id)
     }
 
     // MARK: Private

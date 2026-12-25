@@ -38,6 +38,10 @@ struct ContentView: View {
         .onChange(of: mode, initial: true) { _, current in
             if current == .customer { business.endSellerSession() }
         }
+        // BE-1: with Firebase, accounts come from Firebase Auth and business applications are
+        // followed live. Both do nothing in demo mode.
+        .task { await account.startLiveSession() }
+        .task { await business.startLiveSession() }
     }
 
     /// AUTH-4 and F12: the side saved in app.mode opens only for someone allowed on it. The
