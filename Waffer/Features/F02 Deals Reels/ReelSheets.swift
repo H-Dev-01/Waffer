@@ -73,7 +73,9 @@ struct CommentsSheet: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                 : AnyLayout(HStackLayout(spacing: 10))
             composer {
-                TextField("Add a comment…", text: $text, axis: .vertical)
+                // The shorter placeholder isn't cut off at accessibility text sizes.
+                TextField(typeSize.isAccessibilitySize ? "Comment…" : "Add a comment…", text: $text, axis: .vertical)
+                    .accessibilityLabel("Add a comment")
                     .lineLimit(1...3)
                     .focused($composing)
                     .padding(.horizontal, 14)
@@ -132,15 +134,16 @@ struct CommentsSheet: View {
     }
 
     /// Delete on the customer's own comment, Report on anyone else's.
+    /// One-word labels: the menu is narrow and broke "Report comment" inside a word.
     private func optionsMenu(_ comment: ReelComment) -> some View {
         Menu {
             if store.isOwnComment(comment, on: reelID) {
-                Button("Delete comment", systemImage: "trash", role: .destructive) {
+                Button("Delete", systemImage: "trash", role: .destructive) {
                     commentToDelete = comment
                     confirmingDelete = true
                 }
             } else {
-                Button("Report comment", systemImage: "flag") { commentToReport = comment }
+                Button("Report", systemImage: "flag") { commentToReport = comment }
             }
         } label: {
             Image(systemName: "ellipsis")
