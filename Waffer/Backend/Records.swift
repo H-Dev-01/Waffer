@@ -30,6 +30,19 @@ nonisolated struct UserRecord: Codable, Sendable {
     var photoURL: String?
     var createdAt: Date
 
+    // Rewards (F04, saved by BE-5 – Abbas Naser). nil means the user has no rewards yet.
+    // Written field by field with `updateData` (and `FieldValue.increment` for `points`),
+    // never by saving a whole UserRecord.
+
+    /// Every point ever earned. The tier uses it, so spending points doesn't lower it.
+    var lifetimePoints: Int? = nil
+    /// Check-ins in the current 7-day run.
+    var checkInStreak: Int? = nil
+    /// The last daily check-in.
+    var lastCheckIn: Date? = nil
+    /// Promo codes already used, e.g. "WAFFER50".
+    var usedPromoCodes: [String]? = nil
+
     init(firstName: String, lastName: String, email: String, phone: String? = nil,
          role: Role = .customer, interests: [String] = [], areaID: String? = nil,
          points: Int = 0, photoURL: String? = nil, createdAt: Date = .now) {
