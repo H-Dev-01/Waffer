@@ -181,11 +181,12 @@ struct OrderStatusView: View {
 
     // MARK: Demo controls
 
-    /// Until F09 (merchant order queue) is merged, this menu lets the tester
-    /// play the seller's part: accept, mark ready, collect or reject.
+    /// In demo mode this menu lets the tester play the seller's part: accept, mark ready,
+    /// collect or reject. With Firebase the seller does it in their own app (F09); the
+    /// security rules (BE-7) only let a customer cancel, so the menu is hidden there.
     private func demoMenu(_ order: PickupOrder) -> AnyView? {
         #if DEBUG
-        guard order.status.isActive else { return nil }
+        guard !Backend.isLive, order.status.isActive else { return nil }
         return AnyView(
             Menu {
                 Section("Simulate seller (until F09 is merged)") {

@@ -1,39 +1,320 @@
 rules_version = '2';
 
-// Waffer – first Firestore rules (BE-0).
-// Anyone signed in (anonymous sign-in until BE-1) can read the catalogue and
-// write what the features need while the backend is being built. Each user's
-// own data is private to them. BE-7 (25–26 Dec) replaces this with the full
-// rules for customers, sellers and staff.
+// Waffer – Firestore security rules (BE-7, #108).
+// Developer: Husain Jaafar (202303186)
 //
-// To publish: Firebase console › Firestore Database › Rules › paste this file › Publish.
+// Who is who
+// - Signed in:  anyone with a Firebase session (an account from BE-1, or the anonymous
+//               session the app opens before sign-in).
+// - Customer:   the signed-in user; owns users/{uid}, their orders, comments and reports.
+// - Seller:     the user whose uid is businesses/{id}.ownerUID. Only staff set ownerUID.
+// - Staff:      a user with a document at staff/{uid}. Only set in the Firebase console.
+//
+// Anything not listed below is closed.
+//
+// Before publishing (Firebase console › Firestore Database › Data):
+// 1. Add staff/{uid} for each staff account (the uid is in Authentication › Users).
+// 2. Set businesses/{id}.ownerUID to the seller's uid for each business with a seller
+//    account (the demo seller, ummali@example.com, owns Umm Ali's Kitchen).
+// 3. Seed sample data (-seedFirestore) only while signed in as staff.
+// Then: Firestore Database › Rules › paste this file › Publish.
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // MARK: Helpers
 
     function signedIn() {
       return request.auth != null;
     }
 
-    function isOwner(uid) {
+    function isSelf(uid) {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // users/{uid} and everything under it (saved offers, vouchers, points history)
-    match /users/{uid}/{document=**} {
-      allow read, write: if isOwner(uid);
-    }
-    match /users/{uid} {
-      allow read, write: if isOwner(uid);
+    function isStaff() {
+      return signedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.uid));
     }
 
-    // Shared data: businesses, menus, offers, orders, reels, comments, posts,
-    // campaigns, plays, applications, reports, staff.
-    // (users is excluded here, so the rule above stays private; staff is read-only
-    // and is set in the console.)
-    match /{collection}/{document=**} {
-      allow read: if signedIn() && collection != 'users';
-      allow write: if signedIn() && !(collection in ['users', 'staff']);
+    // The seller of a business: businesses/{id}.ownerUID is this user.
+    function ownsBusiness(businessID) {
+      return signedIn() && businessID is string
+        && get(/databases/$(database)/documents/businesses/$(businessID)).data.get('ownerUID', '') == request.auth.uid;
+    }
+
+    // Field names a write adds, changes or removes.
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function onlyChanges(keys) {
+      return changedKeys().hasOnly(keys);
+    }
+
+    function unchanged(key) {
+      return !(key in changedKeys());
+    }
+
+    function isNonNegative(value) {
+      return value is number && value >= 0;
+    }
+
+    // An optional number that, when present and not null, is at least zero.
+    function optionalNonNegative(data, key) {
+      return !(key in data) || data[key] == null || isNonNegative(data[key]);
+    }
+
+    // MARK: users/{uid} – profile, rewards fields and private lists (BE-1, BE-4, BE-5)
+
+    match /users/{userID} {
+      // Nobody can make themselves staff: that comes from staff/{uid}.
+      function validRole() {
+        return !('role' in request.resource.data)
+          || request.resource.data.role in ['customer', 'seller']
+          || (request.resource.data.role == 'staff' && isStaff());
+      }
+
+      allow read, delete: if isSelf(userID);
+      allow create: if isSelf(userID) && validRole();
+      allow update: if isSelf(userID) && validRole()
+        && optionalNonNegative(request.resource.data, 'points')
+        && optionalNonNegative(request.resource.data, 'lifetimePoints');
+
+      // savedOffers, vouchers, activity, likedReels, savedReels, following
+      match /{document=**} {
+        allow read, write: if isSelf(userID);
+      }
+    }
+
+    // MARK: staff/{uid} – set in the Firebase console only
+
+    match /staff/{staffID} {
+      allow read: if isSelf(staffID) || isStaff();
+      allow write: if false;
+    }
+
+    // MARK: businesses/{id} – profile, menu and pickup bookings (BE-2, BE-4)
+
+    match /businesses/{businessID} {
+      allow read: if signedIn();
+      // Staff add businesses (seeding, approving an application) and set the owner.
+      allow create, delete: if isStaff();
+      // The seller can edit their own business, but not hand it to someone else.
+      allow update: if isStaff()
+        || (signedIn() && resource.data.get('ownerUID', '') == request.auth.uid
+            && unchanged('ownerUID') && unchanged('isRegistered'));
+
+      match /menu/{itemID} {
+        allow read: if signedIn();
+        allow write: if (isStaff() || ownsBusiness(businessID))
+          && (request.method == 'delete' || isNonNegative(request.resource.data.price));
+      }
+
+      // One document per pickup time; `booked` counts its orders. Customers change it by
+      // one when they order or cancel, inside the order transaction.
+      match /slots/{slotID} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['time', 'booked'])
+          && request.resource.data.booked == 1;
+        allow update: if signedIn()
+          && onlyChanges(['time', 'booked'])
+          && request.resource.data.time == resource.data.time
+          && request.resource.data.booked is int
+          && request.resource.data.booked >= 0
+          && (request.resource.data.booked - resource.data.booked == 1
+              || resource.data.booked - request.resource.data.booked == 1);
+        allow delete: if isStaff();
+      }
+    }
+
+    // MARK: offers/{id} – seller offers, staff review (BE-2, BE-6, F07)
+
+    match /offers/{offerID} {
+      function validOffer() {
+        let offer = request.resource.data;
+        return offer.businessID is string
+          && isNonNegative(offer.originalPrice)
+          && offer.discountPercent is int && offer.discountPercent >= 0 && offer.discountPercent <= 100
+          && optionalNonNegative(offer, 'exactOfferPrice')
+          && optionalNonNegative(offer, 'quantityLeft')
+          && offer.status in ['pending', 'approved', 'rejected'];
+      }
+
+      // Customers only see approved offers; the seller and staff see their pending ones too.
+      allow read: if signedIn()
+        && (resource.data.status == 'approved' || isStaff() || ownsBusiness(resource.data.businessID));
+      // A seller's new offer always waits for review.
+      allow create: if validOffer()
+        && (isStaff()
+            || (ownsBusiness(request.resource.data.businessID) && request.resource.data.status == 'pending'));
+      // Staff approve, reject or hide. A seller's edit goes back to pending.
+      allow update: if validOffer()
+        && (isStaff()
+            || (ownsBusiness(resource.data.businessID) && unchanged('businessID')
+                && request.resource.data.status == 'pending'));
+      allow delete: if isStaff() || ownsBusiness(resource.data.businessID);
+    }
+
+    // MARK: orders/{id} – customer orders and the seller's queue (BE-4, F09, F11)
+
+    match /orders/{orderID} {
+      // Placed → Accepted, Rejected or Cancelled; Accepted → Ready or Rejected;
+      // Ready → Collected. Collected, Rejected and Cancelled are final.
+      function sellerMove(from, to) {
+        return from == to
+          || (from == 'Placed' && to in ['Accepted', 'Rejected', 'Cancelled'])
+          || (from == 'Accepted' && to in ['Ready', 'Rejected'])
+          || (from == 'Ready' && to == 'Collected');
+      }
+
+      // A customer can only cancel an order the seller hasn't accepted yet.
+      function customerMove(from, to) {
+        return from == to || (from == 'Placed' && to == 'Cancelled');
+      }
+
+      // A returned voucher can't be taken back.
+      function voucherReturnedKept() {
+        return request.resource.data.voucherReturned == true || resource.data.voucherReturned == false;
+      }
+
+      function validNewOrder() {
+        let order = request.resource.data;
+        return order.customerUID == request.auth.uid
+          && order.businessID is string
+          && order.status == 'Placed'
+          && order.voucherReturned == false
+          && order.quantity is int && order.quantity >= 1
+          && isNonNegative(order.subtotal)
+          && isNonNegative(order.offerDiscount)
+          && isNonNegative(order.voucherDiscount)
+          && isNonNegative(order.deliveryFee)
+          && isNonNegative(order.total);
+      }
+
+      allow read: if signedIn()
+        && (resource.data.customerUID == request.auth.uid
+            || ownsBusiness(resource.data.businessID)
+            || isStaff());
+      allow create: if signedIn() && validNewOrder();
+      allow update: if signedIn() && voucherReturnedKept() && (
+        (resource.data.customerUID == request.auth.uid
+          && onlyChanges(['status', 'statusUpdatedAt', 'voucherReturned'])
+          && customerMove(resource.data.status, request.resource.data.status))
+        || ((ownsBusiness(resource.data.businessID) || isStaff())
+          && onlyChanges(['status', 'statusUpdatedAt', 'voucherReturned', 'rejectionReason'])
+          && sellerMove(resource.data.status, request.resource.data.status))
+      );
+      // Orders stay after an account is deleted, so the seller can finish them.
+      allow delete: if isStaff();
+    }
+
+    // MARK: counters/{name} – shared order numbers (BE-4)
+
+    match /counters/{counterID} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['last'])
+        && request.resource.data.last is int && request.resource.data.last >= 0;
+      // The number only goes up, so two orders never share one.
+      allow update: if signedIn()
+        && onlyChanges(['last'])
+        && request.resource.data.last is int
+        && request.resource.data.last > resource.data.last;
+      allow delete: if false;
+    }
+
+    // MARK: reels/{id} and their comments (BE-3, F02, F07)
+
+    match /reels/{reelID} {
+      // Likes, saves and comments move by one at a time; nothing else changes with them.
+      function countMoved(key) {
+        return onlyChanges([key])
+          && request.resource.data[key] is int
+          && request.resource.data[key] >= 0
+          && (request.resource.data[key] - resource.data[key] == 1
+              || resource.data[key] - request.resource.data[key] == 1);
+      }
+
+      function countChange() {
+        return countMoved('likes') || countMoved('saves') || countMoved('commentCount');
+      }
+
+      allow read: if signedIn();
+      allow create: if isStaff() || ownsBusiness(request.resource.data.businessID);
+      // The seller and staff edit the reel (media upload, hide); everyone else only counts.
+      allow update: if isStaff()
+        || (ownsBusiness(resource.data.businessID) && unchanged('businessID'))
+        || (signedIn() && countChange());
+      allow delete: if isStaff() || ownsBusiness(resource.data.businessID);
+
+      match /comments/{commentID} {
+        allow read: if signedIn();
+        // Your own comment, 1–500 characters, never pre-hidden.
+        allow create: if isStaff()
+          || (signedIn()
+              && request.resource.data.authorUID == request.auth.uid
+              && request.resource.data.text is string
+              && request.resource.data.text.size() > 0
+              && request.resource.data.text.size() <= 500
+              && request.resource.data.get('isHidden', false) == false);
+        // Only staff hide a comment after a report (#132).
+        allow update: if isStaff() && onlyChanges(['isHidden']);
+        // Only the author deletes their comment, or staff.
+        allow delete: if isStaff() || resource.data.authorUID == request.auth.uid;
+      }
+    }
+
+    // MARK: reports/{id} – customer reports, staff decisions (BE-3, F07)
+
+    match /reports/{reportID} {
+      // Reports are anonymous to other customers: only staff read them.
+      allow read, update: if isStaff();
+      allow create: if signedIn()
+        && request.resource.data.reporterUID == request.auth.uid
+        && request.resource.data.get('resolution', null) == null
+        && request.resource.data.reason is string
+        && (!('details' in request.resource.data) || request.resource.data.details.size() <= 1000);
+      allow delete: if isStaff();
+    }
+
+    // MARK: applications/{id} – business applications (BE-1, F12)
+
+    match /applications/{applicationID} {
+      // Holds the applicant's email and mobile: only staff and the applicant read it.
+      allow read: if isStaff() || (signedIn() && resource.data.ownerUID == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.ownerUID == request.auth.uid
+        && request.resource.data.status == 'pending';
+      // Staff decide. The applicant can fix and resubmit, which sends it back to pending.
+      allow update: if isStaff()
+        || (signedIn() && resource.data.ownerUID == request.auth.uid
+            && unchanged('ownerUID') && request.resource.data.status == 'pending');
+      allow delete: if isStaff();
+    }
+
+    // MARK: posts, campaigns and plays (BE-5, BE-6, F04, F10, F13)
+    // Not on Firestore yet. The seller of the business and staff write them; everyone signed
+    // in reads them. To be checked again when BE-5 (#106) and BE-6 (#107) are merged.
+
+    match /posts/{postID} {
+      allow read: if signedIn();
+      allow create: if isStaff() || ownsBusiness(request.resource.data.businessID);
+      allow update, delete: if isStaff() || ownsBusiness(resource.data.businessID);
+    }
+
+    match /campaigns/{campaignID} {
+      allow read: if signedIn();
+      allow create: if isStaff() || ownsBusiness(request.resource.data.businessID);
+      allow update, delete: if isStaff() || ownsBusiness(resource.data.businessID);
+
+      // One document per play; players add their own.
+      match /plays/{playID} {
+        allow read: if signedIn();
+        allow create: if signedIn();
+        allow update, delete: if isStaff()
+          || ownsBusiness(get(/databases/$(database)/documents/campaigns/$(campaignID)).data.businessID);
+      }
     }
   }
 }
