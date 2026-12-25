@@ -7,7 +7,7 @@
 //  Developer: Ali Khalifa (202303526)
 //
 //  Fallback when location is off, or when the customer prefers to choose.
-//  The chosen area is used by Home (1.1) and the map (6.2).
+//  The chosen area is used by Home (1.1), Search (1.3) and the map (6.2).
 //
 
 import SwiftUI
@@ -20,6 +20,7 @@ struct ChooseAreaSheet: View {
     var onDone: (() -> Void)?
 
     @State private var search = ""
+    /// The area tapped in this sheet; nil until the customer taps one, so Done alone changes nothing.
     @State private var draft: Area?
 
     private var areas: [Area] {
@@ -65,21 +66,23 @@ struct ChooseAreaSheet: View {
 
             // 5 Done
             Button("Done") {
-                if let draft { discovery.selectedArea = draft }
+                if let draft {
+                    discovery.selectedArea = draft
+                    discovery.usesChosenArea = true   // instead of their location
+                }
                 dismiss()
                 onDone?()
             }
             .buttonStyle(.wafferPrimary)
         }
         .padding(20)
-        .onAppear { draft = discovery.selectedArea }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
     }
 
     private func row(_ area: Area) -> some View {
-        let isSelected = area.id == draft?.id
+        let isSelected = area.id == (draft ?? discovery.selectedArea).id
         let count = discovery.businessCount(in: area)
         return HStack {
             VStack(alignment: .leading, spacing: 2) {

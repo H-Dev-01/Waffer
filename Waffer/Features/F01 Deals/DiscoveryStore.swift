@@ -46,10 +46,12 @@ final class DiscoveryStore {
         didSet { defaults.set(selectedArea.id, forKey: Keys.area) }
     }
 
-    /// True after the customer chooses an area on the map (F06): the map then uses that
-    /// area even when location is on, until they tap "Show my location". Kept here, not in
-    /// the map's own state, so it lasts when the map is closed and opened again.
-    var mapUsesChosenArea = false
+    /// True after the customer chooses an area (6.3): Home, Search and the map then use that
+    /// area even when location is on, until they tap "Show my location" on the map.
+    /// Persisted with the area, so the deals still match the area shown on Home next time.
+    var usesChosenArea: Bool {
+        didSet { defaults.set(usesChosenArea, forKey: Keys.usesChosenArea) }
+    }
 
     private(set) var favouriteBusinessIDs: Set<UUID>
     private(set) var recentSearches: [String]
@@ -67,6 +69,7 @@ final class DiscoveryStore {
 
     private enum Keys {
         static let area = "discovery.selectedArea"
+        static let usesChosenArea = "discovery.usesChosenArea"
         static let favourites = "discovery.favouriteBusinesses"
         static let recents = "discovery.recentSearches"
     }
@@ -82,6 +85,7 @@ final class DiscoveryStore {
 
         let areaID = defaults.string(forKey: Keys.area)
         selectedArea = Area.all.first { $0.id == areaID } ?? .muharraq
+        usesChosenArea = defaults.bool(forKey: Keys.usesChosenArea)
         favouriteBusinessIDs = Set((defaults.stringArray(forKey: Keys.favourites) ?? [])
             .compactMap(UUID.init(uuidString:)))
         recentSearches = defaults.stringArray(forKey: Keys.recents) ?? ["Machboos", "Luqaimat", "Bakhoor"]
@@ -260,12 +264,18 @@ final class DiscoveryStore {
         businesses.filter { category == nil || $0.category == category }
     }
 
-    /// The point distances are measured from: the user's location if known, otherwise the chosen area.
+    /// Whether distances come from the user's own location, not from an area.
     /// A user location outside Bahrain (e.g. the simulator's default) is ignored.
+    func usesLocation(of user: CLLocation?) -> Bool {
+        guard !usesChosenArea, let user else { return false }
+        return Self.isInBahrain(user)
+    }
+
+    /// The point distances are measured from: the area if the customer chose one, otherwise
+    /// the user's location if known, otherwise the area shown on Home.
     func referenceLocation(user: CLLocation?) -> CLLocation {
-        let areaCenter = CLLocation(latitude: selectedArea.latitude, longitude: selectedArea.longitude)
-        guard let user, Self.isInBahrain(user) else { return areaCenter }
-        return user
+        if let user, usesLocation(of: user) { return user }
+        return CLLocation(latitude: selectedArea.latitude, longitude: selectedArea.longitude)
     }
 
     static func isInBahrain(_ location: CLLocation) -> Bool {

@@ -180,15 +180,19 @@ struct Offer: Identifiable, Hashable {
         !isExpired(at: now) && endsAt.timeIntervalSince(now) <= 24 * 60 * 60
     }
 
-    /// Ends before midnight today (the "Ending today" filter).
+    /// The last moment the offer can be used. A seller's offer ends at midnight after its
+    /// last day (F05), so the day customers see comes from this, not from `endsAt`.
+    private var lastMoment: Date { endsAt.addingTimeInterval(-1) }
+
+    /// Ends today, midnight included (the "Ending today" filter).
     func endsToday(at now: Date = .now) -> Bool {
-        !isExpired(at: now) && Calendar.current.isDate(endsAt, inSameDayAs: now)
+        !isExpired(at: now) && Calendar.current.isDate(lastMoment, inSameDayAs: now)
     }
 
     /// "Ends in 5 hours", "Ends in 2 days", "Expired 15 Nov".
     func expiryText(at now: Date = .now) -> String {
         if isExpired(at: now) {
-            return "Expired " + endsAt.formatted(.dateTime.day().month(.abbreviated))
+            return "Expired " + lastMoment.formatted(.dateTime.day().month(.abbreviated))
         }
         let seconds = endsAt.timeIntervalSince(now)
         let hours = Int(seconds / 3600)
