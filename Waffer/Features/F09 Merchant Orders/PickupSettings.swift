@@ -13,6 +13,8 @@
 import Foundation
 import CoreLocation
 import Observation
+import OSLog
+import FirebaseFirestore
 
 /// Opening hours for a group of days, in minutes after midnight.
 struct OpeningHours: Identifiable, Hashable {
@@ -100,6 +102,9 @@ struct PickupSettings: Hashable {
 final class PickupSettingsStore {
     private(set) var settingsByBusiness: [UUID: PickupSettings] = [:]
 
+    /// Set once the store starts following `businesses` in Firestore (BE-5).
+    @ObservationIgnored private var isFollowing = false
+
     /// Called after Save or the accepting switch, so customers see the change
     /// (business pin on the map 6.2, "Not taking orders" on the business page 1.6).
     var onSave: ((Business, PickupSettings) -> Void)?
@@ -110,10 +115,16 @@ final class PickupSettingsStore {
     }
 
     /// nil for businesses that haven't set up pickup in the app (they use sample slots).
-    func settings(for business: Business) -> PickupSettings? { settingsByBusiness[business.id] }
+    /// With Firebase on, the first call starts following every business's saved settings,
+    /// so customers' Review Order (3.1) uses the seller's real times and limit.
+    func settings(for business: Business) -> PickupSettings? {
+        startFollowingIfNeeded()
+        return settingsByBusiness[business.id]
+    }
 
     func save(_ settings: PickupSettings, for business: Business) {
         settingsByBusiness[business.id] = settings
+        upload(settings, for: business)
         onSave?(business, settings)
     }
 
@@ -122,6 +133,81 @@ final class PickupSettingsStore {
         var settings = settingsByBusiness[business.id] ?? .defaults(for: business)
         settings.isAcceptingOrders = accepting
         settingsByBusiness[business.id] = settings
+        if Backend.isLive {
+            Self.document(business.id).updateData(["isTakingOrders": accepting]) { error in
+                if let error { Backend.log.error("Accepting switch not saved: \(error.localizedDescription, privacy: .public)") }
+            }
+        }
         onSave?(business, settings)
+    }
+
+    // MARK: Firestore (BE-5)
+
+    private static func document(_ businessID: UUID) -> DocumentReference {
+        Backend.collection(FirestorePath.businesses).document(businessID.uuidString)
+    }
+
+    private func startFollowingIfNeeded() {
+        guard Backend.isLive, !isFollowing else { return }
+        isFollowing = true
+        Task { await follow() }
+    }
+
+    /// Follows the pickup settings saved on `businesses/{id}`. Only the fields below are
+    /// read; a business that hasn't saved settings keeps its sample slots.
+    private func follow() async {
+        guard (try? await Backend.ensureSignedIn()) != nil else { isFollowing = false; return }
+        for await records in Backend.listen(to: Backend.collection(FirestorePath.businesses), { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: BusinessRecord.self)).map { (document.documentID, $0) }
+            }
+        }) {
+            for (id, record) in records {
+                guard let businessID = UUID(uuidString: id) else { continue }
+                if let saved = PickupSettings(record) {
+                    settingsByBusiness[businessID] = saved
+                } else if settingsByBusiness[businessID] != nil {
+                    // Only the accepting switch has been saved so far.
+                    settingsByBusiness[businessID]?.isAcceptingOrders = record.isTakingOrders
+                }
+            }
+        }
+    }
+
+    /// Saves only the pickup fields with `updateData`, so the business's other fields
+    /// (rating, photo, …) are left as they are. The address and pin are the ones the map
+    /// (F06) and the business page read, so they follow the seller's change.
+    private func upload(_ settings: PickupSettings, for business: Business) {
+        guard Backend.isLive else { return }
+        let hours: [[String: Any]] = settings.hours.map {
+            ["id": $0.id, "title": $0.title, "weekdays": $0.weekdays.sorted(), "isOpen": $0.isOpen,
+             "opensAt": $0.opensAt, "closesAt": $0.closesAt]
+        }
+        Self.document(business.id).updateData([
+            "isTakingOrders": settings.isAcceptingOrders,
+            "address": settings.address,
+            // 6 decimals is about 10 cm: the map pin no longer saves values like 26.250499999999988.
+            "latitude": (settings.latitude * 1_000_000).rounded() / 1_000_000,
+            "longitude": (settings.longitude * 1_000_000).rounded() / 1_000_000,
+            "openingHours": hours,
+            "slotLengthMinutes": settings.slotLength,
+            "maxOrdersPerSlot": settings.maxOrdersPerSlot,
+        ]) { error in
+            if let error { Backend.log.error("Pickup settings not saved: \(error.localizedDescription, privacy: .public)") }
+        }
+    }
+}
+
+extension PickupSettings {
+    /// The settings a seller saved on `businesses/{id}`, or nil if they haven't saved any yet.
+    init?(_ record: BusinessRecord) {
+        guard let slotLength = record.slotLengthMinutes, let hours = record.openingHours else { return nil }
+        self.init(isAcceptingOrders: record.isTakingOrders, address: record.address,
+                  latitude: record.latitude, longitude: record.longitude,
+                  hours: hours.map {
+                      OpeningHours(id: $0.id, title: $0.title, weekdays: Set($0.weekdays), isOpen: $0.isOpen,
+                                   opensAt: $0.opensAt, closesAt: $0.closesAt)
+                  },
+                  slotLength: slotLength, maxOrdersPerSlot: record.maxOrdersPerSlot ?? 5)
     }
 }
