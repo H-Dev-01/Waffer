@@ -140,7 +140,8 @@ final class CampaignStore {
         let today = calendar.startOfDay(for: .now)
         func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
 
-        var spin = RewardCampaign()
+        // A fixed id, so plays saved in Firestore (BE-5) are still found after a restart.
+        var spin = RewardCampaign(id: .sample(403))
         spin.linkedOfferID = SampleData.machboos.id
         spin.linkedOfferTitle = SampleData.machboos.title
         spin.linkedOfferEnds = calendar.startOfDay(for: SampleData.machboos.endsAt)
@@ -156,7 +157,7 @@ final class CampaignStore {
         spin.used = 21
         spin.createdAt = day(-3)
 
-        var scratch = RewardCampaign()
+        var scratch = RewardCampaign(id: .sample(404))
         scratch.linkedOfferID = UUID()
         scratch.linkedOfferTitle = "Free mahashi"
         scratch.linkedOfferEnds = day(10)
@@ -173,7 +174,7 @@ final class CampaignStore {
         scratch.used = 9
         scratch.createdAt = day(-6)
 
-        var eid = RewardCampaign()
+        var eid = RewardCampaign(id: .sample(405))
         eid.linkedOfferID = UUID()
         eid.linkedOfferTitle = "Eid sweets"
         eid.linkedOfferEnds = day(-20)

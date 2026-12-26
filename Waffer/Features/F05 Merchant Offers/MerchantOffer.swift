@@ -151,14 +151,19 @@ struct MerchantOffer: Identifiable, Hashable {
         return validationErrors()[.prices]
     }
 
-    /// The customer-facing offer published once an admin approves it.
-    func customerOffer(business: Business) -> Offer {
-        Offer(id: id, title: title, itemName: title, business: business,
+    /// The customer-facing offer published once an admin approves it. `current` is the version
+    /// customers have now, if any: what the form doesn't ask for (the item's name, "Fresh today",
+    /// "Only 6 left", order a day ahead) is kept from it, so an approved change doesn't drop it.
+    func customerOffer(business: Business, replacing current: Offer? = nil) -> Offer {
+        // An offer made in the app uses its title as the item's name, so that one follows a new title.
+        let itemName = current.map { $0.itemName == $0.title ? title : $0.itemName } ?? title
+        return Offer(id: current?.id ?? id, title: title, itemName: itemName, business: business,
               originalPrice: originalPrice ?? 0, discountPercent: discountPercent ?? 0,
               startsAt: Calendar.current.startOfDay(for: startDate), endsAt: endOfEndDate, symbol: category.symbol, pickupAvailable: pickupAvailable,
               badge: badge, terms: terms,
+              quantityLeft: current?.quantityLeft, featuredTag: current?.featuredTag,
               // The exact price the seller set: the rounded percent alone turned 7.000 → 5.000
               // into BD 4.970 for customers (Abbas's review on #60, Offer.exactOfferPrice by Ali).
-              exactOfferPrice: offerPrice)
+              exactOfferPrice: offerPrice, noticeDays: current?.noticeDays ?? 0)
     }
 }

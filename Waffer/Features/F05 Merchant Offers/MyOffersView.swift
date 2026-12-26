@@ -18,6 +18,7 @@ struct MyOffersView: View {
     @State private var filter: MerchantOfferStatus?
     @State private var rejecting: MerchantOffer?
     @State private var deleting: MerchantOffer?
+    @State private var discarding: MerchantOffer?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -79,6 +80,13 @@ struct MyOffersView: View {
             Button("Delete draft", role: .destructive) { store.delete(id: offer.id) }
         } message: { offer in
             Text("“\(offer.title.isEmpty ? "Untitled offer" : offer.title)” will be removed. This can't be undone.")
+        }
+        .confirmationDialog("Discard your changes?", isPresented: Binding(get: { discarding != nil },
+                                                                        set: { if !$0 { discarding = nil } }),
+                            titleVisibility: .visible, presenting: discarding) { offer in
+            Button("Discard changes", role: .destructive) { store.discardEdits(id: offer.id) }
+        } message: { offer in
+            Text("The changes to “\(offer.title)” that you didn't send will be lost. The offer itself stays as it is.")
         }
     }
 
@@ -155,7 +163,7 @@ struct MyOffersView: View {
             }
             if store.hasUnsentEdits(id: offer.id) {
                 Button("Discard unsent changes", systemImage: "arrow.uturn.backward", role: .destructive) {
-                    store.discardEdits(id: offer.id)
+                    discarding = offer
                 }
             }
             #if DEBUG

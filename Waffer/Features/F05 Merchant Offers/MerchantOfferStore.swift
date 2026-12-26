@@ -61,9 +61,10 @@ final class MerchantOfferStore {
         offers.filter { $0.status(at: now) == status }.count
     }
 
-    /// Live offers a reward campaign can be linked to (F10).
+    /// Live offers a reward campaign can be linked to (F10). A scheduled offer isn't one yet:
+    /// customers could win a prize for an offer they can't see (Ali's note on #141).
     func liveOffers(now: Date = .now) -> [MerchantOffer] {
-        offers.filter { $0.status(at: now) == .live }.sorted { $0.endDate < $1.endDate }
+        offers.filter { $0.status(at: now) == .live && !$0.isScheduled(at: now) }.sorted { $0.endDate < $1.endDate }
     }
 
     // MARK: Actions
@@ -102,6 +103,9 @@ final class MerchantOfferStore {
     /// Changes the media of the offer itself (F13 takes it off when a post in review is deleted).
     func updateMedia(_ media: OfferMedia?, for id: UUID) {
         guard let index = offers.firstIndex(where: { $0.id == id }) else { return }
+        // Unsent changes that still had the same photo follow it; otherwise the deleted photo
+        // came back when they were submitted (review on #141).
+        if let edit = unsentEdits[id], edit.media == offers[index].media { unsentEdits[id]?.media = media }
         offers[index].media = media
     }
 
@@ -127,7 +131,8 @@ final class MerchantOfferStore {
     func approve(id: UUID, publishTo discovery: DiscoveryStore) {
         guard let index = offers.firstIndex(where: { $0.id == id }) else { return }
         offers[index].storedStatus = .live
-        discovery.publish(offers[index].customerOffer(business: business))
+        let current = discovery.offers.first { $0.id == id }
+        discovery.publish(offers[index].customerOffer(business: business, replacing: current))
     }
 
     func reject(id: UUID, reason: String) {

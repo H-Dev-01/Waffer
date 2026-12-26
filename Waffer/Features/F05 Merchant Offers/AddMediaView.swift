@@ -177,7 +177,12 @@ struct AddMediaView: View {
                 Text(media.kind == .video ? "Reel preview · \(media.durationText ?? "")" : "Reel preview · Photo")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.white)
-                    .shadow(radius: 3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    // Its own background, so it can be read over the picture at the largest text sizes.
+                    .background(.black.opacity(0.55), in: .capsule)
                     .padding(12)
                     .allowsHitTesting(false)
             } else {

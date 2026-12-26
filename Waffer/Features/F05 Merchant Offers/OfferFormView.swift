@@ -206,9 +206,11 @@ struct OfferFormView: View {
         case .live:
             banner(icon: "info.circle", tint: WafferTheme.green, background: WafferTheme.greenSoft,
                    title: isScheduled ? "Approved, not started yet" : "This offer is live",
-                   message: hasUnsentEdits
-                       ? "Your saved changes aren't sent yet. Tap Next to send them for review. The current version stays live meanwhile."
-                       : "Changes are reviewed before customers see them. The current version stays live meanwhile.")
+                   message: (hasUnsentEdits
+                       ? "Your saved changes aren't sent yet. Tap Next to send them for review. "
+                       : "Changes are reviewed before customers see them. ")
+                       + (isScheduled ? "Until then the approved version keeps its start date."
+                                      : "The current version stays live meanwhile."))
         case .pending:
             banner(icon: "clock", tint: WafferTheme.gold, background: WafferTheme.goldSoft,
                    title: "Waiting for review",
