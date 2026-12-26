@@ -500,7 +500,8 @@ final class RewardsStore {
     /// Counts one play in Firestore before the game runs, in a transaction, so the daily
     /// limit holds even with two phones. Returns false when no play is left (or it couldn't
     /// be saved). In demo mode only the local count is used.
-    func claimPlay(_ campaign: RewardCampaign, now: Date = .now) async -> Bool {
+    /// Throws when Firestore can't be reached, so the game can say so.
+    func claimPlay(_ campaign: RewardCampaign, now: Date = .now) async throws -> Bool {
         guard campaign.status(at: now) == .live, playsLeft(in: campaign, now: now) > 0 else { return false }
         guard Backend.isLive, let uid = try? await Backend.ensureSignedIn() else { return true }
         let reference = playDocument(campaign, uid: uid, now: now)
@@ -528,7 +529,7 @@ final class RewardsStore {
             return true
         } catch {
             Backend.log.error("Play not saved: \(error.localizedDescription, privacy: .public)")
-            return false
+            throw error
         }
     }
 

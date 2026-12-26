@@ -78,6 +78,8 @@ struct WafferApp: App {
                 // BE-4: the customer's orders, wallet and saved offers, live from Firestore.
                 .task { await orderStore.follow() }
                 .task { await savedOffersStore.follow() }
+                // BE-5: points follow Firestore from launch, so Profile is right after a handover.
+                .task { rewardsStore.startFollowingIfNeeded() }
         }
     }
 }

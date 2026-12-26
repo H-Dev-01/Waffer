@@ -21,6 +21,7 @@ struct GameView: View {
     @State private var rotation: Double = 0
     @State private var wonVoucher: Voucher?          // 4.8
     @State private var showingNoWin = false          // 4.9
+    @State private var showingPlayError = false      // BE-5: no connection
     @State private var scratchOutcome: GameOutcome?
     @State private var scratchRevealed = false
     @State private var scratchPrize: Voucher?        // saved when the card is drawn
@@ -83,6 +84,11 @@ struct GameView: View {
                     Text(remaining > 0 ? "You have \(remaining) play\(remaining == 1 ? "" : "s") left today. Good luck!"
                                        : "That was your last play today. Come back tomorrow.")
                 }
+                .alert("Couldn't start the game", isPresented: $showingPlayError) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("Check your connection and try again. This play wasn't used.")
+                }
                 // 4.8 Spin Result
                 .fullScreenCover(item: $wonVoucher) { voucher in
                     WinResultView(voucher: voucher, campaign: campaign, playsLeft: rewards.playsLeft(in: campaign)) {
@@ -134,9 +140,15 @@ struct GameView: View {
         isPlaying = true
         Task {
             // BE-5: the play is counted in Firestore first, so the daily limit holds on two phones.
-            let allowed = await rewards.claimPlay(campaign)
-            isPlaying = false
-            guard allowed else { return }
+            do {
+                let allowed = try await rewards.claimPlay(campaign)
+                isPlaying = false
+                guard allowed else { return }
+            } catch {
+                isPlaying = false
+                showingPlayError = true
+                return
+            }
             run(campaign)
         }
     }
