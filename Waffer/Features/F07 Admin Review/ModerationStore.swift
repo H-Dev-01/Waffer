@@ -58,6 +58,10 @@ enum ReportResolution: String, Hashable {
     case dismissed = "Dismissed"
     case warned = "Seller warned"
     case hidden = "Hidden"
+
+    /// What the admin reads. The raw values are saved in Firestore (reports/{id}.resolution),
+    /// so they stay as they are: nothing is sent to the seller, the warning is only recorded.
+    var title: String { self == .warned ? "Warning recorded" : rawValue }
 }
 
 /// All reports about one reel or offer, counted together (screen 7.4).
@@ -173,7 +177,7 @@ final class ModerationStore {
         }
         let verb = switch resolution {
         case .dismissed: "Dismissed report on"
-        case .warned: "Warned seller about"
+        case .warned: "Warning recorded for"
         case .hidden: "Hidden"
         }
         log(kind, title: "\(verb) \(item.kindLabel.lowercased()) after \(item.reports.count) report\(item.reports.count == 1 ? "" : "s")",
