@@ -507,6 +507,11 @@ final class OrderStore {
     }
 
     private func followOrders(uid: String) async {
+        // BE-1: a new account on this phone doesn't keep the previous customer's orders (#139).
+        if let previous = followedCustomerUID, previous != uid {
+            orders.removeAll { $0.customerUID == previous }
+        }
+        followedCustomerUID = uid
         let query = Backend.collection(FirestorePath.orders).whereField("customerUID", isEqualTo: uid)
         for await records in Backend.listen(to: query, { snapshot in
             snapshot.documents.compactMap { document in
@@ -516,6 +521,9 @@ final class OrderStore {
             applyRemoteOrders(records, uid: uid)
         }
     }
+
+    /// The customer whose orders `followOrders` last followed (BE-1).
+    @ObservationIgnored private var followedCustomerUID: String?
 
     /// Replaces this customer's orders with the ones in Firestore. Orders of other customers
     /// (a seller's queue, BE-5) are kept; the demo history is dropped once live.

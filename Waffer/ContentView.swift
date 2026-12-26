@@ -41,7 +41,11 @@ struct ContentView: View {
         // BE-1: with Firebase, accounts come from Firebase Auth and business applications are
         // followed live. Both do nothing in demo mode.
         .task { await account.startLiveSession() }
-        .task { await business.startLiveSession() }
+        // Staff follow every application; anyone else only their own. Restarted when the
+        // account, the staff role or the business sign-in changes.
+        .task(id: "\(account.currentUser?.uid ?? "-")|\(account.currentUser?.isStaff == true)|\(business.sessionVersion)") {
+            await business.followApplications(asStaff: account.currentUser?.isStaff == true)
+        }
     }
 
     /// AUTH-4 and F12: the side saved in app.mode opens only for someone allowed on it. The

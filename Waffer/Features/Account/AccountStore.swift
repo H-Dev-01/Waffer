@@ -248,11 +248,16 @@ final class AccountStore {
     }
 
     func signOut() {
+        guard isLive else {
+            setCurrent(nil)
+            return
+        }
         // Firebase first, so the orders and saved offers that follow the account restart
         // as the anonymous user, not the one who just left.
-        if isLive { AccountBackend.endSession() }
-        setCurrent(nil)
-        if isLive { Task { await Backend.signInIfLive() } }
+        Task {
+            await AccountBackend.signOut()
+            setCurrent(nil)
+        }
     }
 
     // MARK: Sign up + verification

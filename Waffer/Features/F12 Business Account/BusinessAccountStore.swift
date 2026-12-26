@@ -11,9 +11,10 @@
 //  then the applicant sees its status. Demo seller: ummali@example.com / waffer123.
 //
 //  BE-1: with Firebase (`Backend.isLive`) applications are saved in applications/{id}
-//  and followed live, so staff on one phone see an application made on another. The
-//  applicant gets a Firebase account (users/{uid}, role seller) and signs in with it on
-//  Business sign in. In demo mode applications stay on this device.
+//  and followed live: staff follow all of them, an applicant only their own (the rules in
+//  BE-7 allow nothing else, because applications hold emails and mobiles). The applicant
+//  gets a Firebase account (users/{uid}, role seller) and signs in with it on Business
+//  sign in. In demo mode applications stay on this device.
 //
 
 import Foundation
@@ -224,7 +225,7 @@ final class BusinessAccountStore {
     enum BusinessError: LocalizedError, Equatable {
         case wrongCredentials, emailTaken, wrongCode, codeExpired
         // Firebase (BE-1)
-        case noApplication, network, weakPassword
+        case noApplication, network, weakPassword, tooManyRequests
 
         var errorDescription: String? {
             switch self {
@@ -235,21 +236,28 @@ final class BusinessAccountStore {
             case .noApplication: "There's no business application for this email. Apply from Create account › Business account."
             case .network: "Couldn't connect. Check your internet connection and try again."
             case .weakPassword: "Use at least 8 characters, including a number."
+            case .tooManyRequests: "Too many tries. Wait a few minutes and try again."
             }
         }
     }
 
     // MARK: Firebase (BE-1)
 
-    /// True once `startLiveSession()` has run with Firebase configured.
+    /// True once `followApplications` has run with Firebase configured.
     private(set) var isLive = false
 
-    /// Follows applications/{id} live for as long as the app runs. Called once from ContentView.
-    func startLiveSession() async {
-        guard Backend.isLive, !isLive else { return }
+    /// Goes up when Business sign in, sign-up or sign out changes the Firebase user, so
+    /// ContentView starts `followApplications` again for that user.
+    private(set) var sessionVersion = 0
+
+    /// Follows applications/{id} live until the calling task ends: all of them for staff, only
+    /// the signed-in applicant's own for everyone else. Started again by ContentView whenever
+    /// the account, the staff role or the business session changes.
+    func followApplications(asStaff: Bool) async {
+        guard Backend.isLive, let uid = try? await Backend.ensureSignedIn() else { return }
         isLive = true
-        await Backend.signInIfLive()
-        let query = Backend.collection(FirestorePath.applications)
+        var query: Query = Backend.collection(FirestorePath.applications)
+        if !asStaff { query = query.whereField("ownerUID", isEqualTo: uid) }
         for await records in Backend.listen(to: query, { snapshot in
             snapshot.documents.compactMap { document in
                 (try? document.data(as: ApplicationRecord.self)).map { (document.documentID, $0) }
@@ -277,11 +285,12 @@ final class BusinessAccountStore {
     /// Firebase errors in the applicant's words.
     private static func businessError(_ error: Error, fallback: BusinessError) -> BusinessError {
         if let known = error as? BusinessError { return known }
-        switch AccountBackend.accountError(error, fallback: .network) {
+        switch AccountBackend.accountError(error, fallback: .sessionEnded) {
         case .wrongCredentials: return .wrongCredentials
         case .emailTaken: return .emailTaken
         case .weakPassword: return .weakPassword
-        case .network: return fallback
+        case .network: return .network
+        case .tooManyRequests: return .tooManyRequests
         default: return fallback
         }
     }
@@ -345,10 +354,24 @@ final class BusinessAccountStore {
             } catch {
                 throw Self.businessError(error, fallback: .wrongCredentials)
             }
-            guard let application = applications.first(where: { $0.ownerUID == uid })
-                    ?? applications.first(where: { $0.email.lowercased() == normalised }) else {
+            // The list on this phone only has what this phone could read, so ask for the
+            // applicant's own application now that they're signed in.
+            let own = try? await Backend.collection(FirestorePath.applications)
+                .whereField("ownerUID", isEqualTo: uid).getDocuments(source: .server).documents
+                .compactMap { document -> (String, ApplicationRecord)? in
+                    (try? document.data(as: ApplicationRecord.self)).map { (document.documentID, $0) }
+                }
+            for (id, record) in own ?? [] {
+                guard let id = UUID(uuidString: id), let application = record.application(id: id) else { continue }
+                applications.removeAll { $0.id == id }
+                applications.append(application)
+            }
+            save()
+            sessionVersion += 1
+            guard let application = applications.first(where: { $0.ownerUID == uid }) else {
                 await AccountBackend.signOut()
-                throw BusinessError.noApplication
+                sessionVersion += 1
+                throw own == nil ? BusinessError.network : BusinessError.noApplication
             }
             if application.status == .approved {
                 setSellerSession(true)
@@ -367,7 +390,12 @@ final class BusinessAccountStore {
     func signOutApplicant() {
         setActive(nil)
         draft = BusinessDraft()
-        if isLive { Task { await AccountBackend.signOut() } }
+        if isLive {
+            Task {
+                await AccountBackend.signOut()
+                sessionVersion += 1
+            }
+        }
     }
 
     // MARK: Sign-up
@@ -408,6 +436,7 @@ final class BusinessAccountStore {
         }
         self.verificationCode = nil
         submit(now: now, ownerUID: ownerUID)
+        if ownerUID != nil { sessionVersion += 1 }
     }
 
     /// The applicant's Firebase account and its users/{uid} profile with the seller role.

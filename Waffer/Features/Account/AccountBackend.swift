@@ -13,8 +13,9 @@
 //  • users/{uid} holds the profile (UserRecord). Profile changes are saved field by field with
 //    updateData, so the rewards fields BE-5 writes are never replaced.
 //  • Staff are the accounts with a staff/{uid} document (added in the Firebase console).
-//  • After a log out the phone signs in anonymously again, so Firestore reads keep working
-//    and the next account starts as a different user.
+//  • A log out goes straight from the account to a new anonymous user, with no moment with
+//    nobody signed in, so Firestore keeps every live list open and the next account starts
+//    as a different user.
 //
 
 import Foundation
@@ -89,22 +90,23 @@ enum AccountBackend {
             Backend.log.error("Couldn't load the account: \(error.localizedDescription, privacy: .public)")
             return .offline(uid: user.uid)
         }
-        // A sign-up that never got past the code step: not a finished account.
-        await signOut()
+        // A sign-up that never got past the code step: removed, so its email can be used again.
+        await cancelUnfinishedAccount()
         return .signedOut
     }
 
-    /// Ends the Firebase session and goes back to an anonymous user for reading shared data.
+    /// Leaves the account by signing in anonymously: Firebase signs the account out as part of
+    /// that, so there's never a moment with nobody signed in and the shared live lists
+    /// (offers, reels…) keep working (#139). With no connection it signs out the usual way.
     static func signOut() async {
-        endSession()
-        await Backend.signInIfLive()
-    }
-
-    /// Ends the Firebase session straight away (no waiting), so anything that follows the
-    /// signed-in user restarts without the old account.
-    static func endSession() {
-        do { try Auth.auth().signOut() }
-        catch { Backend.log.error("Sign-out failed: \(error.localizedDescription, privacy: .public)") }
+        guard signedInUser != nil else { return }
+        do {
+            _ = try await Auth.auth().signInAnonymously()
+        } catch {
+            Backend.log.error("Anonymous sign-in failed: \(error.localizedDescription, privacy: .public)")
+            do { try Auth.auth().signOut() }
+            catch { Backend.log.error("Sign-out failed: \(error.localizedDescription, privacy: .public)") }
+        }
     }
 
     // MARK: Create account
@@ -135,12 +137,16 @@ enum AccountBackend {
         return try await account(from: record, user: user)
     }
 
-    /// A sign-up that was left on the code step: removes the unfinished Firebase account.
+    /// A sign-up that was left on the code step: removes the unfinished Firebase account. Only
+    /// when users/{uid} was read and isn't there: a failed read (no connection) never deletes.
     static func cancelUnfinishedAccount() async {
-        guard let user = signedInUser else { return }
-        if (try? await userDocument(user.uid).getDocument().exists) == true { return }
-        try? await user.delete()
-        await Backend.signInIfLive()
+        guard let user = signedInUser,
+              let snapshot = try? await userDocument(user.uid).getDocument(source: .server),
+              !snapshot.exists else { return }
+        let unfinished = user
+        await signOut()
+        do { try await unfinished.delete() }
+        catch { Backend.log.error("Couldn't remove an unfinished sign-up: \(error.localizedDescription, privacy: .public)") }
     }
 
     // MARK: Password
@@ -213,11 +219,15 @@ enum AccountBackend {
                 for document in documents { try await document.reference.delete() }
             }
             try await userDocument(user.uid).delete()
-            try await user.delete()
         } catch {
             throw accountError(error, fallback: .network)
         }
-        await Backend.signInIfLive()
+        // Switch to an anonymous user first (no moment with nobody signed in), then delete the
+        // account, which no longer has to be the signed-in one.
+        let deleted = user
+        await signOut()
+        do { try await deleted.delete() }
+        catch { Backend.log.error("Couldn't delete the Firebase user: \(error.localizedDescription, privacy: .public)") }
     }
 
     // MARK: Reading the profile
