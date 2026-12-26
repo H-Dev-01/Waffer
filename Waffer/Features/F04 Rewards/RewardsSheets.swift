@@ -31,6 +31,8 @@ struct VoucherCodeSheet: View {
                 }
                 // 2 QR code
                 PickupQRCode(text: voucher.code)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Voucher QR code")
                     .frame(width: 150, height: 150)
                     .padding(8)
                     .background(.white, in: .rect(cornerRadius: 12))   // stays white so the QR code scans
@@ -123,6 +125,10 @@ struct MembershipTiersSheet: View {
                     Text("\(rewards.lifetimePoints.formatted()) of \(MembershipTier.goldThreshold.formatted()) points earned for Gold")
                         .font(.caption).foregroundStyle(WafferTheme.muted)
                     CapProgressBar(progress: rewards.progressToGold)
+                        // The bar is shared with F10, which reads it as a campaign cap.
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Progress to Gold")
+                        .accessibilityValue("\(rewards.lifetimePoints.formatted()) of \(MembershipTier.goldThreshold.formatted()) points")
                 }
                 Text("Your tier is based on all the points you've earned, so spending points never lowers it. Earn points on every pickup order (10 per BD 1), daily check-ins and promo codes. Gold members earn 1.5× points.")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
@@ -176,6 +182,8 @@ struct MemberCodeSheet: View {
             Text("Show it at any home business to collect points on purchases made outside the app.")
                 .font(.subheadline).foregroundStyle(WafferTheme.muted).multilineTextAlignment(.center)
             PickupQRCode(text: "WAFFER-MEMBER-\(rewards.memberNumber)")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Member QR code")
                 .frame(width: 170, height: 170)
                 .padding(8)
                 .background(.white, in: .rect(cornerRadius: 12))   // stays white so the QR code scans
