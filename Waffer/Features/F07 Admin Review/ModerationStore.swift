@@ -25,9 +25,14 @@ enum ReportReason: String, CaseIterable, Identifiable, Hashable {
     case expired = "Offer has expired"
     case inappropriate = "Inappropriate content"
     case notHomeBusiness = "Not a real home business"
+    case rude = "Rude or bullying"
+    case spam = "Spam or advertising"
     case other = "Other"
 
     var id: Self { self }
+
+    static let forReels: [ReportReason] = [.misleading, .expired, .inappropriate, .notHomeBusiness, .other]
+    static let forComments: [ReportReason] = [.rude, .spam, .inappropriate, .other]
 
     /// Shorter label used in the admin queue.
     var shortTitle: String {
@@ -36,6 +41,8 @@ enum ReportReason: String, CaseIterable, Identifiable, Hashable {
         case .expired: "Offer has expired"
         case .inappropriate: "Inappropriate content"
         case .notHomeBusiness: "Not a home business"
+        case .rude: "Rude or bullying"
+        case .spam: "Spam"
         case .other: "Other"
         }
     }
@@ -45,6 +52,8 @@ enum ReportReason: String, CaseIterable, Identifiable, Hashable {
 nonisolated enum ReportTarget: Hashable {
     case reel(UUID)
     case offer(UUID)
+    /// One customer's comment on a reel.
+    case comment(UUID, reelID: UUID)
 }
 
 struct Report: Identifiable, Hashable {
@@ -58,9 +67,13 @@ enum ReportResolution: String, Hashable {
     case dismissed = "Dismissed"
     case warned = "Seller warned"
     case hidden = "Hidden"
+
+    /// What the admin reads. The raw values are saved in Firestore (reports/{id}.resolution),
+    /// so they stay as they are: nothing is sent to the seller, the warning is only recorded.
+    var title: String { self == .warned ? "Warning recorded" : rawValue }
 }
 
-/// All reports about one reel or offer, counted together (screen 7.4).
+/// All reports about one reel, offer or comment, counted together (screen 7.4).
 struct ReportCase: Identifiable, Hashable {
     let id: UUID
     let target: ReportTarget
@@ -73,8 +86,16 @@ struct ReportCase: Identifiable, Hashable {
 
     var isOpen: Bool { resolution == nil }
     var kindLabel: String {
-        if case .reel = target { return "Reel" }
-        return "Offer"
+        switch target {
+        case .reel: return "Reel"
+        case .offer: return "Offer"
+        case .comment: return "Comment"
+        }
+    }
+    /// A warning goes to the business, so it isn't offered for a customer's comment.
+    var canWarnBusiness: Bool {
+        if case .comment = target { return false }
+        return true
     }
 
     /// Reasons with counts, most reported first (screen 7.5, element 3).
@@ -136,20 +157,32 @@ final class ModerationStore {
 
     // MARK: Reports (filed by customers in F02)
 
-    func submitReport(reason: ReportReason, details: String, about reel: Reel) {
+    /// Reports a reel, or one comment on it when `comment` is given.
+    func submitReport(reason: ReportReason, details: String, about reel: Reel, comment: ReelComment? = nil) {
         let report = Report(reason: reason,
                             details: String(details.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)),
                             date: .now)
         if Backend.isLive {
-            Task { await saveReport(report, about: reel) }
+            Task { await saveReport(report, about: reel, comment: comment) }
             return
         }
-        if let index = cases.firstIndex(where: { $0.target == .reel(reel.id) && $0.isOpen }) {
+        let target: ReportTarget = comment.map { ReportTarget.comment($0.id, reelID: reel.id) } ?? .reel(reel.id)
+        if let index = cases.firstIndex(where: { $0.target == target && $0.isOpen }) {
             cases[index].reports.append(report)
         } else {
-            cases.append(ReportCase(id: UUID(), target: .reel(reel.id), title: reel.caption.components(separatedBy: ".").first ?? reel.caption,
-                                    business: reel.business, symbol: reel.symbol, reports: [report]))
+            cases.append(ReportCase(id: UUID(), target: target, title: Self.reportTitle(reel, comment),
+                                    business: reel.business, symbol: Self.reportSymbol(reel, comment), reports: [report]))
         }
+    }
+
+    /// What the admin sees: the start of the comment, or the first sentence of the reel's caption.
+    private static func reportTitle(_ reel: Reel, _ comment: ReelComment?) -> String {
+        if let comment { return "“\(comment.text.prefix(140))” – \(comment.author)" }
+        return reel.caption.components(separatedBy: ".").first ?? reel.caption
+    }
+
+    private static func reportSymbol(_ reel: Reel, _ comment: ReelComment?) -> String {
+        comment == nil ? reel.symbol : "bubble.left"
     }
 
     var openCases: [ReportCase] { cases.filter(\.isOpen).sorted { $0.reports.count > $1.reports.count } }
@@ -159,7 +192,7 @@ final class ModerationStore {
 
     func reportCase(id: UUID) -> ReportCase? { cases.first { $0.id == id } }
 
-    /// Dismiss, warn or hide (screen 7.5). Hiding is applied by the caller to the reel or offer.
+    /// Dismiss, warn or hide (screen 7.5). Hiding is applied by the caller to the reel, offer or comment.
     func resolve(caseID: UUID, with resolution: ReportResolution) {
         guard let index = cases.firstIndex(where: { $0.id == caseID }) else { return }
         cases[index].resolution = resolution
@@ -173,11 +206,45 @@ final class ModerationStore {
         }
         let verb = switch resolution {
         case .dismissed: "Dismissed report on"
-        case .warned: "Warned seller about"
+        case .warned: "Warning recorded for"
         case .hidden: "Hidden"
         }
         log(kind, title: "\(verb) \(item.kindLabel.lowercased()) after \(item.reports.count) report\(item.reports.count == 1 ? "" : "s")",
             business: item.business.name, symbol: item.symbol)
+    }
+
+    // MARK: Offer reports (filed by customers on the business page, F01)
+
+    func submitReport(reason: ReportReason, details: String, about offer: Offer) {
+        let report = Report(reason: reason,
+                            details: String(details.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)),
+                            date: .now)
+        if Backend.isLive {
+            Task { await saveReport(report, about: offer) }
+            return
+        }
+        if let index = cases.firstIndex(where: { $0.target == .offer(offer.id) && $0.isOpen }) {
+            cases[index].reports.append(report)
+        } else {
+            cases.append(ReportCase(id: UUID(), target: .offer(offer.id), title: offer.title,
+                                    business: offer.business, symbol: offer.symbol, reports: [report]))
+        }
+    }
+
+    private func saveReport(_ report: Report, about offer: Offer) async {
+        do {
+            let uid = try await Backend.ensureSignedIn()
+            let record = ReportRecord(targetType: .offer, targetID: offer.id.uuidString, title: offer.title,
+                                      businessID: offer.business.id.uuidString, symbol: offer.symbol,
+                                      reason: report.reason.rawValue, details: report.details,
+                                      reporterUID: uid, createdAt: report.date)
+            Backend.save("report") { batch in
+                try batch.setData(from: record, forDocument: Backend.collection(FirestorePath.reports)
+                    .document(report.id.uuidString))
+            }
+        } catch {
+            Backend.log.error("Report not sent: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     // MARK: Listing decisions (screen 7.3)
@@ -333,14 +400,17 @@ final class ModerationStore {
         }
     }
 
-    private func saveReport(_ report: Report, about reel: Reel) async {
+    private func saveReport(_ report: Report, about reel: Reel, comment: ReelComment?) async {
         do {
             let uid = try await Backend.ensureSignedIn()
-            let record = ReportRecord(targetType: .reel, targetID: reel.id.uuidString,
-                                      title: reel.caption.components(separatedBy: ".").first ?? reel.caption,
-                                      businessID: reel.business.id.uuidString, symbol: reel.symbol,
+            var record = ReportRecord(targetType: comment == nil ? .reel : .comment,
+                                      targetID: (comment?.id ?? reel.id).uuidString,
+                                      title: Self.reportTitle(reel, comment),
+                                      businessID: reel.business.id.uuidString,
+                                      symbol: Self.reportSymbol(reel, comment),
                                       reason: report.reason.rawValue, details: report.details,
                                       reporterUID: uid, createdAt: report.date)
+            if comment != nil { record.reelID = reel.id.uuidString }
             Backend.save("report") { batch in
                 try batch.setData(from: record, forDocument: Backend.collection(FirestorePath.reports)
                     .document(report.id.uuidString))
@@ -351,7 +421,7 @@ final class ModerationStore {
     }
 
     /// Closes every report in the case. A hidden offer also leaves the customers' app; a hidden
-    /// reel is saved by `ReelStore.setHidden`.
+    /// reel or comment is saved by `ReelStore`.
     private func saveResolution(of item: ReportCase) {
         guard let resolution = item.resolution, let resolvedAt = item.resolvedAt else { return }
         Backend.save("report decision") { batch in

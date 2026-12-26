@@ -12,23 +12,40 @@ import SwiftUI
 struct BusinessPageView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(AppRouter.self) private var router
+    @Environment(PickupSettingsStore.self) private var pickupSettings
     @Environment(\.dynamicTypeSize) private var typeSize
 
     let business: Business
-    /// The offer the customer tapped; if nil, the business's current offer is shown.
+    /// The offer the customer tapped; if nil, the offer ending soonest is selected.
     var preferredOffer: Offer?
 
-    @State private var showingCode = false
     @State private var selectedItem: MenuItem?
     @State private var codeOffer: Offer?
     @State private var pendingCodeOffer: Offer?   // shown once the item sheet has closed
-    /// The time the offer and the buttons are worked out for. Moved on when the shown offer
+    /// The offer picked on the page, when the business has more than one.
+    @State private var chosenOfferID: UUID?
+    /// The time the offers and the buttons are worked out for. Moved on when an offer
     /// ends, so an ended offer can't still be redeemed or ordered (#96).
     @State private var now = Date.now
 
+    /// Every live offer of this business: the tapped one first, then ending soonest.
+    private var offers: [Offer] {
+        var list = discovery.liveOffers(now: now)
+            .filter { $0.business.id == business.id }
+            .sorted { $0.endsAt < $1.endsAt }
+        guard let preferredOffer else { return list }
+        if let index = list.firstIndex(where: { $0.id == preferredOffer.id }) {
+            list.insert(list.remove(at: index), at: 0)
+        } else if !preferredOffer.isExpired(at: now),
+                  !discovery.offers.contains(where: { $0.id == preferredOffer.id }) {
+            list.insert(preferredOffer, at: 0)   // not in the catalogue, e.g. opened from elsewhere
+        }
+        return list
+    }
+
+    /// The offer the buttons at the bottom work on.
     private var offer: Offer? {
-        if let preferredOffer, !preferredOffer.isExpired(at: now) { return preferredOffer }
-        return discovery.currentOffer(for: business, now: now)
+        offers.first { $0.id == chosenOfferID } ?? offers.first
     }
 
     private var items: [MenuItem] { discovery.items.filter { $0.business.id == business.id } }
@@ -73,9 +90,9 @@ struct BusinessPageView: View {
             if !typeSize.isAccessibilitySize { actions }
         }
         .onAppear { now = .now }
-        .task(id: offer?.id) {
-            // Wake up when the shown offer ends, so the page moves on (#96).
-            guard let endsAt = offer?.endsAt else { return }
+        .task(id: offers.map(\.endsAt).min()) {
+            // Wake up when the next offer ends, so the page moves on (#96).
+            guard let endsAt = offers.map(\.endsAt).min() else { return }
             let wait = endsAt.timeIntervalSinceNow
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled else { return }
@@ -155,8 +172,10 @@ struct BusinessPageView: View {
                 }
             }
 
-            // 6 Offer box
-            offerBox
+            // 6 Offer boxes, one for each live offer
+            offerList
+
+            openingHours
 
             // Items made at home
             if !items.isEmpty {
@@ -190,43 +209,103 @@ struct BusinessPageView: View {
     }
 
     @ViewBuilder
-    private var offerBox: some View {
-        if let offer {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .top) {
-                        Text(offer.badge)
-                            .font(.caption.weight(.heavy))
-                            .foregroundStyle(WafferTheme.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(WafferTheme.red, in: .rect(cornerRadius: 6))
-                        Spacer()
-                        // F08: save this offer (Husain Jaafar)
-                        SaveOfferButton(offer: offer)
-                            .labelStyle(.iconOnly)
-                            .font(.title3)
-                            .foregroundStyle(WafferTheme.red)
-                    }
-                    Text(offer.title).font(.title3.weight(.bold)).foregroundStyle(WafferTheme.ink)
-                    if !offer.terms.isEmpty {
-                        Text(offer.terms).font(.subheadline).foregroundStyle(WafferTheme.muted)
-                    }
-                    Label(urgencyText(offer, now: context.date), systemImage: "clock")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(WafferTheme.red)
-                        .padding(.top, 2)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(WafferTheme.redSoft, in: .rect(cornerRadius: WafferTheme.cornerRadius))
-            }
-        } else {
+    private var offerList: some View {
+        let offers = offers
+        if offers.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("No offer right now").font(.headline)
                 Text("Tap the heart to follow \(business.name) and hear about the next one.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
+            .wafferCard()
+        } else {
+            if offers.count > 1 {
+                Text("\(offers.count) offers").font(.title3.weight(.bold)).padding(.top, 6)
+            }
+            ForEach(offers) { item in
+                VStack(alignment: .leading, spacing: 0) {
+                    offerBox(item, canChoose: offers.count > 1)
+                    ReportOfferButton(offer: item)
+                }
+            }
+        }
+    }
+
+    private func offerBox(_ offer: Offer, canChoose: Bool) -> some View {
+        let isChosen = offer.id == self.offer?.id
+        return TimelineView(.periodic(from: .now, by: 30)) { context in
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top) {
+                    Text(offer.badge)
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(WafferTheme.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(WafferTheme.red, in: .rect(cornerRadius: 6))
+                    Spacer()
+                    // F08: save this offer (Husain Jaafar)
+                    SaveOfferButton(offer: offer)
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .foregroundStyle(WafferTheme.red)
+                }
+                Text(offer.title).font(.title3.weight(.bold)).foregroundStyle(WafferTheme.ink)
+                if !offer.terms.isEmpty {
+                    Text(offer.terms).font(.subheadline).foregroundStyle(WafferTheme.muted)
+                }
+                Label(urgencyText(offer, now: context.date), systemImage: "clock")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(WafferTheme.red)
+                    .padding(.top, 2)
+                if canChoose {
+                    if isChosen {
+                        Label("Selected", systemImage: "checkmark.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(WafferTheme.ink)
+                            .accessibilityLabel("Selected for redeem and pickup")
+                    } else {
+                        Button("Choose this offer", systemImage: "circle") { chosenOfferID = offer.id }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(WafferTheme.ink)
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(WafferTheme.redSoft, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius)
+                .stroke(canChoose && isChosen ? WafferTheme.red : .clear, lineWidth: 2))
+        }
+    }
+
+    // MARK: Opening hours
+
+    /// The seller's hours (F09, screen 9.5): from Firestore once saved there, otherwise the
+    /// ones saved on this phone.
+    private var hours: [OpeningHours] {
+        discovery.openingHours[business.id] ?? pickupSettings.settings(for: business)?.hours ?? []
+    }
+
+    private var openingHours: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Opening hours").font(.title3.weight(.bold)).padding(.top, 6)
+            VStack(alignment: .leading, spacing: 8) {
+                if hours.isEmpty {
+                    Text("Opening hours not added yet").foregroundStyle(WafferTheme.muted)
+                } else {
+                    ForEach(hours) { day in
+                        // Stacked at the largest text sizes (#91).
+                        AdaptiveStack(spacing: 4) { isStacked in
+                            Text(day.title).fontWeight(.semibold)
+                            if !isStacked { Spacer() }
+                            Text(day.summary).foregroundStyle(WafferTheme.muted)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(WafferTheme.ink)
             .wafferCard()
         }
     }
@@ -318,4 +397,6 @@ private extension BusinessPageView {
     .environment(DiscoveryStore())
     .environment(AppRouter())
     .environment(SavedOffersStore())
+    .environment(PickupSettingsStore())
+    .environment(ModerationStore())
 }

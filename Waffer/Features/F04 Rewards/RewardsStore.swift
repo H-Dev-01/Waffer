@@ -206,8 +206,8 @@ final class RewardsStore {
     /// once the campaign's winners cap is reached.
     func play(_ campaign: RewardCampaign, now: Date = .now) -> GameOutcome? {
         guard campaign.status(at: now) == .live, playsLeft(in: campaign, now: now) > 0 else { return nil }
-        let used = playsLeft(in: campaign, now: now)
-        playsToday[campaign.id] = (now, campaign.playsPerUserPerDay - used + 1)
+        let left = playsLeft(in: campaign, now: now)
+        playsToday[campaign.id] = (now, campaign.playsPerUserPerDay - left + 1)
 
         guard campaign.issued < campaign.winnersCap else { return .tryAgain }
         // A prize is a share of the linked offer's price: with no price there's nothing to win.
