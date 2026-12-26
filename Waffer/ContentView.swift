@@ -130,6 +130,7 @@ extension View {
             case .playCampaign(let id): GameView(campaignID: id)
             case .voucherWallet: VoucherWalletView()
             // F11
+            case .basket: BasketView()
             case .checkout: CheckoutView()
             case .basketOrderPlaced(let id): BasketOrderPlacedView(orderID: id)
             // AUTH
