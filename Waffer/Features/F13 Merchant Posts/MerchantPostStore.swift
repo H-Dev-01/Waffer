@@ -14,10 +14,24 @@
 
 import Foundation
 import Observation
+import FirebaseFirestore
 
 @Observable
 final class MerchantPostStore {
     private(set) var posts: [MerchantPost]
+
+    // Live data (BE-6)
+
+    /// True once the seller side shows the posts and reels in Firestore instead of the samples.
+    private(set) var isLive = false
+    /// True until the first answer from Firestore.
+    private(set) var isLoading = false
+    @ObservationIgnored private var businessID: UUID?
+    /// nil until the first answer arrives.
+    @ObservationIgnored private var postRecords: [UUID: MerchantPostRecord]?
+    @ObservationIgnored private var reelRecords: [UUID: ReelRecord]?
+    /// The seller's offers as they were at the last change.
+    @ObservationIgnored private var sellerOffers: [MerchantOffer] = []
     let stats: MerchantPageStats
 
     /// The last deleted post, kept so the toast can undo it.
@@ -56,6 +70,7 @@ final class MerchantPostStore {
     }
 
     func status(of post: MerchantPost, reels: ReelStore, moderation: ModerationStore) -> MerchantPostStatus {
+        if post.isHiddenByAdmin { return .hiddenByAdmin }
         if let reel = reel(for: post, in: reels), isHiddenByAdmin(reel.id, moderation) { return .hiddenByAdmin }
         if post.isInReview { return .inReview }
         return post.isHiddenBySeller ? .hidden : .live
@@ -68,18 +83,23 @@ final class MerchantPostStore {
     // Likes, saves and comments customers add in Reels (F02) count on top of the post's own.
 
     func likes(of post: MerchantPost, reels: ReelStore) -> Int {
-        guard let reel = reel(for: post, in: reels) else { return post.likes }
+        guard !post.isLive, let reel = reel(for: post, in: reels) else { return post.likes }
         return post.likes + (reels.isLiked(reel) ? 1 : 0)
     }
 
     func saves(of post: MerchantPost, reels: ReelStore) -> Int {
-        guard let reel = reel(for: post, in: reels) else { return post.saves }
+        guard !post.isLive, let reel = reel(for: post, in: reels) else { return post.saves }
         return post.saves + (reels.isSaved(reel) ? 1 : 0)
     }
 
     /// Newest first.
     func comments(on post: MerchantPost, reels: ReelStore) -> [ReelComment] {
         (post.comments + (reel(for: post, in: reels)?.comments ?? [])).sorted { $0.date > $1.date }
+    }
+
+    /// Live, the reel's own count until its comments have loaded.
+    func commentCount(on post: MerchantPost, reels: ReelStore) -> Int {
+        max(comments(on: post, reels: reels).count, post.liveCommentCount ?? 0)
     }
 
     func newCommentCount(on post: MerchantPost, reels: ReelStore) -> Int {
@@ -91,6 +111,7 @@ final class MerchantPostStore {
     func markCommentsRead(postID: UUID) {
         guard let index = posts.firstIndex(where: { $0.id == postID }) else { return }
         posts[index].commentsReadAt = .now
+        saveLive("read comments", posts[index]) { ["commentsReadAt": Timestamp(date: $0.commentsReadAt)] }
     }
 
     @discardableResult
@@ -98,6 +119,8 @@ final class MerchantPostStore {
         guard MerchantPost.captionError(caption) == nil,
               let index = posts.firstIndex(where: { $0.id == postID }) else { return false }
         posts[index].caption = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Customers read the caption on the reel, so it changes there too.
+        saveLive("caption", posts[index], reel: { ["caption": $0.caption] }) { ["caption": $0.caption] }
         return true
     }
 
@@ -109,6 +132,10 @@ final class MerchantPostStore {
         let status = status(of: posts[index], reels: reels, moderation: moderation)
         guard status == .live || status == .hidden else { return false }
         posts[index].isHiddenBySeller = hidden
+        if isLive {
+            saveLive("hidden post", posts[index], reel: { ["isHidden": $0.isHiddenBySeller] }) { ["isHidden": $0.isHiddenBySeller] }
+            return true
+        }
         if let reel = reel(for: posts[index], in: reels) { reels.setHidden(hidden, reelID: reel.id) }
         return true
     }
@@ -119,6 +146,17 @@ final class MerchantPostStore {
         guard let index = posts.firstIndex(where: { $0.id == postID }) else { return }
         let post = posts.remove(at: index)
         var media: OfferMedia?
+        if isLive {
+            // Marked as deleted and hidden from every customer in one save. The reel itself stays
+            // hidden, because only staff may publish one again (BE-7), so Undo can bring it back.
+            saveLive("deleted post", post, reel: { _ in ["isHidden": true] }) { _ in ["isDeleted": true] }
+            if post.isInReview, let offerID = post.offerID {
+                media = offers.offer(id: offerID)?.media
+                offers.updateMedia(nil, for: offerID)
+            }
+            lastDeleted = DeletedPost(post: post, index: index, offerMedia: media)
+            return
+        }
         if let reel = reel(for: post, in: reels) { reels.setHidden(true, reelID: reel.id) }
         if post.isFromOffer, let offerID = post.offerID {
             deletedOfferPosts[offerID] = post
@@ -139,6 +177,12 @@ final class MerchantPostStore {
             deletedOfferPosts[offerID] = nil
             if let media = deleted.offerMedia { offers.updateMedia(media, for: offerID) }
         }
+        if isLive {
+            // A reel that an admin had hidden stays hidden.
+            saveLive("restored post", deleted.post,
+                     reel: { ["isHidden": $0.isHiddenBySeller || $0.isHiddenByAdmin] }) { _ in ["isDeleted": false] }
+            return
+        }
         updateReel(of: deleted.post, reels: reels, moderation: moderation)
     }
 
@@ -158,6 +202,11 @@ final class MerchantPostStore {
     /// WafferApp calls it after every change to the offers, so a reel leaves the feed as soon
     /// as its offer goes back to review, even if the seller doesn't open Posts.
     func sync(with offers: MerchantOfferStore, reels: ReelStore, moderation: ModerationStore, now: Date = .now) {
+        if offers.isLive {
+            sellerOffers = offers.offers
+            rebuildPosts()
+            return
+        }
         for offer in offers.offers {
             let index = posts.firstIndex { $0.isFromOffer && $0.offerID == offer.id }
             switch offer.status(at: now) {
@@ -191,6 +240,81 @@ final class MerchantPostStore {
                 if let index { posts.remove(at: index) }
             case .expired:
                 continue
+            }
+        }
+    }
+
+    // MARK: Live data (BE-6)
+
+    /// Follows one business's posts and reels while the seller side is open.
+    func follow(businessID: UUID) async {
+        guard Backend.isLive, (try? await Backend.ensureSignedIn()) != nil else { return }
+        if !isLive || self.businessID != businessID {
+            isLive = true
+            isLoading = true
+            self.businessID = businessID
+            postRecords = nil
+            reelRecords = nil
+            posts = []
+            lastDeleted = nil
+        }
+        async let posts: Void = followPosts(of: businessID)
+        async let reels: Void = followReels(of: businessID)
+        _ = await (posts, reels)
+    }
+
+    private func followPosts(of businessID: UUID) async {
+        let query = Backend.collection(FirestorePath.posts).whereField("businessID", isEqualTo: businessID.uuidString)
+        for await records in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document -> (UUID, MerchantPostRecord)? in
+                guard let id = UUID(uuidString: document.documentID),
+                      let record = try? document.data(as: MerchantPostRecord.self) else { return nil }
+                return (id, record)
+            }
+        }) {
+            guard self.businessID == businessID else { return }
+            postRecords = Dictionary(records, uniquingKeysWith: { first, _ in first })
+            rebuildPosts()
+        }
+    }
+
+    private func followReels(of businessID: UUID) async {
+        let query = Backend.collection(FirestorePath.reels).whereField("businessID", isEqualTo: businessID.uuidString)
+        for await records in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document -> (UUID, ReelRecord)? in
+                guard let id = UUID(uuidString: document.documentID),
+                      let record = try? document.data(as: ReelRecord.self) else { return nil }
+                return (id, record)
+            }
+        }) {
+            guard self.businessID == businessID else { return }
+            reelRecords = Dictionary(records, uniquingKeysWith: { first, _ in first })
+            rebuildPosts()
+        }
+    }
+
+    private func rebuildPosts() {
+        guard isLive, let postRecords, let reelRecords else { return }
+        isLoading = false
+        posts = MerchantPostBuilder.posts(records: postRecords, reels: reelRecords, offers: sellerOffers)
+    }
+
+    /// Saves fields of a post and, when it is already shown to customers, of its reel: both or
+    /// neither. Does nothing in demo mode.
+    private func saveLive(_ what: String, _ post: MerchantPost,
+                          reel reelFields: ((MerchantPost) -> [String: Any])? = nil,
+                          fields: (MerchantPost) -> [String: Any]) {
+        guard isLive, let businessID else { return }
+        // A reel from before BE-6 gets its post document here, so the owner is always written.
+        var postFields = fields(post)
+        postFields["businessID"] = businessID.uuidString
+        if let offerID = post.offerID { postFields["offerID"] = offerID.uuidString }
+        Backend.save(what) { batch in
+            batch.setData(postFields, forDocument: Backend.collection(FirestorePath.posts).document(post.id.uuidString),
+                          merge: true)
+            if let reelFields, let reelID = post.reelID {
+                batch.updateData(reelFields(post),
+                                 forDocument: Backend.collection(FirestorePath.reels).document(reelID.uuidString))
             }
         }
     }

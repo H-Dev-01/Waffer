@@ -32,8 +32,11 @@ struct OfferMedia: Hashable {
     var kind: Kind
     /// JPEG data of the photo, or a frame from the video used as its thumbnail.
     var previewImageData: Data?
+    /// The video: a file on this phone, or its link on Cloudinary once it was sent (BE-6).
     var videoURL: URL?
     var duration: TimeInterval?
+    /// The photo, or a video's first frame, on Cloudinary (BE-6).
+    var photoURL: URL?
 
     var durationText: String? {
         guard let duration else { return nil }
@@ -43,7 +46,7 @@ struct OfferMedia: Hashable {
 }
 
 struct MerchantOffer: Identifiable, Hashable {
-    let id: UUID
+    private(set) var id: UUID
     var title: String = ""
     var category: BusinessCategory = .homeFood
     var originalPrice: Double?
@@ -61,7 +64,17 @@ struct MerchantOffer: Identifiable, Hashable {
     var views = 0
     var orders = 0
 
+    /// True while a change to this offer waits for review or was rejected, and customers still
+    /// see the approved version (BE-6). Never set in demo mode.
+    var hasLiveVersion = false
+
     init(id: UUID = UUID()) { self.id = id }
+
+    func withID(_ id: UUID) -> MerchantOffer {
+        var copy = self
+        copy.id = id
+        return copy
+    }
 
     func status(at now: Date = .now) -> MerchantOfferStatus {
         if (storedStatus == .live || storedStatus == .pending), endOfEndDate <= now { return .expired }

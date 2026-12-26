@@ -139,6 +139,8 @@ struct PendingListing: Identifiable, Hashable {
     let isFromMerchantStore: Bool
     /// The offer's photo on Cloudinary (BE-3), when it has one.
     var photoURL: URL?
+    /// Set when this is a change to an offer that is already live (BE-6).
+    var replacesOfferID: UUID?
 }
 
 @Observable
@@ -146,7 +148,8 @@ final class ModerationStore {
     private(set) var cases: [ReportCase]
     private(set) var actions: [AdminAction]
     /// Listings from other sellers: pending offers in Firestore, or samples in demo mode.
-    /// The signed-in seller's offers come from MerchantOfferStore (until BE-6).
+    /// In demo mode the signed-in seller's offers come from MerchantOfferStore; live, all
+    /// sellers' offers are here (BE-6).
     private(set) var otherSellerListings: [PendingListing]
 
     init(sample: Bool = true) {
@@ -252,14 +255,19 @@ final class ModerationStore {
     /// Approves a listing: the offer goes Live on Home and, with its photo or video, in Reels.
     func approve(_ listing: PendingListing, merchantOffers: MerchantOfferStore,
                  discovery: DiscoveryStore, reels: ReelStore) {
+        // A change is published as the offer it belongs to, so customers never see both.
+        let offer = listing.replacesOfferID.map { listing.offer.withID($0) } ?? listing.offer
+        let previous = discovery.offers.first { $0.id == offer.id }
         if listing.isFromMerchantStore {
             merchantOffers.approve(id: listing.id, publishTo: discovery)
         } else {
-            discovery.publish(listing.offer.customerOffer(business: listing.business))
+            discovery.publish(offer.customerOffer(business: listing.business, replacing: previous))
             removeOtherSellerListing(id: listing.id)
         }
         if isLive { saveApproval(of: listing) }
-        reels.publishReel(for: listing.offer, business: listing.business, photoURL: listing.photoURL)
+        if !isLive || !reels.updateReel(for: offer, business: listing.business, previous: previous) {
+            reels.publishReel(for: offer, business: listing.business, photoURL: listing.photoURL)
+        }
         log(.approved, title: "Approved · \(listing.offer.title)",
             business: listing.business.name, symbol: listing.offer.category.symbol)
     }
@@ -302,7 +310,7 @@ final class ModerationStore {
     @ObservationIgnored private var businesses: [UUID: Business] = [:]
     /// nil until the first answer arrives.
     @ObservationIgnored private var reportRecords: [(id: UUID, record: ReportRecord)]?
-    @ObservationIgnored private var offerRecords: [(id: UUID, record: OfferRecord)]?
+    @ObservationIgnored private var offerDocuments: [SellerOfferDocument]?
 
     private static func offerDocument(_ id: UUID) -> DocumentReference {
         Backend.collection(FirestorePath.offers).document(id.uuidString)
@@ -358,13 +366,9 @@ final class ModerationStore {
         let query = Backend.collection(FirestorePath.offers)
             .whereField("status", isEqualTo: OfferRecord.Status.pending.rawValue)
         for await records in Backend.listen(to: query, { snapshot in
-            snapshot.documents.compactMap { document -> (id: UUID, record: OfferRecord)? in
-                guard let id = UUID(uuidString: document.documentID),
-                      let record = try? document.data(as: OfferRecord.self) else { return nil }
-                return (id: id, record: record)
-            }
+            snapshot.documents.compactMap { SellerOfferDocument($0) }
         }) {
-            offerRecords = records
+            offerDocuments = records
             rebuildListings()
         }
     }
@@ -376,27 +380,15 @@ final class ModerationStore {
 
     /// Offers that ended while waiting are left out, like the seller's own expired offers.
     private func rebuildListings() {
-        guard let offerRecords, !businesses.isEmpty else { return }
-        otherSellerListings = offerRecords.compactMap { entry in
-            guard entry.record.endsAt > .now,
-                  let businessID = UUID(uuidString: entry.record.businessID),
-                  let business = businesses[businessID],
-                  let offer = entry.record.offer(id: entry.id.uuidString, business: business) else { return nil }
-            var listing = MerchantOffer(id: entry.id)
-            listing.title = offer.title
-            listing.category = business.category
-            listing.originalPrice = offer.originalPrice
-            listing.offerPrice = offer.offerPrice
-            listing.startDate = entry.record.createdAt
-            // `endsAt` is midnight after the last day, so a moment before it is still that day.
-            listing.endDate = entry.record.endsAt.addingTimeInterval(-1)
-            listing.terms = offer.terms
-            listing.pickupAvailable = offer.pickupAvailable
-            listing.storedStatus = .pending
-            listing.submittedAt = entry.record.createdAt
-            let photoURL = entry.record.photoURL.flatMap { URL(string: $0) }
-            if photoURL != nil { listing.media = OfferMedia(kind: .photo) }
-            return PendingListing(offer: listing, business: business, isFromMerchantStore: false, photoURL: photoURL)
+        guard let offerDocuments, !businesses.isEmpty else { return }
+        otherSellerListings = offerDocuments.compactMap { document in
+            guard document.offer.endsAt > .now,
+                  let businessID = UUID(uuidString: document.offer.businessID),
+                  let business = businesses[businessID] else { return nil }
+            // The seller's own dates, category and video too (BE-6).
+            let listing = document.merchantOffer(business: business)
+            return PendingListing(offer: listing, business: business, isFromMerchantStore: false,
+                                  photoURL: listing.media?.photoURL, replacesOfferID: document.replacesOfferID)
         }
     }
 
@@ -438,15 +430,16 @@ final class ModerationStore {
         }
     }
 
-    /// Approved: every customer sees the offer. The signed-in seller's offer is only on this
-    /// phone until BE-6, so the whole offer is saved, not just its status.
+    /// Approved: every customer sees the offer. A change to a live offer is copied onto it, and
+    /// the document that waited for review is deleted (BE-6).
     private func saveApproval(of listing: PendingListing) {
         Backend.save("approved offer") { batch in
             let document = Self.offerDocument(listing.id)
-            if listing.isFromMerchantStore {
-                let record = OfferRecord(listing.offer.customerOffer(business: listing.business),
-                                         createdAt: listing.offer.submittedAt ?? .now)
-                try batch.setData(from: record, forDocument: document, merge: true)
+            if let original = listing.replacesOfferID,
+               let change = offerDocuments?.first(where: { $0.id == listing.id }) {
+                batch.updateData(change.approvedChange, forDocument: Self.offerDocument(original))
+                batch.deleteDocument(document)
+                return
             }
             batch.updateData(["status": OfferRecord.Status.approved.rawValue,
                               "rejectionReason": FieldValue.delete()], forDocument: document)
@@ -456,7 +449,7 @@ final class ModerationStore {
     /// Rejected: the seller reads `rejectionReason` from the offer (BE-6). An offer that was
     /// never in Firestore has nothing to update.
     private func saveRejection(of listing: PendingListing, reason: String) {
-        guard offerRecords?.contains(where: { $0.id == listing.id }) == true else { return }
+        guard offerDocuments?.contains(where: { $0.id == listing.id }) == true else { return }
         Backend.save("rejected offer") { batch in
             batch.updateData(["status": OfferRecord.Status.rejected.rawValue, "rejectionReason": reason],
                              forDocument: Self.offerDocument(listing.id))

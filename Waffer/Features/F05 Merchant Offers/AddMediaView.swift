@@ -95,7 +95,10 @@ struct AddMediaView: View {
     @State private var isLoading = false
     @State private var mediaError: MediaError?
     @State private var player: AVPlayer?
+    @State private var sendError: OfferSendError?
 
+    /// Set while the photo or video is being uploaded and sent (BE-6).
+    private var upload: OfferUpload? { store.uploads[offerID] }
     private var offer: MerchantOffer? { store.editableOffer(id: offerID) }
 
     var body: some View {
@@ -114,6 +117,7 @@ struct AddMediaView: View {
                         .background(WafferTheme.card, in: .rect(cornerRadius: 14))
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
                 }
+                .disabled(upload != nil)
 
                 // 3 Reel preview (9:16)
                 reelPreview
@@ -125,10 +129,10 @@ struct AddMediaView: View {
                     .multilineTextAlignment(.center)
 
                 // 5 Upload error
-                if let mediaError {
+                if let message = mediaError?.errorDescription ?? sendError?.errorDescription {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.circle")
-                        Text(mediaError.errorDescription ?? "")
+                        Text(message)
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(WafferTheme.red)
@@ -138,9 +142,21 @@ struct AddMediaView: View {
                 }
 
                 // 6 Submit for review
-                Button("Submit for review", action: submit)
+                if let upload {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ProgressView(value: upload.fraction).tint(WafferTheme.red)
+                        Text(upload.text).font(.subheadline.weight(.semibold))
+                        Text("Keep Waffer open until it's sent.").font(.caption).foregroundStyle(WafferTheme.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .wafferCard()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(upload.text)
+                    .accessibilityAddTraits(.updatesFrequently)
+                }
+                Button(sendError == nil ? "Submit for review" : "Try again", action: submit)
                     .buttonStyle(.wafferPrimary)
-                    .disabled(offer?.media == nil || isLoading)
+                    .disabled(offer?.media == nil || isLoading || upload != nil)
                 if offer?.media == nil {
                     Text("Add a photo or video to submit.").font(.caption).foregroundStyle(WafferTheme.muted)
                         .multilineTextAlignment(.center)
@@ -152,6 +168,10 @@ struct AddMediaView: View {
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
             Task { await load(item) }
+        }
+        .animation(.default, value: upload)
+        .onChange(of: upload) { _, upload in
+            if let upload { AccessibilityNotification.Announcement(upload.text).post() }
         }
         .onAppear(perform: preparePlayer)
         .onDisappear { player?.pause() }
@@ -173,6 +193,8 @@ struct AddMediaView: View {
                         .clipShape(.rect(cornerRadius: 18))
                 } else if let offer {
                     ArtworkView(symbol: offer.category.symbol, cornerRadius: 18)
+                        .overlay { if let url = media.photoURL { RemotePhoto(url: url, width: 1080) } }
+                        .clipShape(.rect(cornerRadius: 18))
                 }
                 Text(media.kind == .video ? "Reel preview · \(media.durationText ?? "")" : "Reel preview · Photo")
                     .font(.caption.weight(.semibold))
@@ -210,6 +232,7 @@ struct AddMediaView: View {
     private func load(_ item: PhotosPickerItem) async {
         isLoading = true
         mediaError = nil
+        sendError = nil
         defer { isLoading = false }
         do {
             let media = try await MediaLoader.load(item)
@@ -232,10 +255,20 @@ struct AddMediaView: View {
     }
 
     private func submit() {
-        guard store.submit(id: offerID) else { return }
         player?.pause()
-        // Replace the form and media steps with the success screen.
-        router.reset(to: [.offerSubmitted(offerID)])
+        sendError = nil
+        Task {
+            do {
+                try await store.send(id: offerID)
+                // Replace the form and media steps with the success screen, unless the seller has
+                // gone somewhere else while the video uploaded.
+                if router.path.last == .offerMedia(offerID) { router.reset(to: [.offerSubmitted(offerID)]) }
+            } catch {
+                let problem = OfferSendError(error)
+                sendError = problem
+                AccessibilityNotification.Announcement(problem.errorDescription ?? "").post()
+            }
+        }
     }
 }
 

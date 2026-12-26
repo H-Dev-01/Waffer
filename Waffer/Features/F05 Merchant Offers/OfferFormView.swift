@@ -202,7 +202,8 @@ struct OfferFormView: View {
         case .rejected:
             banner(icon: "exclamationmark.circle", tint: WafferTheme.red, background: WafferTheme.redSoft,
                    title: "Rejected by the Waffer team",
-                   message: "Reason: \(store.offer(id: draft.id)?.rejectionReason ?? "See the admin's note.") Fix it and submit again.")
+                   message: "Reason: \(store.offer(id: draft.id)?.rejectionReason ?? "See the admin's note.") Fix it and submit again."
+                       + (store.offer(id: draft.id)?.hasLiveVersion == true ? " Customers still see the approved version." : ""))
         case .live:
             banner(icon: "info.circle", tint: WafferTheme.green, background: WafferTheme.greenSoft,
                    title: isScheduled ? "Approved, not started yet" : "This offer is live",

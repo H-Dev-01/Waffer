@@ -52,10 +52,13 @@ struct MerchantPost: Identifiable, Hashable {
     var postedAt: Date
     var isInReview = false
     var isHiddenBySeller = false
+    /// Live posts (BE-6): the customers' reel was hidden after reports (F07).
+    var isHiddenByAdmin = false
 
     // Picture: a sample photo from the asset catalogue, or the seller's own upload (F05).
     var imageName: String?
     var imageData: Data?
+    var photoURL: URL?                 // the same picture on Cloudinary (BE-6)
     var symbol = "fork.knife"          // artwork when there is no picture
     var videoURL: URL?
     var duration: TimeInterval?
@@ -79,8 +82,14 @@ struct MerchantPost: Identifiable, Hashable {
     var topShareChannel: String?       // "Mostly WhatsApp"
     var offerOpens = 0
     var comments: [ReelComment] = []
+    /// Set for posts from Firestore (BE-6), whose comments load when the insights open.
+    var liveCommentCount: Int?
     /// Comments after this moment count as new.
     var commentsReadAt: Date = .distantPast
+
+    /// True for posts from Firestore: likes, saves and comments are real, and views and shares
+    /// aren't counted there, so the screens leave them out.
+    var isLive: Bool { liveCommentCount != nil }
 
     /// "0:42"
     var durationText: String? {

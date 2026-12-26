@@ -238,7 +238,7 @@ final class ReelStore {
         // The offer's id is also the reel's id, so approving twice can't make two reels.
         let reel = Reel(id: offer.id, business: business, offerID: offer.id,
                         offerChip: "\(offer.badge.capitalized) · \(business.name)",
-                        caption: offer.terms.isEmpty ? offer.title : "\(offer.title). \(offer.terms)",
+                        caption: Self.caption(title: offer.title, terms: offer.terms),
                         symbol: offer.category.symbol, videoURL: media.videoURL,
                         imageData: media.previewImageData, photoURL: photoURL,
                         likes: 0, comments: [], postedAt: .now)
@@ -247,6 +247,41 @@ final class ReelStore {
         } else {
             reels.append(reel)
         }
+    }
+
+    /// An approved change to an offer that already has a reel (BE-6): the reel gets the new photo
+    /// or video and offer text, and keeps its likes and comments. A new picture is shown again even if
+    /// the old one was hidden, because staff have just approved it. The caption only changes when it
+    /// is still the one made from the offer (`previous`), so a caption the seller wrote is kept.
+    /// Returns false when the offer has no live reel, so a new one is published instead.
+    func updateReel(for offer: MerchantOffer, business: Business, previous: Offer?) -> Bool {
+        guard let reel = reels.first(where: { $0.offerID == offer.id && $0.isLive }) else { return false }
+        var fields: [String: Any] = ["offerChip": "\(offer.badge.capitalized) · \(business.name)"]
+        if let previous, reel.caption == Self.caption(title: previous.title, terms: previous.terms) {
+            fields["caption"] = Self.caption(title: offer.title, terms: offer.terms)
+        }
+        var hasNewMedia = false
+        if let links = offer.media?.links, links.photoURL != reel.photoURL || links.videoURL != reel.videoURL {
+            fields["photoURL"] = links.photoURL?.absoluteString ?? FieldValue.delete()
+            fields["videoURL"] = links.videoURL?.absoluteString ?? FieldValue.delete()
+            fields["isHidden"] = false
+            fields["hiddenByStaff"] = FieldValue.delete()   // BE-7
+            hasNewMedia = true
+        }
+        Backend.save("changed reel") { batch in
+            batch.updateData(fields, forDocument: Self.document(reel.id))
+            if hasNewMedia {
+                // The seller's post (F13) is on their page again too, if it was hidden or deleted.
+                batch.setData(["businessID": business.id.uuidString, "offerID": offer.id.uuidString,
+                               "isHidden": false, "isDeleted": false],
+                              forDocument: Backend.collection(FirestorePath.posts).document(offer.id.uuidString), merge: true)
+            }
+        }
+        return true
+    }
+
+    private static func caption(title: String, terms: String) -> String {
+        terms.isEmpty ? title : "\(title). \(terms)"
     }
 
     // MARK: Live data (BE-3)

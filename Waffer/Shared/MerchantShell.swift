@@ -71,6 +71,9 @@ final class MerchantRouter {
 
 struct MerchantRootView: View {
     @Environment(MerchantRouter.self) private var router
+    @Environment(MerchantOfferStore.self) private var offers
+    @Environment(MerchantPostStore.self) private var posts
+    @Environment(CampaignStore.self) private var campaigns
 
     var body: some View {
         @Bindable var router = router
@@ -102,6 +105,10 @@ struct MerchantRootView: View {
             if showsTabBar { MerchantTabBar(selection: $router.selectedTab) }
         }
         .animation(.default, value: showsTabBar)
+        // BE-6: the seller's offers, posts and campaigns, live from Firestore while this side is open.
+        .task { await offers.follow() }
+        .task(id: offers.business.id) { await posts.follow(businessID: offers.business.id) }
+        .onChange(of: offers.business, initial: true) { campaigns.sellerBusiness = offers.business }
     }
 
     /// Visible on the four tab roots and on "Sent for review"; hidden on forms and detail screens.
