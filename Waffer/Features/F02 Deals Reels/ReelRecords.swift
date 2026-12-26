@@ -76,10 +76,13 @@ nonisolated struct ReelCommentRecord: Codable, Sendable {
     var authorUID: String
     var text: String
     var createdAt: Date
+    /// Set by an admin after a report (F07); missing on every other comment.
+    var isHidden: Bool?
 
+    /// nil for a hidden comment, so customers never see it.
     func comment(id documentID: String) -> ReelComment? {
-        guard let id = UUID(uuidString: documentID) else { return nil }
-        return ReelComment(id: id, author: author, text: text, date: createdAt)
+        guard isHidden != true, let id = UUID(uuidString: documentID) else { return nil }
+        return ReelComment(id: id, author: author, text: text, date: createdAt, authorUID: authorUID)
     }
 }
 

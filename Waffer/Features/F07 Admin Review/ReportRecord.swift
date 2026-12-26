@@ -10,10 +10,10 @@
 import Foundation
 
 nonisolated struct ReportRecord: Codable, Sendable {
-    nonisolated enum TargetType: String, Codable, Sendable { case reel, offer }
+    nonisolated enum TargetType: String, Codable, Sendable { case reel, offer, comment }
 
     var targetType: TargetType
-    /// reels/{id} or offers/{id}
+    /// reels/{id}, offers/{id} or reels/{reelID}/comments/{id}
     var targetID: String
     var title: String
     /// businesses/{id}
@@ -28,6 +28,8 @@ nonisolated struct ReportRecord: Codable, Sendable {
     /// ReportResolution raw value; nil while the report is open.
     var resolution: String?
     var resolvedAt: Date?
+    /// The comment's reel; nil for reports about a reel or an offer.
+    var reelID: String?
 }
 
 /// The app models are main-actor types, so converting to them happens on the main actor.
@@ -35,10 +37,14 @@ nonisolated struct ReportRecord: Codable, Sendable {
 extension ReportRecord {
     var target: ReportTarget? {
         guard let id = UUID(uuidString: targetID) else { return nil }
-        return targetType == .reel ? .reel(id) : .offer(id)
+        switch targetType {
+        case .reel: return .reel(id)
+        case .offer: return .offer(id)
+        case .comment: return reelID.flatMap(UUID.init(uuidString:)).map { ReportTarget.comment(id, reelID: $0) }
+        }
     }
 
-    /// Groups reports about the same reel or offer. Reports that were resolved together stay
+    /// Groups reports about the same reel, offer or comment. Reports that were resolved together stay
     /// together, and a report that arrives after a decision opens a new case.
     static func cases(from entries: [(id: UUID, record: ReportRecord)], businesses: [UUID: Business]) -> [ReportCase] {
         struct Key: Hashable { let target: ReportTarget; let resolvedAt: Date? }

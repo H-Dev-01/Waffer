@@ -36,6 +36,10 @@ enum PlaceOrderError: LocalizedError, Equatable {
     case emptyBasket
     /// A delivery order (F11) without an address.
     case deliveryAddressMissing
+    /// More than the offer has left ("Only 6 left"); 0 means it sold out (Ali's note on #108).
+    case notEnoughLeft(Int)
+    /// The business stopped taking orders (pickup or delivery) while the customer was checking out.
+    case notTakingOrders
 
     var errorDescription: String? {
         switch self {
@@ -47,6 +51,8 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .voucherNotApplicable: "Voucher can't be used"
         case .emptyBasket: "Your basket is empty"
         case .deliveryAddressMissing: "Add a delivery address"
+        case .notEnoughLeft(let left): left == 0 ? "Sold out" : "Only \(left) left"
+        case .notTakingOrders: "Not taking orders"
         }
     }
 
@@ -60,6 +66,10 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .voucherNotApplicable(let issue): "\(issue.message) Remove it or choose another one."
         case .emptyBasket: "Add at least one item before checking out."
         case .deliveryAddressMissing: "Enter the address the order should be delivered to."
+        case .notEnoughLeft(let left):
+            left == 0 ? "This offer has sold out, so it can't be ordered any more."
+                      : "Only \(left) of this offer \(left == 1 ? "is" : "are") left. Lower the quantity to order."
+        case .notTakingOrders: "This business isn't taking orders right now. Please try again later."
         }
     }
 }
@@ -110,8 +120,19 @@ final class OrderStore {
             .sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
     }
 
-    func slots(for business: Business, now: Date = .now) -> [PickupSlot] {
-        if let schedule = pickupSchedule?(business, now) {
+    /// With `noticeDays` (an "Order a day ahead" offer) the times start that many days later.
+    func slots(for business: Business, now: Date = .now, noticeDays: Int = 0) -> [PickupSlot] {
+        let calendar = Calendar.current
+        let later = calendar.date(byAdding: .day, value: noticeDays, to: now) ?? now
+        if var schedule = pickupSchedule?(business, now) {
+            if noticeDays > 0 {
+                // The first open day after the notice, listed from its start.
+                let firstDay = calendar.startOfDay(for: later)
+                schedule.times = (0..<7).lazy
+                    .compactMap { calendar.date(byAdding: .day, value: $0, to: firstDay) }
+                    .compactMap { self.pickupSchedule?(business, $0)?.times }
+                    .first { !$0.isEmpty } ?? []
+            }
             // The seller's own times: a slot is full once it has as many orders as the seller
             // allows. Collected orders still count; only rejected or cancelled ones free a place.
             return schedule.times.map { time in
@@ -120,9 +141,11 @@ final class OrderStore {
                 return PickupSlot(time: time, isFull: isFull)
             }
         }
-        return Self.upcomingSlotTimes(now: now).enumerated().map { index, time in
+        return Self.upcomingSlotTimes(now: later).enumerated().map { index, time in
             // The 4th slot is full in the demo, to show the "Time slot unavailable" state (screen 3.2).
-            let isFull = index == 3 || fullSlots[business.id]?.contains(time) == true
+            // The 4th demo slot shows the "Time slot unavailable" state, in demo mode only:
+            // with Firebase, a time is full only when its real bookings say so (Ali's note on #108).
+            let isFull = (index == 3 && !Backend.isLive) || fullSlots[business.id]?.contains(time) == true
                 || (Backend.isLive && booked(business, at: time) >= Self.demoSlotCapacity)
             return PickupSlot(time: time, isFull: isFull)
         }
@@ -156,7 +179,8 @@ final class OrderStore {
 
     /// Slots for one offer: only times before the offer ends can be picked.
     func slots(for offer: Offer, now: Date = .now) -> [PickupSlot] {
-        slots(for: offer.business, now: now).filter { $0.time < offer.endsAt }
+        slots(for: offer.business, now: now, noticeDays: offer.noticeDays)
+            .filter { $0.time < offer.endsAt }
     }
 
     /// Demo slots for a business without pickup settings: four slots, 30 minutes apart,
@@ -174,22 +198,29 @@ final class OrderStore {
     /// the previous hour's list. A slot picked at 6:55 for 7:30 is still bookable at 7:01,
     /// even though the list has moved on to 8:00–9:30 (re-review fix).
     func bookableSlot(_ slot: PickupSlot, for offer: Offer, now: Date = .now) -> PickupSlot? {
-        bookableSlot(slot, for: offer.business, before: offer.endsAt, now: now)
+        bookableSlot(slot, for: offer.business, before: offer.endsAt, now: now,
+                     noticeDays: offer.noticeDays)
     }
 
     /// The same check for a business, used by basket orders (F11), which aren't tied to
     /// one offer's end time.
     func bookableSlot(_ slot: PickupSlot, for business: Business, before end: Date = .distantFuture,
-                      now: Date = .now) -> PickupSlot? {
+                      now: Date = .now, noticeDays: Int = 0) -> PickupSlot? {
         guard slot.time > now, slot.time < end else { return nil }
+        if noticeDays > 0 {
+            let calendar = Calendar.current
+            guard let later = calendar.date(byAdding: .day, value: noticeDays, to: now),
+                  slot.time >= calendar.startOfDay(for: later) else { return nil }
+        }
         // The current list decides whether a time is full. The previous hour's list is only
         // a fallback for a time picked just before the hour changed. Checking both lists made
         // the 2nd demo time look full, because it is the 4th (always full) time in the
         // previous hour's list (Mohamed's test on #52 and #84).
-        if let current = slots(for: business, now: now).first(where: { $0.time == slot.time }) {
+        if let current = slots(for: business, now: now, noticeDays: noticeDays).first(where: { $0.time == slot.time }) {
             return current
         }
-        return slots(for: business, now: now.addingTimeInterval(-3600)).first { $0.time == slot.time }
+        return slots(for: business, now: now.addingTimeInterval(-3600), noticeDays: noticeDays)
+            .first { $0.time == slot.time }
     }
 
     // MARK: Actions
@@ -231,8 +262,11 @@ final class OrderStore {
     /// Checks an offer order and builds it, without changing anything.
     private func makeOrder(offer: Offer, quantity: Int, slot: PickupSlot, voucher: Voucher?,
                            customerName: String, now: Date) throws -> PickupOrder {
-        guard offer.pickupAvailable else { throw PlaceOrderError.pickupUnavailable }
+        // A business that switched off "Accepting pickup orders" (F09) takes no new orders,
+        // also from a prize's "Use in a pickup order" (Ali's note on #108).
+        guard offer.pickupAvailable, offer.business.isTakingOrders else { throw PlaceOrderError.pickupUnavailable }
         guard !offer.isExpired(at: now) else { throw PlaceOrderError.offerExpired }
+        if let left = offer.quantityLeft, quantity > left { throw PlaceOrderError.notEnoughLeft(left) }
         // Re-check the slot at the moment of placing. A slot that is no longer offered
         // (its time passed, or it falls after the offer ends) is expired, not full.
         guard let current = bookableSlot(slot, for: offer, now: now) else {
@@ -295,17 +329,21 @@ final class OrderStore {
                           fulfilment: OrderFulfilment, deliveryAddress: String? = nil,
                           deliveryFee: Double = 0, payment: PaymentMethod,
                           customerName: String = PickupOrder.defaultCustomerName,
-                          now: Date = .now) throws -> PickupOrder {
+                          now: Date = .now, noticeDays: Int = 0) throws -> PickupOrder {
         // Line prices are taken as passed in by the basket (F11). Unlike vouchers, the store
         // doesn't re-check them against the menu; that moves to the backend later.
         // A line set to 0 is left out, and a basket with nothing left is empty.
         let basket = lines.filter { $0.quantity > 0 }
         guard !basket.isEmpty else { throw PlaceOrderError.emptyBasket }
+        // Same rule as `makeOrder`: no orders while the business is closed (Business page shows
+        // "Not taking orders today").
+        guard business.isTakingOrders else { throw PlaceOrderError.notTakingOrders }
         let time: Date
         let address: String?
         switch fulfilment {
         case .pickup:
-            guard let slot, let current = bookableSlot(slot, for: business, now: now) else {
+            guard let slot, let current = bookableSlot(slot, for: business, now: now,
+                                                     noticeDays: noticeDays) else {
                 throw PlaceOrderError.slotExpired
             }
             guard !current.isFull else { throw PlaceOrderError.slotFull }
@@ -319,7 +357,8 @@ final class OrderStore {
                 guard slot.time > now else { throw PlaceOrderError.slotExpired }
                 time = slot.time
             } else {
-                time = now.addingTimeInterval(3600)
+                let day = Calendar.current.date(byAdding: .day, value: noticeDays, to: now) ?? now
+                time = day.addingTimeInterval(3600)
             }
             address = trimmed
         }

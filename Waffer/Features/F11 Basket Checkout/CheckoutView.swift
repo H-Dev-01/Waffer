@@ -122,7 +122,7 @@ struct CheckoutView: View {
                                 .foregroundStyle(WafferTheme.red)
                         }
 
-                        Text(slots.allSatisfy { Calendar.current.isDateInToday($0.time) } ? "Pickup time · today" : "Pickup time")
+                        Text(pickupHeading)
                             .sectionLabel()
                         if slots.isEmpty {
                             Text("\(business.name) isn't taking pickup orders right now.")
@@ -143,7 +143,9 @@ struct CheckoutView: View {
                                 .textContentType(.fullStreetAddress)
                                 .padding(14)
                                 .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
-                            Text("Delivered today by \(business.name), usually within an hour of being ready.")
+                            Text(basket.noticeDays > 0
+                                 ? "Delivered tomorrow by \(business.name), because an offer in your basket is ordered a day ahead."
+                                 : "Delivered today by \(business.name), usually within an hour of being ready.")
                                 .font(.caption).foregroundStyle(WafferTheme.muted)
                         }
                     }
@@ -257,17 +259,31 @@ struct CheckoutView: View {
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
 
+        /// "Today", "Tomorrow" or the weekday, for a pickup time.
+        private func dayName(_ time: Date) -> String {
+            if Calendar.current.isDateInToday(time) { return "Today" }
+            if Calendar.current.isDateInTomorrow(time) { return "Tomorrow" }
+            return time.formatted(.dateTime.weekday(.wide))
+        }
+
+        /// "Pickup time · tomorrow" when every time is on one day; just "Pickup time" otherwise.
+        private var pickupHeading: String {
+            let days = Set(slots.map { dayName($0.time) })
+            guard days.count == 1, let day = days.first else { return "Pickup time" }
+            return "Pickup time · \(day == "Today" || day == "Tomorrow" ? day.lowercased() : day)"
+        }
+
         private var whenText: String {
-            if fulfilment == .delivery { return "Delivery, today" }
+            if fulfilment == .delivery { return basket.noticeDays > 0 ? "Delivery, tomorrow" : "Delivery, today" }
             guard let selectedSlot else { return "" }
-            return "\(Calendar.current.isDateInToday(selectedSlot.time) ? "Today" : "Tomorrow"), \(selectedSlot.label)"
+            return "\(dayName(selectedSlot.time)), \(selectedSlot.label)"
         }
 
         // MARK: Actions
 
         private func loadSlots() {
             guard let business else { return }
-            slots = orders.slots(for: business)
+            slots = orders.slots(for: business, noticeDays: basket.noticeDays)
             if selectedSlot == nil || slots.first(where: { $0.time == selectedSlot?.time })?.isFull != false {
                 selectedSlot = slots.first { !$0.isFull }
             }
@@ -302,7 +318,8 @@ struct CheckoutView: View {
                 return addressIsValid ? nil : "Add your delivery address (house, road and block)."
             case .pickup:
                 // The same rule placeBasketOrder uses: the time exists, isn't full and hasn't passed.
-                guard let selectedSlot, orders.bookableSlot(selectedSlot, for: business) != nil else {
+                guard let selectedSlot, orders.bookableSlot(selectedSlot, for: business,
+                                          noticeDays: basket.noticeDays) != nil else {
                     return Self.slotGoneMessage
                 }
                 return nil
@@ -324,7 +341,8 @@ struct CheckoutView: View {
                     deliveryAddress: orderFulfilment == .delivery ? trimmedAddress : nil,
                     deliveryFee: fee,
                     payment: paid ? .benefitPay : .cash,
-                    customerName: firstName.isEmpty ? PickupOrder.defaultCustomerName : firstName)
+                    customerName: firstName.isEmpty ? PickupOrder.defaultCustomerName : firstName,
+                    noticeDays: basket.noticeDays)
                 basket.clear()
                 router.reset(to: [.basketOrderPlaced(order.id)])
             } catch {
@@ -499,7 +517,8 @@ struct BasketOrderPlacedView: View {
                         DetailRow(label: "Status", value: order.isPaid ? "Paid" : order.status.rawValue,
                                   valueColor: order.isPaid ? WafferTheme.green : order.status.badgeForeground)
                         DetailRow(label: order.fulfilment == .pickup ? "Pickup" : "Delivery",
-                                  value: order.fulfilment == .pickup ? order.friendlyPickupTime : "Today")
+                                  value: order.fulfilment == .delivery && Calendar.current.isDateInToday(order.pickupTime)
+                                      ? "Today" : order.friendlyPickupTime)
                         if order.isPaid {
                             DetailRow(label: "Paid with", value: "BenefitPay · \(order.price.total.bd)")
                         } else {

@@ -83,8 +83,13 @@ private struct CampaignPlayCard: View {
     let campaign: RewardCampaign
     let state: PlayAvailability
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 12) {
+        let isLarge = typeSize.isAccessibilitySize
+        let row = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                          : AnyLayout(HStackLayout(spacing: 12))
+        return row {
             ArtworkView(symbol: campaign.business?.symbol ?? "gift", cornerRadius: 12)
                 .frame(width: 64, height: 64)
                 .saturation(state.isLocked ? 0 : 1)
@@ -103,13 +108,14 @@ private struct CampaignPlayCard: View {
                 }
             }
             .foregroundStyle(WafferTheme.ink)
-            Spacer(minLength: 6)
+            if !isLarge { Spacer(minLength: 6) }
             switch state {
             case .playable: Pill(text: "Play", foreground: WafferTheme.red, background: WafferTheme.redSoft)
             case .noPlaysToday: Pill(text: "Tomorrow", foreground: WafferTheme.muted, background: WafferTheme.beige)
             case .locked: Pill(text: "Locked", foreground: WafferTheme.muted, background: WafferTheme.beige)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))

@@ -175,6 +175,8 @@ nonisolated struct OfferRecord: Codable, Sendable {
     var originalPrice: Double
     var discountPercent: Int
     var exactOfferPrice: Double?
+    /// Missing on documents saved before the field existed, which means same day.
+    var noticeDays: Int?
     var endsAt: Date
     var symbol: String
     var pickupAvailable: Bool
@@ -184,6 +186,8 @@ nonisolated struct OfferRecord: Codable, Sendable {
     var featuredTag: String?
     var status: Status
     var photoURL: String?
+    /// Missing on documents saved before the field existed, which means it started on approval.
+    var startsAt: Date?
     var createdAt: Date
 }
 
@@ -193,19 +197,23 @@ extension OfferRecord {
     init(_ offer: Offer, photoURL: String? = nil, createdAt: Date = .now) {
         self.init(title: offer.title, itemName: offer.itemName, businessID: offer.business.id.uuidString,
                   originalPrice: offer.originalPrice, discountPercent: offer.discountPercent,
-                  exactOfferPrice: offer.exactOfferPrice, endsAt: offer.endsAt, symbol: offer.symbol,
+                  exactOfferPrice: offer.exactOfferPrice,
+                  noticeDays: offer.noticeDays > 0 ? offer.noticeDays : nil, endsAt: offer.endsAt, symbol: offer.symbol,
                   pickupAvailable: offer.pickupAvailable, badge: offer.badge, terms: offer.terms,
                   quantityLeft: offer.quantityLeft, featuredTag: offer.featuredTag,
-                  status: offer.isApproved ? .approved : .pending, photoURL: photoURL, createdAt: createdAt)
+                  status: offer.isApproved ? .approved : .pending, photoURL: photoURL,
+                  startsAt: offer.startsAt, createdAt: createdAt)
     }
 
     /// The app model for this record, with its business already loaded.
     func offer(id documentID: String, business: Business) -> Offer? {
         guard let id = UUID(uuidString: documentID) else { return nil }
         return Offer(id: id, title: title, itemName: itemName, business: business,
-                     originalPrice: originalPrice, discountPercent: discountPercent, endsAt: endsAt,
+                     originalPrice: originalPrice, discountPercent: discountPercent,
+                     startsAt: startsAt, endsAt: endsAt,
                      symbol: symbol, pickupAvailable: pickupAvailable, badge: badge, terms: terms,
                      quantityLeft: quantityLeft, featuredTag: featuredTag,
-                     isApproved: status == .approved, exactOfferPrice: exactOfferPrice)
+                     isApproved: status == .approved, exactOfferPrice: exactOfferPrice,
+                     noticeDays: noticeDays ?? 0)
     }
 }

@@ -65,6 +65,9 @@ final class BasketStore {
         return lines.compactMap { liveOffer(for: $0) }.filter { seen.insert($0.id).inserted }
     }
 
+    /// The longest notice any offer in the basket needs ("Order a day ahead").
+    var noticeDays: Int { appliedOffers.map(\.noticeDays).max() ?? 0 }
+
     /// The order's offer for F03 (shown on the order): the first live offer in the basket.
     /// The real discount is in each line's `unitPrice`.
     var referenceOffer: Offer? { appliedOffers.first }

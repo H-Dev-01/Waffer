@@ -33,6 +33,8 @@ struct OfferFormView: View {
 
     private var errors: [MerchantOffer.Field: String] { draft.validationErrors() }
     private var existingStatus: MerchantOfferStatus? { offerID.flatMap { store.offer(id: $0)?.status() } }
+    private var hasUnsentEdits: Bool { offerID.map(store.hasUnsentEdits) ?? false }
+    private var isScheduled: Bool { offerID.flatMap { store.offer(id: $0)?.isScheduled() } ?? false }
     private var canSaveDraft: Bool { !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// Two fields side by side (prices, dates); stacked at accessibility text sizes.
@@ -203,12 +205,16 @@ struct OfferFormView: View {
                    message: "Reason: \(store.offer(id: draft.id)?.rejectionReason ?? "See the admin's note.") Fix it and submit again.")
         case .live:
             banner(icon: "info.circle", tint: WafferTheme.green, background: WafferTheme.greenSoft,
-                   title: "This offer is live",
-                   message: "Changes are reviewed before customers see them. The current version stays live meanwhile.")
+                   title: isScheduled ? "Approved, not started yet" : "This offer is live",
+                   message: hasUnsentEdits
+                       ? "Your saved changes aren't sent yet. Tap Next to send them for review. The current version stays live meanwhile."
+                       : "Changes are reviewed before customers see them. The current version stays live meanwhile.")
         case .pending:
             banner(icon: "clock", tint: WafferTheme.gold, background: WafferTheme.goldSoft,
                    title: "Waiting for review",
-                   message: "Submitting again replaces the version being reviewed.")
+                   message: hasUnsentEdits
+                       ? "Your saved changes aren't sent yet. Submitting them replaces the version being reviewed."
+                       : "Submitting again replaces the version being reviewed.")
         default:
             EmptyView()
         }
@@ -285,7 +291,7 @@ struct OfferFormView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        if let offerID, let existing = store.offer(id: offerID) {
+        if let offerID, let existing = store.editableOffer(id: offerID) {
             draft = existing
             originalText = existing.originalPrice.map(Self.formatPrice) ?? ""
             offerText = existing.offerPrice.map(Self.formatPrice) ?? ""
