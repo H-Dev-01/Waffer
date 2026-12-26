@@ -100,7 +100,10 @@ struct MerchantOrderDetailView: View {
                           value: "− " + order.price.voucherDiscount.bd, valueColor: WafferTheme.green)
             }
             Divider()
-            DetailRow(label: "Collect at the door", value: order.price.total.bd, bold: true)
+            // BenefitPay orders are already paid, and delivery orders are paid at the customer's door.
+            DetailRow(label: order.isPaid ? "Paid with BenefitPay"
+                                          : order.isDelivery ? "Collect on delivery" : "Collect at the door",
+                      value: order.price.total.bd, bold: true)
         }
         .wafferCard()
     }
@@ -199,6 +202,14 @@ struct MerchantOrderDetailView: View {
                 Text("Ask for the 4-digit code on the customer's order screen.")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
+            // Option B (#106): the voucher is applied at collection, so the seller sees it here.
+            if let voucher = order.voucher {
+                Label("Voucher \(voucher.code) · − \(order.price.voucherDiscount.bd) is already off the total",
+                      systemImage: "ticket")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(WafferTheme.green)
+                    .padding(.top, 4)
+            }
         }
         Button("Confirm collected") { confirmCollected(order) }                     // 4
             .buttonStyle(.wafferPrimary)
@@ -221,14 +232,21 @@ struct MerchantOrderDetailView: View {
         // Points and the used reward only count if the order really moved to Collected
         // (review on #75: updateStatus refuses, for example, an order that was cancelled).
         guard orders.updateStatus(orderID: order.id, to: .collected) else { return fail(order) }
-        // 9.4: the customer earns points (addPoints gives Gold members 1.5×), and a voucher
-        // from a campaign counts as used (10.3).
-        let added = rewards.addPoints(order.price.points, reason: "Pickup \(order.number) · \(order.business.name)")
+        // 9.4: a voucher from a campaign counts as used (10.3).
         if let campaignID = order.voucher?.campaignID {
             campaigns.recordRewardUsed(campaignID: campaignID)
         }
         code = ""
-        announce("Collected · \(added) points added for \(order.customerName)")
+        if Backend.isLive {
+            // BE-5: the points belong to the customer, so their own phone adds them when it
+            // sees the order turn Collected (RewardsStore), not this seller's phone. The
+            // Collected row above already says so, so no second message here.
+            withAnimation { problem = nil; confirmation = nil }
+        } else {
+            // Demo mode has one phone for both sides, so add them here (Gold gets 1.5×).
+            let added = rewards.addPoints(order.price.points, reason: "Pickup \(order.number) · \(order.business.name)")
+            announce("Collected · \(added) points added for \(order.customerName)")
+        }
     }
 
     private func announce(_ message: String) {
