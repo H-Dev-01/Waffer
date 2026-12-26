@@ -150,10 +150,14 @@ service cloud.firestore {
       allow create: if validOffer()
         && (isStaff()
             || (ownsBusiness(request.resource.data.businessID) && request.resource.data.status == 'pending'));
-      // Staff approve, reject or hide. A seller's edit goes back to pending.
+      // Staff approve, reject or hide. The seller edits only an offer that isn't live (pending
+      // or rejected), and it stays pending. A change to a live offer is its own pending
+      // document with `replacesOfferID` (BE-6, #146), so customers keep the approved version
+      // until staff copy the change across.
       allow update: if validOffer()
         && (isStaff()
             || (ownsBusiness(resource.data.businessID) && unchanged('businessID')
+                && resource.data.status != 'approved'
                 && request.resource.data.status == 'pending'));
       allow delete: if isStaff() || ownsBusiness(resource.data.businessID);
     }
@@ -319,16 +323,48 @@ service cloud.firestore {
     }
 
     match /campaigns/{campaignID} {
+      // A customer's play (BE-6, CampaignStore.recordPlay) raises `plays` by one, and a win also
+      // raises `issued`, never past the winners cap. Only while the campaign is live.
+      function playCounted() {
+        return resource.data.status == 'Live'
+          && onlyChanges(['plays', 'issued'])
+          && request.resource.data.plays == resource.data.plays + 1
+          && (unchanged('issued')
+              || (request.resource.data.issued == resource.data.issued + 1
+                  && request.resource.data.issued <= resource.data.winnersCap));
+      }
+
       allow read: if signedIn();
       allow create: if isStaff() || ownsBusiness(request.resource.data.businessID);
-      allow update, delete: if isStaff() || ownsBusiness(resource.data.businessID);
+      // The seller edits, pauses and ends; `used` is raised at handover on the seller's phone (F09).
+      allow update: if isStaff() || ownsBusiness(resource.data.businessID)
+        || (signedIn() && playCounted());
+      allow delete: if isStaff() || ownsBusiness(resource.data.businessID);
 
-      // One document per play; players add their own.
+      // One document per customer per day, plays/{uid}_{day} (BE-5, RewardsStore.claimPlay):
+      // created with count 1 and raised by one per play, up to the campaign's plays per day.
+      // Only the customer it belongs to can write it (Mohamed's review on #140).
       match /plays/{playID} {
+        function campaign() {
+          return get(/databases/$(database)/documents/campaigns/$(campaignID)).data;
+        }
+        function ownPlay() {
+          return request.resource.data.uid == request.auth.uid
+            && playID == request.auth.uid + '_' + request.resource.data.day;
+        }
+
         allow read: if signedIn();
-        allow create: if signedIn();
-        allow update, delete: if isStaff()
-          || ownsBusiness(get(/databases/$(database)/documents/campaigns/$(campaignID)).data.businessID);
+        allow create: if signedIn() && ownPlay()
+          && request.resource.data.count == 1;
+        allow update: if isStaff()
+          || (signedIn() && resource.data.uid == request.auth.uid && ownPlay()
+              && onlyChanges(['count', 'updatedAt'])
+              && request.resource.data.count == resource.data.count + 1
+              && request.resource.data.count <= campaign().playsPerUserPerDay);
+        // Staff, the seller, or the customer (when they delete their account, #139).
+        allow delete: if isStaff()
+          || (signedIn() && resource.data.uid == request.auth.uid)
+          || ownsBusiness(campaign().businessID);
       }
     }
   }
