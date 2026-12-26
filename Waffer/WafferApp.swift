@@ -83,6 +83,8 @@ struct WafferApp: App {
                 // BE-4: the customer's orders, wallet and saved offers, live from Firestore.
                 .task { await orderStore.follow() }
                 .task { await savedOffersStore.follow() }
+                // BE-6: Play & Win campaigns. The seller's offers and posts are followed in MerchantRootView.
+                .task { await campaignStore.follow() }
         }
     }
 }
