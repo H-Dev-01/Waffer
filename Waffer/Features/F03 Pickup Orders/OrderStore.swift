@@ -36,6 +36,10 @@ enum PlaceOrderError: LocalizedError, Equatable {
     case emptyBasket
     /// A delivery order (F11) without an address.
     case deliveryAddressMissing
+    /// More than the offer has left ("Only 6 left"); 0 means it sold out (Ali's note on #108).
+    case notEnoughLeft(Int)
+    /// The business stopped taking orders (pickup or delivery) while the customer was checking out.
+    case notTakingOrders
 
     var errorDescription: String? {
         switch self {
@@ -47,6 +51,8 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .voucherNotApplicable: "Voucher can't be used"
         case .emptyBasket: "Your basket is empty"
         case .deliveryAddressMissing: "Add a delivery address"
+        case .notEnoughLeft(let left): left == 0 ? "Sold out" : "Only \(left) left"
+        case .notTakingOrders: "Not taking orders"
         }
     }
 
@@ -60,6 +66,10 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .voucherNotApplicable(let issue): "\(issue.message) Remove it or choose another one."
         case .emptyBasket: "Add at least one item before checking out."
         case .deliveryAddressMissing: "Enter the address the order should be delivered to."
+        case .notEnoughLeft(let left):
+            left == 0 ? "This offer has sold out, so it can't be ordered any more."
+                      : "Only \(left) of this offer \(left == 1 ? "is" : "are") left. Lower the quantity to order."
+        case .notTakingOrders: "This business isn't taking orders right now. Please try again later."
         }
     }
 }
@@ -133,7 +143,9 @@ final class OrderStore {
         }
         return Self.upcomingSlotTimes(now: later).enumerated().map { index, time in
             // The 4th slot is full in the demo, to show the "Time slot unavailable" state (screen 3.2).
-            let isFull = index == 3 || fullSlots[business.id]?.contains(time) == true
+            // The 4th demo slot shows the "Time slot unavailable" state, in demo mode only:
+            // with Firebase, a time is full only when its real bookings say so (Ali's note on #108).
+            let isFull = (index == 3 && !Backend.isLive) || fullSlots[business.id]?.contains(time) == true
                 || (Backend.isLive && booked(business, at: time) >= Self.demoSlotCapacity)
             return PickupSlot(time: time, isFull: isFull)
         }
@@ -250,8 +262,11 @@ final class OrderStore {
     /// Checks an offer order and builds it, without changing anything.
     private func makeOrder(offer: Offer, quantity: Int, slot: PickupSlot, voucher: Voucher?,
                            customerName: String, now: Date) throws -> PickupOrder {
-        guard offer.pickupAvailable else { throw PlaceOrderError.pickupUnavailable }
+        // A business that switched off "Accepting pickup orders" (F09) takes no new orders,
+        // also from a prize's "Use in a pickup order" (Ali's note on #108).
+        guard offer.pickupAvailable, offer.business.isTakingOrders else { throw PlaceOrderError.pickupUnavailable }
         guard !offer.isExpired(at: now) else { throw PlaceOrderError.offerExpired }
+        if let left = offer.quantityLeft, quantity > left { throw PlaceOrderError.notEnoughLeft(left) }
         // Re-check the slot at the moment of placing. A slot that is no longer offered
         // (its time passed, or it falls after the offer ends) is expired, not full.
         guard let current = bookableSlot(slot, for: offer, now: now) else {
@@ -320,6 +335,9 @@ final class OrderStore {
         // A line set to 0 is left out, and a basket with nothing left is empty.
         let basket = lines.filter { $0.quantity > 0 }
         guard !basket.isEmpty else { throw PlaceOrderError.emptyBasket }
+        // Same rule as `makeOrder`: no orders while the business is closed (Business page shows
+        // "Not taking orders today").
+        guard business.isTakingOrders else { throw PlaceOrderError.notTakingOrders }
         let time: Date
         let address: String?
         switch fulfilment {
