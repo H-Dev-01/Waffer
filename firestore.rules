@@ -99,10 +99,12 @@ service cloud.firestore {
       allow read: if signedIn();
       // Staff add businesses (seeding, approving an application) and set the owner.
       allow create, delete: if isStaff();
-      // The seller can edit their own business, but not hand it to someone else.
+      // The seller can edit their own business, but not hand it to someone else, give
+      // themselves the registered badge or change their own rating (Mohamed's review on #140).
       allow update: if isStaff()
         || (signedIn() && resource.data.get('ownerUID', '') == request.auth.uid
-            && unchanged('ownerUID') && unchanged('isRegistered'));
+            && unchanged('ownerUID') && unchanged('isRegistered')
+            && unchanged('rating') && unchanged('reviewCount'));
 
       match /menu/{itemID} {
         allow read: if signedIn();
@@ -240,11 +242,24 @@ service cloud.firestore {
         return countMoved('likes') || countMoved('saves') || countMoved('commentCount');
       }
 
+      // The seller's own edit: the media and their own Hide (F13). They can't move the reel
+      // to another business, change its counts, or show a reel that staff hid after a
+      // report: staff set `hiddenByStaff` with `isHidden`, and only staff clear it.
+      function sellerEdit() {
+        return ownsBusiness(resource.data.businessID)
+          && unchanged('businessID')
+          && unchanged('likes') && unchanged('saves') && unchanged('commentCount')
+          && unchanged('hiddenByStaff')
+          && (resource.data.get('hiddenByStaff', false) != true
+              || request.resource.data.get('isHidden', false) == true);
+      }
+
       allow read: if signedIn();
-      allow create: if isStaff() || ownsBusiness(request.resource.data.businessID);
-      // The seller and staff edit the reel (media upload, hide); everyone else only counts.
+      // Reels are published by staff when they approve an offer (F07), so a seller can't
+      // put a reel in the feed without review. Seeding (debug only) also runs as staff.
+      allow create: if isStaff();
       allow update: if isStaff()
-        || (ownsBusiness(resource.data.businessID) && unchanged('businessID'))
+        || sellerEdit()
         || (signedIn() && countChange());
       allow delete: if isStaff() || ownsBusiness(resource.data.businessID);
 

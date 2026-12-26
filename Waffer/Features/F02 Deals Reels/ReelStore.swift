@@ -209,11 +209,15 @@ final class ReelStore {
 
     // MARK: Admin (F07) and sellers (F05)
 
-    func setHidden(_ hidden: Bool, reelID: UUID) {
+    /// `byStaff`: an admin hid it after a report (F07). The rules (BE-7) then stop the
+    /// seller from showing it again; only staff can clear `hiddenByStaff`.
+    func setHidden(_ hidden: Bool, reelID: UUID, byStaff: Bool = false) {
         guard let index = reels.firstIndex(where: { $0.id == reelID }) else { return }
         if reels[index].isLive {
+            var fields: [String: Any] = ["isHidden": hidden]
+            if byStaff { fields["hiddenByStaff"] = hidden }
             Backend.save("hidden reel") { batch in
-                batch.updateData(["isHidden": hidden], forDocument: Self.document(reelID))
+                batch.updateData(fields, forDocument: Self.document(reelID))
             }
         }
         reels[index].isHidden = hidden
