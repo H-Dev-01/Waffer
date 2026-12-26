@@ -100,9 +100,9 @@ final class DiscoveryStore {
 
     // MARK: Offers
 
-    /// Approved offers that haven't ended.
+    /// Approved offers that have started and haven't ended.
     func liveOffers(now: Date = .now) -> [Offer] {
-        offers.filter { $0.isApproved && !$0.isExpired(at: now) }
+        offers.filter { $0.isApproved && $0.hasStarted(at: now) && !$0.isExpired(at: now) }
     }
 
     /// The offer shown on a business page: the one ending soonest.

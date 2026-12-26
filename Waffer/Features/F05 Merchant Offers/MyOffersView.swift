@@ -134,9 +134,15 @@ struct MyOffersView: View {
                         .font(.caption)
                         .foregroundStyle(status == .rejected ? WafferTheme.red : WafferTheme.muted)
                         .multilineTextAlignment(.leading)
+                    if store.hasUnsentEdits(id: offer.id) {
+                        Text("Changes saved, not sent for review")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(WafferTheme.goldDark)
+                            .multilineTextAlignment(.leading)
+                    }
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                MerchantStatusBadge(status: status)
+                MerchantStatusBadge(status: status, isScheduled: offer.isScheduled(at: now))
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,6 +152,11 @@ struct MyOffersView: View {
         .contextMenu {
             if status == .draft {
                 Button("Delete draft", systemImage: "trash", role: .destructive) { deleting = offer }
+            }
+            if store.hasUnsentEdits(id: offer.id) {
+                Button("Discard unsent changes", systemImage: "arrow.uturn.backward", role: .destructive) {
+                    store.discardEdits(id: offer.id)
+                }
             }
             #if DEBUG
             if status == .pending {
@@ -164,6 +175,9 @@ struct MyOffersView: View {
     private func subtitle(_ offer: MerchantOffer, status: MerchantOfferStatus, now: Date) -> String {
         switch status {
         case .live:
+            if offer.isScheduled(at: now) {
+                return "Customers see it from \(offer.startDate.formatted(.dateTime.day().month(.abbreviated)))"
+            }
             return "Ends \(offer.endDate.formatted(.dateTime.day().month(.abbreviated))) · \(offer.views) views · \(offer.orders) orders"
         case .pending:
             guard let submitted = offer.submittedAt else { return "Waiting for review" }
@@ -200,9 +214,13 @@ struct MyOffersView: View {
 /// Badge colours for the offer lifecycle.
 struct MerchantStatusBadge: View {
     let status: MerchantOfferStatus
+    /// Approved with a start date that hasn't come yet.
+    var isScheduled = false
 
     var body: some View {
         switch status {
+        case .live where isScheduled:
+            Pill(text: "Scheduled", foreground: WafferTheme.green, background: WafferTheme.greenSoft)
         case .live: Pill(text: "Live", foreground: WafferTheme.green, background: WafferTheme.greenSoft)
         // goldDark: gold on goldSoft is only about 2.8:1 in light mode (bug #122).
         case .pending: Pill(text: "Pending review", foreground: WafferTheme.goldDark, background: WafferTheme.goldSoft)

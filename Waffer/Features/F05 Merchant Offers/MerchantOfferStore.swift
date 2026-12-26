@@ -18,6 +18,9 @@ final class MerchantOfferStore {
     /// The seller's home business (the business account, F12).
     let business: Business
     private(set) var offers: [MerchantOffer]
+    /// Saved changes to live and pending offers that were not sent for review yet. They are
+    /// kept apart, so My offers and the admin keep showing the version that is live or in review.
+    private var unsentEdits: [UUID: MerchantOffer] = [:]
 
     init(business: Business = SampleData.ummAli, sample: Bool = true) {
         self.business = business
@@ -27,6 +30,21 @@ final class MerchantOfferStore {
     // MARK: Queries
 
     func offer(id: UUID) -> MerchantOffer? { offers.first { $0.id == id } }
+
+    /// The version the seller is editing: the unsent changes if there are any, else the offer.
+    func editableOffer(id: UUID) -> MerchantOffer? {
+        guard let current = offer(id: id) else { return nil }
+        guard var edit = unsentEdits[id] else { return current }
+        // The admin may have decided on the sent version since the changes were saved.
+        edit.storedStatus = current.storedStatus
+        edit.rejectionReason = current.rejectionReason
+        edit.submittedAt = current.submittedAt
+        return edit
+    }
+
+    func hasUnsentEdits(id: UUID) -> Bool { unsentEdits[id] != nil }
+
+    func discardEdits(id: UUID) { unsentEdits[id] = nil }
 
     func offers(with status: MerchantOfferStatus?, now: Date = .now) -> [MerchantOffer] {
         offers
@@ -51,7 +69,8 @@ final class MerchantOfferStore {
     // MARK: Actions
 
     /// Saves the form as a draft (screen 5.2, "Save draft").
-    /// Editing a live or pending offer keeps its status until it is resubmitted.
+    /// Changes to a live or pending offer are kept apart until they are submitted, so the
+    /// seller never sees a new price marked Live that customers don't have (Ali's note on #107).
     /// Refuses wrong prices, so a live offer can't be changed to a higher offer price
     /// or lose one of its prices.
     @discardableResult
@@ -60,14 +79,27 @@ final class MerchantOfferStore {
         let index = offers.firstIndex { $0.id == offer.id }
         offer.storedStatus = index.map { offers[$0].storedStatus } ?? .draft
         guard offer.draftPriceError == nil else { return false }
-        if let index {
-            offers[index] = offer
-        } else {
+        guard let index else {
             offers.append(offer)
+            return true
+        }
+        if offer.storedStatus == .live || offer.storedStatus == .pending {
+            unsentEdits[offer.id] = offer == offers[index] ? nil : offer
+        } else {
+            offers[index] = offer
+            unsentEdits[offer.id] = nil
         }
         return true
     }
 
+    /// The photo or video picked in Add media (5.3). On a live or pending offer it is an unsent change.
+    func attachMedia(_ media: OfferMedia, for id: UUID) {
+        guard var edit = editableOffer(id: id) else { return }
+        edit.media = media
+        saveDraft(edit)
+    }
+
+    /// Changes the media of the offer itself (F13 takes it off when a post in review is deleted).
     func updateMedia(_ media: OfferMedia?, for id: UUID) {
         guard let index = offers.firstIndex(where: { $0.id == id }) else { return }
         offers[index].media = media
@@ -77,7 +109,9 @@ final class MerchantOfferStore {
     @discardableResult
     func submit(id: UUID) -> Bool {
         guard let index = offers.firstIndex(where: { $0.id == id }),
-              offers[index].isValid(), offers[index].media != nil else { return false }
+              let edited = editableOffer(id: id), edited.isValid(), edited.media != nil else { return false }
+        offers[index] = edited
+        unsentEdits[id] = nil
         offers[index].storedStatus = .pending
         offers[index].rejectionReason = nil
         offers[index].submittedAt = .now
