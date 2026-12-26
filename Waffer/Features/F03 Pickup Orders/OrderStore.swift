@@ -110,8 +110,19 @@ final class OrderStore {
             .sorted { ($0.expiresAt ?? .distantFuture) < ($1.expiresAt ?? .distantFuture) }
     }
 
-    func slots(for business: Business, now: Date = .now) -> [PickupSlot] {
-        if let schedule = pickupSchedule?(business, now) {
+    /// With `noticeDays` (an "Order a day ahead" offer) the times start that many days later.
+    func slots(for business: Business, now: Date = .now, noticeDays: Int = 0) -> [PickupSlot] {
+        let calendar = Calendar.current
+        let later = calendar.date(byAdding: .day, value: noticeDays, to: now) ?? now
+        if var schedule = pickupSchedule?(business, now) {
+            if noticeDays > 0 {
+                // The first open day after the notice, listed from its start.
+                let firstDay = calendar.startOfDay(for: later)
+                schedule.times = (0..<7).lazy
+                    .compactMap { calendar.date(byAdding: .day, value: $0, to: firstDay) }
+                    .compactMap { self.pickupSchedule?(business, $0)?.times }
+                    .first { !$0.isEmpty } ?? []
+            }
             // The seller's own times: a slot is full once it has as many orders as the seller
             // allows. Collected orders still count; only rejected or cancelled ones free a place.
             return schedule.times.map { time in
@@ -120,7 +131,7 @@ final class OrderStore {
                 return PickupSlot(time: time, isFull: isFull)
             }
         }
-        return Self.upcomingSlotTimes(now: now).enumerated().map { index, time in
+        return Self.upcomingSlotTimes(now: later).enumerated().map { index, time in
             // The 4th slot is full in the demo, to show the "Time slot unavailable" state (screen 3.2).
             let isFull = index == 3 || fullSlots[business.id]?.contains(time) == true
                 || (Backend.isLive && booked(business, at: time) >= Self.demoSlotCapacity)
@@ -156,7 +167,8 @@ final class OrderStore {
 
     /// Slots for one offer: only times before the offer ends can be picked.
     func slots(for offer: Offer, now: Date = .now) -> [PickupSlot] {
-        slots(for: offer.business, now: now).filter { $0.time < offer.endsAt }
+        slots(for: offer.business, now: now, noticeDays: offer.noticeDays)
+            .filter { $0.time < offer.endsAt }
     }
 
     /// Demo slots for a business without pickup settings: four slots, 30 minutes apart,
@@ -174,22 +186,29 @@ final class OrderStore {
     /// the previous hour's list. A slot picked at 6:55 for 7:30 is still bookable at 7:01,
     /// even though the list has moved on to 8:00–9:30 (re-review fix).
     func bookableSlot(_ slot: PickupSlot, for offer: Offer, now: Date = .now) -> PickupSlot? {
-        bookableSlot(slot, for: offer.business, before: offer.endsAt, now: now)
+        bookableSlot(slot, for: offer.business, before: offer.endsAt, now: now,
+                     noticeDays: offer.noticeDays)
     }
 
     /// The same check for a business, used by basket orders (F11), which aren't tied to
     /// one offer's end time.
     func bookableSlot(_ slot: PickupSlot, for business: Business, before end: Date = .distantFuture,
-                      now: Date = .now) -> PickupSlot? {
+                      now: Date = .now, noticeDays: Int = 0) -> PickupSlot? {
         guard slot.time > now, slot.time < end else { return nil }
+        if noticeDays > 0 {
+            let calendar = Calendar.current
+            guard let later = calendar.date(byAdding: .day, value: noticeDays, to: now),
+                  slot.time >= calendar.startOfDay(for: later) else { return nil }
+        }
         // The current list decides whether a time is full. The previous hour's list is only
         // a fallback for a time picked just before the hour changed. Checking both lists made
         // the 2nd demo time look full, because it is the 4th (always full) time in the
         // previous hour's list (Mohamed's test on #52 and #84).
-        if let current = slots(for: business, now: now).first(where: { $0.time == slot.time }) {
+        if let current = slots(for: business, now: now, noticeDays: noticeDays).first(where: { $0.time == slot.time }) {
             return current
         }
-        return slots(for: business, now: now.addingTimeInterval(-3600)).first { $0.time == slot.time }
+        return slots(for: business, now: now.addingTimeInterval(-3600), noticeDays: noticeDays)
+            .first { $0.time == slot.time }
     }
 
     // MARK: Actions
@@ -295,7 +314,7 @@ final class OrderStore {
                           fulfilment: OrderFulfilment, deliveryAddress: String? = nil,
                           deliveryFee: Double = 0, payment: PaymentMethod,
                           customerName: String = PickupOrder.defaultCustomerName,
-                          now: Date = .now) throws -> PickupOrder {
+                          now: Date = .now, noticeDays: Int = 0) throws -> PickupOrder {
         // Line prices are taken as passed in by the basket (F11). Unlike vouchers, the store
         // doesn't re-check them against the menu; that moves to the backend later.
         // A line set to 0 is left out, and a basket with nothing left is empty.
@@ -305,7 +324,8 @@ final class OrderStore {
         let address: String?
         switch fulfilment {
         case .pickup:
-            guard let slot, let current = bookableSlot(slot, for: business, now: now) else {
+            guard let slot, let current = bookableSlot(slot, for: business, now: now,
+                                                     noticeDays: noticeDays) else {
                 throw PlaceOrderError.slotExpired
             }
             guard !current.isFull else { throw PlaceOrderError.slotFull }
@@ -319,7 +339,8 @@ final class OrderStore {
                 guard slot.time > now else { throw PlaceOrderError.slotExpired }
                 time = slot.time
             } else {
-                time = now.addingTimeInterval(3600)
+                let day = Calendar.current.date(byAdding: .day, value: noticeDays, to: now) ?? now
+                time = day.addingTimeInterval(3600)
             }
             address = trimmed
         }

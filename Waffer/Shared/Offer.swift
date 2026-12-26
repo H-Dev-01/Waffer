@@ -147,12 +147,15 @@ struct Offer: Identifiable, Hashable {
     /// The exact price a seller set (F05). When nil, the price comes from `discountPercent`.
     /// Keeps "BD 5.000" exact when the percent is rounded (7.000 → 5.000 is 28.57%).
     var exactOfferPrice: Double?
+    /// Days ahead the order must be placed: 1 for "Order a day ahead". 0 means same day.
+    var noticeDays: Int
 
     init(id: UUID = UUID(), title: String, itemName: String, business: Business,
          originalPrice: Double, discountPercent: Int, endsAt: Date,
          symbol: String = "takeoutbag.and.cup.and.straw", pickupAvailable: Bool = true,
          badge: String? = nil, terms: String = "", quantityLeft: Int? = nil,
-         featuredTag: String? = nil, isApproved: Bool = true, exactOfferPrice: Double? = nil) {
+         featuredTag: String? = nil, isApproved: Bool = true, exactOfferPrice: Double? = nil,
+         noticeDays: Int = 0) {
         self.id = id
         self.title = title
         self.itemName = itemName
@@ -168,6 +171,7 @@ struct Offer: Identifiable, Hashable {
         self.featuredTag = featuredTag
         self.isApproved = isApproved
         self.exactOfferPrice = exactOfferPrice
+        self.noticeDays = noticeDays
     }
 
     /// Price of one item with the offer: the seller's exact price when set, otherwise worked out from the percent.
