@@ -49,7 +49,7 @@ struct ReportsQueueView: View {
                     .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
                 }
 
-                Text("Repeated reports on the same reel or offer are grouped together.")
+                Text("Repeated reports on the same reel, offer or comment are grouped together.")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
             .padding(16)
@@ -199,15 +199,17 @@ struct ReportDetailView: View {
         return layout {
             Button("Dismiss") { resolve(item, .dismissed) }      // 4
                 .buttonStyle(.wafferSecondary)
-            Button { resolve(item, .warned) } label: {           // 5
-                // Frame and background on the label, so the whole box can be tapped.
-                Text("Warn")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(WafferTheme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(WafferTheme.card, in: .rect(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
-                    .contentShape(.rect(cornerRadius: 14))
+            if item.canWarnBusiness {
+                Button { resolve(item, .warned) } label: {       // 5
+                    // Frame and background on the label, so the whole box can be tapped.
+                    Text("Warn")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(WafferTheme.ink)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(WafferTheme.card, in: .rect(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
+                        .contentShape(.rect(cornerRadius: 14))
+                }
             }
             Button("Hide") { confirmingHide = true }             // 6
                 .buttonStyle(.wafferPrimary)
@@ -237,6 +239,7 @@ struct ReportDetailView: View {
             switch item.target {
             case .reel(let id): reels.setHidden(true, reelID: id)
             case .offer(let id): discovery.hide(offerID: id)
+            case .comment(let id, let reelID): reels.hideComment(id, on: reelID)
             }
         }
         withAnimation { moderation.resolve(caseID: item.id, with: resolution) }
