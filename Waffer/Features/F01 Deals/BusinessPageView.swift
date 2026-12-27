@@ -225,8 +225,11 @@ struct BusinessPageView: View {
                 Text("\(offers.count) offers").font(.title3.weight(.bold)).padding(.top, 6)
             }
             ForEach(offers) { item in
-                // With a basket there are no offer buttons at the bottom to choose for.
-                offerBox(item, canChoose: offers.count > 1 && !hasBasket)
+                VStack(alignment: .leading, spacing: 0) {
+                    // With a basket there are no offer buttons at the bottom to choose for.
+                    offerBox(item, canChoose: offers.count > 1 && !hasBasket)
+                    ReportOfferButton(offer: item)
+                }
             }
         }
     }
@@ -406,4 +409,5 @@ private extension BusinessPageView {
     .environment(SavedOffersStore())
     .environment(PickupSettingsStore())
     .environment(BasketStore())
+    .environment(ModerationStore())
 }

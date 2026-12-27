@@ -51,6 +51,8 @@ struct PlayAndWinView: View {
             .padding(16)
         }
         .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
+        .onAppear { rewards.startFollowingIfNeeded() }   // BE-5
+        .task { await rewards.loadPlays(list) }            // BE-5: plays used on any phone
         .wafferScreen("Play & win", trailing: AnyView(
             Button("Wallet") { router.push(.voucherWallet) }        // 2
                 .fontWeight(.semibold)

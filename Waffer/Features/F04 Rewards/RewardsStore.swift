@@ -12,6 +12,9 @@
 
 import Foundation
 import Observation
+import OSLog
+import FirebaseFirestore
+import FirebaseAuth
 
 enum MembershipTier: String {
     case silver = "Silver"
@@ -38,7 +41,7 @@ struct CatalogueVoucher: Identifiable, Hashable {
 }
 
 struct RewardsActivity: Identifiable, Hashable {
-    let id = UUID()
+    var id = UUID().uuidString   // the users/{uid}/activity document id when it comes from Firestore
     let title: String
     let points: Int            // + earned, − spent
     let date: Date
@@ -63,7 +66,7 @@ final class RewardsStore {
     /// Every point ever earned. Spending doesn't lower it, so redeeming can't drop a Gold member to Silver.
     private(set) var lifetimePoints: Int
     private(set) var activity: [RewardsActivity] = []
-    let memberNumber: String
+    private(set) var memberNumber: String
 
     // Daily check-in (4.1, element 4)
     private(set) var streak: Int                // check-ins in the current 7-day run
@@ -116,6 +119,7 @@ final class RewardsStore {
         points += added
         lifetimePoints += added
         activity.insert(RewardsActivity(title: reason, points: added, date: .now), at: 0)
+        saveChange(points: added, reason: reason)
         return added
     }
 
@@ -149,6 +153,7 @@ final class RewardsStore {
         guard !hasCheckedInToday(now: now) else { return 0 }
         streak = currentStreakDay(now: now)
         lastCheckIn = now
+        saveFields(["checkInStreak": streak, "lastCheckIn": now])
         var base = Self.checkInPoints
         if streak == 7 { base += Self.streakBonus }
         return addPoints(base, reason: streak == 7 ? "Daily check-in · 7-day bonus" : "Daily check-in")
@@ -165,6 +170,7 @@ final class RewardsStore {
         guard points >= item.cost else { throw RedeemError.notEnoughPoints(needed: item.cost - points) }
         points -= item.cost
         activity.insert(RewardsActivity(title: "Redeemed \(item.title)", points: -item.cost, date: now), at: 0)
+        saveChange(points: -item.cost, reason: "Redeemed \(item.title)")
         return Voucher(title: item.title, amount: item.amount, businessID: item.business.id,
                        businessName: item.business.name,
                        expiresAt: Calendar.current.date(byAdding: .day, value: 30, to: now))
@@ -180,6 +186,7 @@ final class RewardsStore {
         guard let value = codes[normalised] else { return .invalid }
         guard !usedPromoCodes.contains(normalised) else { return .alreadyUsed }
         usedPromoCodes.insert(normalised)
+        saveFields(["usedPromoCodes": FieldValue.arrayUnion([normalised])])
         return .added(addPoints(value, reason: "Promo code \(normalised)"))
     }
 
@@ -242,6 +249,289 @@ final class RewardsStore {
                        minimumOrder: campaign.minimumOrder)
     }
 
+    // MARK: Firestore (BE-5)
+    //
+    // users/{uid}: points, lifetimePoints, checkInStreak, lastCheckIn, usedPromoCodes
+    // users/{uid}/activity/{id}: title, points, date (points history)
+    // campaigns/{id}/plays/{uid}_{yyyy-MM-dd}: uid, day, count (plays used that day)
+    //
+    // Only these fields are written, merged into the documents, so the account's other
+    // fields (name, role, …) are left as they are. In demo mode nothing here runs and the
+    // sample balance stays.
+
+    @ObservationIgnored private var isFollowing = false
+    @ObservationIgnored private var uid: String?
+    @ObservationIgnored private var followTask: Task<Void, Never>?
+    /// Orders already credited on this phone, so the listener doesn't start a second credit.
+    @ObservationIgnored private var creditedOrders: Set<String> = []
+
+    /// Starts following the signed-in customer's points, history and collected orders, and
+    /// follows the next account after a sign-out or sign-in (#138). Safe to call from every
+    /// screen that shows points; it only starts once.
+    func startFollowingIfNeeded() {
+        guard Backend.isLive, !isFollowing else { return }
+        isFollowing = true
+        _ = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            let uid = user?.uid
+            Task { @MainActor in self?.follow(uid) }
+        }
+    }
+
+    /// Stops following the last account and starts again for this one.
+    private func follow(_ uid: String?) {
+        guard uid != self.uid || followTask == nil else { return }
+        followTask?.cancel()
+        self.uid = uid
+        creditedOrders = []
+        // A live account starts from what Firestore has, not from the sample balance.
+        points = 0
+        lifetimePoints = 0
+        streak = 0
+        lastCheckIn = nil
+        usedPromoCodes = []
+        activity = []
+        playsToday = [:]
+        guard let uid else { followTask = nil; return }
+        memberNumber = Self.memberNumber(for: uid)
+        followTask = Task { await follow(uid: uid) }
+    }
+
+    private func follow(uid: String) async {
+        async let account: Void = followAccount(uid)
+        async let history: Void = followActivity(uid)
+        async let collected: Void = followCollectedOrders(uid)
+        _ = await (account, history, collected)
+    }
+
+    private func followAccount(_ uid: String) async {
+        let query = Backend.collection(FirestorePath.users).whereField(FieldPath.documentID(), isEqualTo: uid)
+        for await state in Backend.listen(to: query, { snapshot in
+            snapshot.documents.first.map { RewardsAccountState($0.data()) } ?? RewardsAccountState([:])
+        }) {
+            points = state.points
+            lifetimePoints = max(state.lifetimePoints, state.points)
+            streak = state.streak
+            lastCheckIn = state.lastCheckIn
+            usedPromoCodes = state.usedPromoCodes
+        }
+    }
+
+    private func followActivity(_ uid: String) async {
+        let query = Backend.userCollection(uid, FirestorePath.activity)
+            .order(by: "date", descending: true).limit(to: 50)
+        for await entries in Backend.listen(to: query, { snapshot in
+            snapshot.documents.compactMap { document -> RewardsActivityRow? in
+                let data = document.data()
+                guard let title = data["title"] as? String, let points = data["points"] as? Int,
+                      let date = (data["date"] as? Timestamp)?.dateValue() else { return nil }
+                return RewardsActivityRow(id: document.documentID, title: title, points: points, date: date)
+            }
+        }) {
+            activity = entries.map { RewardsActivity(id: $0.id, title: $0.title, points: $0.points, date: $0.date) }
+        }
+    }
+
+    /// 9.4: the seller's Confirm collected only changes the order's status. This customer's
+    /// phone sees its order turn Collected and adds the points here, once: the history entry
+    /// `order-{orderID}` is created in the same transaction, so a second phone or a second
+    /// run finds it and adds nothing.
+    private func followCollectedOrders(_ uid: String) async {
+        let query = Backend.collection(FirestorePath.orders)
+            .whereField("customerUID", isEqualTo: uid)
+            .whereField("status", isEqualTo: OrderStatus.collected.rawValue)
+        for await orders in Backend.listen(to: query, { snapshot in
+            snapshot.documents.map { document -> CollectedOrderRow in
+                let data = document.data()
+                let business = (data["business"] as? [String: Any])?["name"] as? String
+                return CollectedOrderRow(id: document.documentID, points: data["points"] as? Int ?? 0,
+                                         number: data["number"] as? String ?? "", businessName: business ?? "")
+            }
+        }) {
+            for order in orders where order.points > 0 && !creditedOrders.contains(order.id) {
+                creditedOrders.insert(order.id)
+                await credit(order, uid: uid)
+            }
+        }
+    }
+
+    private func credit(_ order: CollectedOrderRow, uid: String) async {
+        let added = earned(order.points)
+        let reason = order.businessName.isEmpty ? "Pickup \(order.number)" : "Pickup \(order.number) · \(order.businessName)"
+        let entryRef = Backend.userCollection(uid, FirestorePath.activity).document("order-\(order.id)")
+        let userRef = Backend.userDocument(uid)
+        do {
+            _ = try await Backend.db.runTransaction { transaction, errorPointer in
+                do {
+                    guard try !transaction.getDocument(entryRef).exists else { return nil }
+                    transaction.setData(["title": reason, "points": added, "date": Date.now], forDocument: entryRef)
+                    transaction.setData(["points": FieldValue.increment(Int64(added)),
+                                         "lifetimePoints": FieldValue.increment(Int64(added))],
+                                        forDocument: userRef, merge: true)
+                    return added
+                } catch {
+                    errorPointer?.pointee = error as NSError
+                    return nil
+                }
+            }
+        } catch {
+            creditedOrders.remove(order.id)
+            Backend.log.error("Points not added: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Saves a points change and its history entry.
+    private func saveChange(points change: Int, reason: String) {
+        guard Backend.isLive, let uid else { return }
+        var fields: [String: Any] = ["points": FieldValue.increment(Int64(change))]
+        if change > 0 { fields["lifetimePoints"] = FieldValue.increment(Int64(change)) }
+        saveFields(fields)
+        Backend.userCollection(uid, FirestorePath.activity)
+            .addDocument(data: ["title": reason, "points": change, "date": Date.now])
+    }
+
+    /// Merges these fields into users/{uid}. setData(merge:) also works before the
+    /// account document exists, and leaves every other field as it is.
+    private func saveFields(_ fields: [String: Any]) {
+        guard Backend.isLive, let uid else { return }
+        Backend.userDocument(uid).setData(fields, merge: true) { error in
+            if let error { Backend.log.error("Rewards not saved: \(error.localizedDescription, privacy: .public)") }
+        }
+    }
+
+    // MARK: Accounts in demo mode (#138)
+    //
+    // Without Firebase every account lives on this phone, so each one keeps its own rewards
+    // here: the account signed in at launch keeps the sample balance, a new account starts
+    // at zero, and signing back in brings an account's rewards back. Live, the Firebase user
+    // decides (follow(_:) above).
+
+    private struct AccountRewards {
+        var points: Int
+        var lifetimePoints: Int
+        var streak: Int
+        var lastCheckIn: Date?
+        var activity: [RewardsActivity]
+        var playsToday: [UUID: (day: Date, count: Int)]
+        var usedPromoCodes: Set<String>
+        var memberNumber: String
+
+        static func empty(memberNumber: String) -> AccountRewards {
+            AccountRewards(points: 0, lifetimePoints: 0, streak: 0, lastCheckIn: nil, activity: [],
+                           playsToday: [:], usedPromoCodes: [], memberNumber: memberNumber)
+        }
+    }
+
+    @ObservationIgnored private var accountID: UUID?
+    @ObservationIgnored private var hasAccount = false
+    @ObservationIgnored private var savedAccounts: [UUID: AccountRewards] = [:]
+
+    /// Call when the signed-in account changes (AccountStore.onUserChange), and once at
+    /// launch with the account that is signed in. nil after a log out.
+    func switchAccount(to id: UUID?) {
+        guard !Backend.isLive else { return }
+        guard !hasAccount || id != accountID else { return }
+        if hasAccount, let accountID { savedAccounts[accountID] = current }
+        let isFirst = !hasAccount
+        hasAccount = true
+        accountID = id
+        guard let id else { restore(.empty(memberNumber: memberNumber)); return }
+        if let saved = savedAccounts[id] {
+            restore(saved)
+        } else if !isFirst {
+            restore(.empty(memberNumber: Self.memberNumber(for: id.uuidString)))
+        }
+        // The account signed in at launch keeps the sample rewards.
+    }
+
+    private var current: AccountRewards {
+        AccountRewards(points: points, lifetimePoints: lifetimePoints, streak: streak, lastCheckIn: lastCheckIn,
+                       activity: activity, playsToday: playsToday, usedPromoCodes: usedPromoCodes,
+                       memberNumber: memberNumber)
+    }
+
+    private func restore(_ saved: AccountRewards) {
+        points = saved.points
+        lifetimePoints = saved.lifetimePoints
+        streak = saved.streak
+        lastCheckIn = saved.lastCheckIn
+        activity = saved.activity
+        playsToday = saved.playsToday
+        usedPromoCodes = saved.usedPromoCodes
+        memberNumber = saved.memberNumber
+    }
+
+    /// Four digits that stay the same for an account.
+    static func memberNumber(for id: String) -> String {
+        let value = id.unicodeScalars.reduce(UInt32(17)) { ($0 &* 31) &+ $1.value }
+        return String(format: "%04d", Int(value % 9000) + 1000)
+    }
+
+    // MARK: Plays on Firestore (BE-5)
+
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private func playDocument(_ campaign: RewardCampaign, uid: String, now: Date) -> DocumentReference {
+        Backend.collection(FirestorePath.campaigns).document(campaign.id.uuidString)
+            .collection(FirestorePath.plays).document("\(uid)_\(Self.dayFormatter.string(from: now))")
+    }
+
+    /// Reads how many plays this customer already used today, on any phone.
+    func loadPlays(_ campaign: RewardCampaign, now: Date = .now) async {
+        guard Backend.isLive, let uid = try? await Backend.ensureSignedIn() else { return }
+        guard let count = try? await playDocument(campaign, uid: uid, now: now).getDocument().get("count") as? Int
+        else { return }
+        playsToday[campaign.id] = (now, count)
+    }
+
+    /// Reads today's plays for every live campaign, so "plays left today" matches Firestore
+    /// before a game is opened.
+    func loadPlays(_ campaigns: [RewardCampaign], now: Date = .now) async {
+        for campaign in campaigns where campaign.status(at: now) == .live {
+            await loadPlays(campaign, now: now)
+        }
+    }
+
+    /// Counts one play in Firestore before the game runs, in a transaction, so the daily
+    /// limit holds even with two phones. Returns false when no play is left (or it couldn't
+    /// be saved). In demo mode only the local count is used.
+    func claimPlay(_ campaign: RewardCampaign, now: Date = .now) async -> Bool {
+        guard campaign.status(at: now) == .live, playsLeft(in: campaign, now: now) > 0 else { return false }
+        guard Backend.isLive, let uid = try? await Backend.ensureSignedIn() else { return true }
+        let reference = playDocument(campaign, uid: uid, now: now)
+        let limit = campaign.playsPerUserPerDay
+        let day = Self.dayFormatter.string(from: now)
+        do {
+            let value = try await Backend.db.runTransaction { transaction, errorPointer in
+                do {
+                    let used = try transaction.getDocument(reference).get("count") as? Int ?? 0
+                    guard used < limit else { return -1 }
+                    transaction.setData(["uid": uid, "day": day, "count": used + 1, "updatedAt": Date.now],
+                                        forDocument: reference, merge: true)
+                    return used + 1
+                } catch {
+                    errorPointer?.pointee = error as NSError
+                    return nil
+                }
+            }
+            guard let count = value as? Int, count > 0 else {
+                playsToday[campaign.id] = (now, limit)   // used up on another phone
+                return false
+            }
+            // play(_:) adds this play to the local count, which then matches Firestore.
+            playsToday[campaign.id] = (now, count - 1)
+            return true
+        } catch {
+            Backend.log.error("Play not saved: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
     // MARK: Sample catalogue (Figma: Redeem points / Vouchers)
 
     static func sampleCatalogue() -> [CatalogueVoucher] {
@@ -258,4 +548,37 @@ final class RewardsStore {
                              cost: 2200, amount: 4.200, symbol: "bag"),
         ]
     }
+}
+
+// MARK: - Plain values from Firestore listeners
+
+/// The F04 fields of users/{uid}.
+nonisolated struct RewardsAccountState: Sendable {
+    var points: Int
+    var lifetimePoints: Int
+    var streak: Int
+    var lastCheckIn: Date?
+    var usedPromoCodes: Set<String>
+
+    init(_ data: [String: Any]) {
+        points = data["points"] as? Int ?? 0
+        lifetimePoints = data["lifetimePoints"] as? Int ?? 0
+        streak = data["checkInStreak"] as? Int ?? 0
+        lastCheckIn = (data["lastCheckIn"] as? Timestamp)?.dateValue()
+        usedPromoCodes = Set(data["usedPromoCodes"] as? [String] ?? [])
+    }
+}
+
+nonisolated struct RewardsActivityRow: Sendable {
+    let id: String
+    let title: String
+    let points: Int
+    let date: Date
+}
+
+nonisolated struct CollectedOrderRow: Sendable {
+    let id: String
+    let points: Int
+    let number: String
+    let businessName: String
 }

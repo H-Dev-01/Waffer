@@ -65,6 +65,7 @@ struct RewardsView: View {
         .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .background(WafferTheme.cream.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear { rewards.startFollowingIfNeeded() }   // BE-5: points and history from Firestore
         .sheet(item: $sheet) { item in
             switch item {
             case .tiers: MembershipTiersSheet()
@@ -227,6 +228,7 @@ struct RewardsView: View {
             .wafferCard()
         }
         .buttonStyle(.plain)
+        .task { await rewards.loadPlays(list) }   // BE-5: plays used on any phone
     }
 
     // MARK: 4.2 Redeem points

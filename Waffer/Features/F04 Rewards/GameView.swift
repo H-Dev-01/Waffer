@@ -93,6 +93,8 @@ struct GameView: View {
                 .onChange(of: scratchRevealed) { _, revealed in
                     if revealed, scratchOutcome != nil { showResult(scratchPrize) }
                 }
+                // BE-5: plays used today on any phone.
+                .task(id: campaign.id) { await rewards.loadPlays(campaign) }
             } else {
                 ContentUnavailableView("Game not found", systemImage: "gift").foregroundStyle(WafferTheme.ink).wafferScreen("Play & win")
             }
@@ -129,6 +131,17 @@ struct GameView: View {
     // MARK: Playing
 
     private func play(_ campaign: RewardCampaign) {
+        isPlaying = true
+        Task {
+            // BE-5: the play is counted in Firestore first, so the daily limit holds on two phones.
+            let allowed = await rewards.claimPlay(campaign)
+            isPlaying = false
+            guard allowed else { return }
+            run(campaign)
+        }
+    }
+
+    private func run(_ campaign: RewardCampaign) {
         guard let outcome = rewards.play(campaign) else { return }
         // The play counts for the campaign's statistics (F10) whatever the result.
         campaigns.recordPlay(campaignID: campaign.id, won: outcome != .tryAgain)
