@@ -302,6 +302,8 @@ struct BannerCarousel: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
+    /// The app's direction. The carousel itself always scrolls left to right (see `body`).
+    @Environment(\.layoutDirection) private var direction
 
     @State private var currentID: UUID?
     @State private var isInteracting = false
@@ -323,6 +325,7 @@ struct BannerCarousel: View {
                 HStack(spacing: 12) {
                     ForEach(offers) { offer in
                         banner(offer)
+                            .environment(\.layoutDirection, direction)   // Arabic text stays right to left
                             .containerRelativeFrame(.horizontal) { width, _ in width - 48 }
                             .id(offer.id)
                     }
@@ -346,6 +349,9 @@ struct BannerCarousel: View {
             .animation(.snappy, value: currentID)
             .accessibilityHidden(true)
         }
+        // RTL-1: with `scrollPosition` and `.viewAligned`, a right-to-left carousel froze the app
+        // in Arabic, so it scrolls left to right in both languages; each banner keeps the app's direction.
+        .environment(\.layoutDirection, .leftToRight)
         // Stays still with Reduce Motion or VoiceOver on, so the banner doesn't change under the user (#92).
         .task(id: AutoScrollKey(offerIDs: offers.map(\.id), isPaused: reduceMotion || voiceOverOn)) {
             guard !reduceMotion, !voiceOverOn else { return }
