@@ -270,6 +270,11 @@ struct OnboardingFlowView: View {
 
     private func finish() {
         let ordered = BusinessCategory.allCases.filter(interests.contains)
+        // The area chosen here is the one Home starts with (#139). With location on, Home still
+        // follows the customer's location, as before.
+        if let areaID, let area = Area.all.first(where: { $0.id == areaID }) {
+            discovery.selectedArea = area
+        }
         account.completeOnboarding(interests: ordered, areaID: areaID ?? discovery.selectedArea.id)
     }
 

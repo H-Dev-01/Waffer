@@ -28,6 +28,8 @@ enum PlaceOrderError: LocalizedError, Equatable {
     case pickupUnavailable
     /// The offer ended while the customer was on Review Order.
     case offerExpired
+    /// Approved, but its start date hasn't come yet (F05, #141).
+    case offerNotStarted
     /// The voucher is no longer in the wallet (already used or returned elsewhere).
     case voucherUnavailable
     /// The voucher can't be used on this order: expired, another business or below its minimum.
@@ -47,6 +49,7 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .slotExpired: "Pickup time passed"
         case .pickupUnavailable: "Pickup unavailable"
         case .offerExpired: "Offer ended"
+        case .offerNotStarted: "Offer not started yet"
         case .voucherUnavailable: "Voucher unavailable"
         case .voucherNotApplicable: "Voucher can't be used"
         case .emptyBasket: "Your basket is empty"
@@ -62,6 +65,7 @@ enum PlaceOrderError: LocalizedError, Equatable {
         case .slotExpired: "This pickup time is no longer available. Please choose another time."
         case .pickupUnavailable: "This business isn't taking pickup orders right now."
         case .offerExpired: "This offer has ended, so it can't be ordered any more."
+        case .offerNotStarted: "This offer hasn't started yet. You can order it from its start date."
         case .voucherUnavailable: "This voucher is no longer in your wallet. Remove it or choose another one."
         case .voucherNotApplicable(let issue): "\(issue.message) Remove it or choose another one."
         case .emptyBasket: "Add at least one item before checking out."
@@ -103,12 +107,21 @@ final class OrderStore {
 
     // MARK: Queries
 
+    /// The signed-in customer's own orders (My orders, the Profile count). Live, the store
+    /// also holds other customers' orders while a seller's queue is open (BE-5), and those
+    /// must never show here, nor the last account's after a switch (Ali's test on #139).
+    private var myOrders: [PickupOrder] {
+        guard Backend.isLive else { return orders }
+        guard let uid = followedCustomerUID else { return [] }
+        return orders.filter { $0.customerUID == uid }
+    }
+
     var activeOrders: [PickupOrder] {
-        orders.filter { $0.status.isActive }.sorted { $0.pickupTime < $1.pickupTime }
+        myOrders.filter { $0.status.isActive }.sorted { $0.pickupTime < $1.pickupTime }
     }
 
     var pastOrders: [PickupOrder] {
-        orders.filter { !$0.status.isActive }.sorted { $0.placedAt > $1.placedAt }
+        myOrders.filter { !$0.status.isActive }.sorted { $0.placedAt > $1.placedAt }
     }
 
     func order(id: UUID) -> PickupOrder? { orders.first { $0.id == id } }
@@ -266,6 +279,7 @@ final class OrderStore {
         // also from a prize's "Use in a pickup order" (Ali's note on #108).
         guard offer.pickupAvailable, offer.business.isTakingOrders else { throw PlaceOrderError.pickupUnavailable }
         guard !offer.isExpired(at: now) else { throw PlaceOrderError.offerExpired }
+        guard offer.hasStarted(at: now) else { throw PlaceOrderError.offerNotStarted }
         if let left = offer.quantityLeft, quantity > left { throw PlaceOrderError.notEnoughLeft(left) }
         // Re-check the slot at the moment of placing. A slot that is no longer offered
         // (its time passed, or it falls after the offer ends) is expired, not full.
@@ -398,7 +412,8 @@ final class OrderStore {
     /// otherwise a reference offer for the business with no discount.
     private static func referenceOffer(for business: Business, lines: [OrderLine],
                                        todaysOffer: Offer?, now: Date) -> Offer {
-        if let todaysOffer, todaysOffer.business.id == business.id, !todaysOffer.isExpired(at: now) {
+        if let todaysOffer, todaysOffer.business.id == business.id, !todaysOffer.isExpired(at: now),
+           todaysOffer.hasStarted(at: now) {
             return todaysOffer
         }
         return Offer(title: "Basket order", itemName: lines[0].name, business: business,
@@ -545,7 +560,19 @@ final class OrderStore {
         }
     }
 
+    /// The customer whose orders `followOrders` follows, i.e. the signed-in account (or the
+    /// anonymous user before sign-in). nil until `follow()` has started. Observed, so My
+    /// orders refreshes when the account changes.
+    private var followedCustomerUID: String?
+
     private func followOrders(uid: String) async {
+        // A different account on this phone (log out, then sign in or sign up): drop every
+        // order that isn't this customer's. A seller's queue loads its orders again when it
+        // opens (followBusinessOrders), so nothing is lost.
+        if followedCustomerUID != uid {
+            orders.removeAll { $0.customerUID != uid }
+            followedCustomerUID = uid
+        }
         let query = Backend.collection(FirestorePath.orders).whereField("customerUID", isEqualTo: uid)
         for await records in Backend.listen(to: query, { snapshot in
             snapshot.documents.compactMap { document in

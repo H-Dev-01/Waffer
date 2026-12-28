@@ -190,7 +190,7 @@ final class CampaignStore {
             return
         }
         isLive = true
-        isShowingSamples = true
+        if records.isEmpty { isShowingSamples = true }   // not when it restarts for another account
         async let businesses: Void = followBusinesses()
         async let campaigns: Void = followCampaigns()
         _ = await (businesses, campaigns)

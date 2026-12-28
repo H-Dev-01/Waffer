@@ -14,6 +14,7 @@ struct OrderQueueView: View {
     @Environment(PickupSettingsStore.self) private var settings
     @Environment(MerchantOfferStore.self) private var merchantOffers
     @Environment(MerchantRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     enum QueueTab: String, CaseIterable {
         case new = "New", accepted = "Accepted", ready = "Ready", done = "Done"
@@ -32,6 +33,23 @@ struct OrderQueueView: View {
 
     private var business: Business { merchantOffers.business }
 
+    /// At the accessibility text sizes rows stack, so words like "Collected" aren't split.
+    private var isLarge: Bool { typeSize.isAccessibilitySize }
+    private var rowLayout: AnyLayout {
+        isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    }
+
+    /// Orders still waiting to be accepted when their pickup time has passed can't be
+    /// collected any more, so they're rejected with a reason the customer sees on their order
+    /// screen, the slot is freed and any voucher goes back (Husain's note on #106).
+    private func expireMissedOrders(_ all: [PickupOrder], now: Date = .now) {
+        for order in all where order.status == .placed && order.pickupTime < now {
+            orders.reject(orderID: order.id, reason: Self.missedReason)
+        }
+    }
+
+    static let missedReason = "The business didn't accept this order before the pickup time, so it was cancelled."
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let all = orders.merchantOrders(for: business)
@@ -40,12 +58,13 @@ struct OrderQueueView: View {
                                        : $0.placedAt < $1.placedAt }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack {
+                    rowLayout {
                         Text("Orders").wafferHeadlineFont(30)
-                        Spacer()
+                        if !isLarge { Spacer() }
                         Button("Settings") { router.push(.pickupSettings) }      // 1
                             .fontWeight(.semibold)
                             .foregroundStyle(WafferTheme.red)
+                            .fixedSize()
                     }
 
                     acceptingSwitch                                              // 2
@@ -58,6 +77,8 @@ struct OrderQueueView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .onAppear { expireMissedOrders(all) }
+                    .onChange(of: context.date) { expireMissedOrders(all) }
 
                     // 4–5 Order rows with waiting time
                     if shown.isEmpty {
@@ -93,6 +114,9 @@ struct OrderQueueView: View {
         .toolbar(.hidden, for: .navigationBar)
         .animation(.snappy, value: tab)
         .animation(.default, value: orders.orders)
+        // BE-5: follow this business's orders live while the queue is open, so a new
+        // order shows up without refreshing. It does nothing in demo mode.
+        .task(id: business.id) { await orders.followBusinessOrders(business.id) }
     }
 
     private var acceptingSwitch: some View {
@@ -113,14 +137,14 @@ struct OrderQueueView: View {
     }
 
     private func row(_ order: PickupOrder, now: Date) -> some View {
-        HStack(spacing: 12) {
+        rowLayout {
             VStack(alignment: .leading, spacing: 3) {
                 Text("#\(order.number) · \(order.customerName)")
                     .font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.ink)
                 Text("\(order.itemLine) · Pickup \(order.pickupTime.formatted(date: .omitted, time: .shortened))")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
-            Spacer(minLength: 8)
+            if !isLarge { Spacer(minLength: 8) }
             if order.status.isActive {
                 let minutes = max(0, Int(now.timeIntervalSince(order.placedAt) / 60))
                 Label(WaitingTime.text(minutes), systemImage: "clock")
@@ -132,9 +156,10 @@ struct OrderQueueView: View {
                                 in: .capsule)
                     .accessibilityLabel("Waiting \(minutes) minutes")
             } else {
-                StatusBadge(status: order.status)
+                StatusBadge(status: order.status).fixedSize()
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

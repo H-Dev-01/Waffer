@@ -81,10 +81,11 @@ struct WafferApp: App {
                     await Backend.signInIfLive()
                 }
                 // BE-4: the customer's orders, wallet and saved offers, live from Firestore.
-                .task { await orderStore.follow() }
-                .task { await savedOffersStore.follow() }
+                // BE-1: restarted when the account changes, so each account sees its own (#138).
+                .task(id: accountStore.currentUser?.uid) { await orderStore.follow() }
+                .task(id: accountStore.currentUser?.uid) { await savedOffersStore.follow() }
                 // BE-6: Play & Win campaigns. The seller's offers and posts are followed in MerchantRootView.
-                .task { await campaignStore.follow() }
+                .task(id: accountStore.currentUser?.uid) { await campaignStore.follow() }
         }
     }
 }

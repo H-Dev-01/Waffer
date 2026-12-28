@@ -13,75 +13,50 @@ import SwiftUI
 // MARK: - 4.4 Voucher Code
 
 struct VoucherCodeSheet: View {
-    @Environment(OrderStore.self) private var orders
     @Environment(\.dismiss) private var dismiss
     let voucher: Voucher
 
-    @State private var isUsed = false
-
     var body: some View {
-        VStack(spacing: 14) {
-            // 1 Voucher title
-            VStack(spacing: 4) {
-                Text(voucher.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
-                Text("\(voucher.businessName ?? "Any home business"). Show this code at pickup.")
-                    .font(.subheadline).foregroundStyle(WafferTheme.muted)
-            }
-            // 2 QR code
-            PickupQRCode(text: voucher.code)
-                .frame(width: 150, height: 150)
-                .padding(8)
-                .background(.white, in: .rect(cornerRadius: 12))   // stays white so the QR code scans
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(WafferTheme.border))
-                .opacity(isUsed ? 0.3 : 1)
-                .overlay {
-                    if isUsed {
-                        Image(systemName: "checkmark.circle.fill")
-                            .wafferNumberFont(56, weight: .regular)
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside the 150 pt QR box
-                            .foregroundStyle(WafferTheme.green)
-                    }
+        // Scrolls when the sheet is shorter than its content (iPad, large text), so the
+        // title and Done are never cut off.
+        ScrollView {
+            VStack(spacing: 14) {
+                // 1 Voucher title
+                VStack(spacing: 4) {
+                    Text(voucher.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
+                    Text("\(voucher.businessName ?? "Any home business"). Pick it in Review order; it comes off at pickup.")
+                        .font(.subheadline).foregroundStyle(WafferTheme.muted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            // 3 Code and validity
-            Text(voucher.code)
-                .font(.system(.title3, design: .monospaced).weight(.bold))
-                .kerning(2)
-                .accessibilityLabel("Code \(voucher.code.map(String.init).joined(separator: " "))")
-            Text(validityText).font(.caption).foregroundStyle(WafferTheme.muted)
+                // 2 QR code
+                PickupQRCode(text: voucher.code)
+                    .frame(width: 150, height: 150)
+                    .padding(8)
+                    .background(.white, in: .rect(cornerRadius: 12))   // stays white so the QR code scans
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(WafferTheme.border))
+                // 3 Code and validity
+                Text(voucher.code)
+                    .font(.system(.title3, design: .monospaced).weight(.bold))
+                    .kerning(2)
+                    .accessibilityLabel("Code \(voucher.code.map(String.init).joined(separator: " "))")
+                Text(validityText).font(.caption).foregroundStyle(WafferTheme.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 8) {
-                if isUsed {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(WafferTheme.green)
-                    Text("Used · removed from your wallet").foregroundStyle(WafferTheme.green)
-                } else {
-                    ProgressView().controlSize(.small).tint(WafferTheme.red)
-                    Text("Waiting for the seller to scan…").foregroundStyle(WafferTheme.muted)
-                }
+                // 4 Done
+                Button("Done") { dismiss() }
+                    .buttonStyle(.wafferPrimary)
+                    .padding(.top, 4)
             }
-            .font(.subheadline.weight(.semibold))
-
-            // 4 Done
-            Button("Done") { dismiss() }
-                .buttonStyle(.wafferPrimary)
-                .padding(.top, 4)
-
-            #if DEBUG
-            if !isUsed {
-                Button("Demo: simulate seller scan") {
-                    orders.markVoucherUsed(id: voucher.id)
-                    withAnimation { isUsed = true }
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(WafferTheme.red)
-            }
-            #endif
+            .padding(20)
+            .frame(maxWidth: .infinity)
         }
-        .padding(20)
-        .presentationDetents([.height(560)])
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(500), .large])
         .presentationDragIndicator(.visible)
         .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .presentationBackground(WafferTheme.cream)
-        .sensoryFeedback(.success, trigger: isUsed)
     }
 
     private var validityText: String {
