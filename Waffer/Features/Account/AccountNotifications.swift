@@ -107,7 +107,8 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     var nativeName: String { self == .english ? "English" : "العربية" }
     var englishName: String { self == .english ? "English" : "Arabic" }
-    var locale: Locale { Locale(identifier: rawValue) }
+    /// Arabic keeps Western digits (2,450, 20%), as in the Figma AR frames.
+    var locale: Locale { Locale(identifier: self == .arabic ? "ar@numbers=latn" : rawValue) }
     var layoutDirection: LayoutDirection { self == .arabic ? .rightToLeft : .leftToRight }
 }
 

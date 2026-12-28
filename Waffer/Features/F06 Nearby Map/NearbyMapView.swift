@@ -26,6 +26,7 @@ struct NearbyMapView: View {
     @State private var now = Date.now            // for "accepting orders now"
     @ScaledMetric(relativeTo: .body) private var scaledButtonSize = 44.0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var direction   // RTL-1: see businessCards
 
     /// Round buttons grow with the text, but not so much that they squeeze the area field.
     private var buttonSize: CGFloat { min(scaledButtonSize, 56) }
@@ -208,6 +209,7 @@ struct NearbyMapView: View {
                                     travelTime: DrivingEstimate.text(straightLine: discovery.distance(to: business, from: reference)),
                                     isAccepting: isAccepting(business),
                                     open: { router.push(.business(business)) })
+                    .environment(\.layoutDirection, direction)   // Arabic text stays right to left
                     .containerRelativeFrame(.horizontal) { width, _ in width - 56 }
                     .id(business.id)
                 }
@@ -227,6 +229,9 @@ struct NearbyMapView: View {
         // filled the screen, the map itself was 0 points tall, and every camera change
         // fell back to showing the whole world.
         .fixedSize(horizontal: false, vertical: true)
+        // RTL-1: `scrollPosition` on a right-to-left strip froze Home's carousel in Arabic,
+        // so this strip scrolls left to right in both languages too.
+        .environment(\.layoutDirection, .leftToRight)
         .padding(.bottom, 8)
         // The cards float over the map: past this size one card covered half the screen.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)

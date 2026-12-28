@@ -170,6 +170,7 @@ struct ReelPage: View {
     @Environment(ReelStore.self) private var store
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(AppRouter.self) private var router
+    @Environment(\.locale) private var locale   // RTL-1: counts use the app's digits
 
     let reel: Reel
     let isActive: Bool
@@ -297,7 +298,7 @@ struct ReelPage: View {
                 Text(reel.business.name)
                     .font(.subheadline.weight(.bold))
                     .lineLimit(1)
-                Button(store.isFollowing(reel.business) ? "Following" : "Follow") {
+                Button(store.isFollowing(reel.business) ? LocalizedStringKey("Following") : "Follow") {
                     store.toggleFollow(reel.business)
                 }
                 .font(.caption.weight(.semibold))
@@ -311,7 +312,7 @@ struct ReelPage: View {
             Text(reel.caption).font(.subheadline).lineLimit(3)
 
             Button { openOffer() } label: {
-                Label(offerEnded ? "Offer ended · \(reel.business.name)" : reel.offerChip,
+                Label(offerEnded ? "Offer ended · \(reel.business.name)" : LocalizedStringKey(reel.offerChip),
                       systemImage: offerEnded ? "clock" : "tag")
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
@@ -331,10 +332,10 @@ struct ReelPage: View {
 
     private var actionRail: some View {
         VStack(spacing: 16) {
-            railButton(store.isLiked(reel) ? "heart.fill" : "heart", label: compact(store.likeCount(reel)),
+            railButton(store.isLiked(reel) ? "heart.fill" : "heart", label: LocalizedStringKey(compact(store.likeCount(reel))),
                        tint: store.isLiked(reel) ? WafferTheme.red : .white,
                        accessibility: store.isLiked(reel) ? "Unlike" : "Like") { store.toggleLike(reel) }
-            railButton("bubble.right", label: compact(reel.commentCount), accessibility: "Comments", action: onComments)
+            railButton("bubble.right", label: LocalizedStringKey(compact(reel.commentCount)), accessibility: "Comments", action: onComments)
             railButton(store.isSaved(reel) ? "bookmark.fill" : "bookmark", label: store.isSaved(reel) ? "Saved" : "Save",
                        accessibility: store.isSaved(reel) ? "Remove from saved" : "Save reel") { store.toggleSave(reel) }
             railButton("square.and.arrow.up", label: "Share", accessibility: "Share", action: onShare)
@@ -357,7 +358,7 @@ struct ReelPage: View {
         .sensoryFeedback(.selection, trigger: store.isLiked(reel))
     }
 
-    private func railButton(_ symbol: String, label: String, tint: Color = .white, accessibility: String,
+    private func railButton(_ symbol: String, label: LocalizedStringKey, tint: Color = .white, accessibility: LocalizedStringKey,
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
@@ -373,7 +374,8 @@ struct ReelPage: View {
 
     /// Exact below 10,000 so a new like shows (2,310 → 2,311); shorter above (12.4k).
     private func compact(_ value: Int) -> String {
-        value >= 10_000 ? (Double(value) / 1000).formatted(.number.precision(.fractionLength(1))) + "k" : value.formatted()
+        value >= 10_000 ? (Double(value) / 1000).formatted(.number.precision(.fractionLength(1)).locale(locale)) + "k"
+                        : value.formatted(.number.locale(locale))
     }
 
     /// Opens the linked offer on the business page (1.6), on the Home tab.
@@ -470,7 +472,7 @@ private struct FollowingEmptyState: View {
                     SuggestionRow(business: business)
                 }
 
-                Button(store.followedBusinessIDs.isEmpty ? "Follow a home business to continue" : "Discover more in For you",
+                Button(store.followedBusinessIDs.isEmpty ? LocalizedStringKey("Follow a home business to continue") : "Discover more in For you",
                        action: showForYou)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.white.opacity(store.followedBusinessIDs.isEmpty ? 0.5 : 1))
@@ -525,7 +527,7 @@ private struct SuggestionRow: View {
     private var names: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(business.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-            Text("\(business.category.rawValue) · \(business.area.name)")
+            Text("\(Text(LocalizedStringKey(business.category.rawValue))) · \(Text(LocalizedStringKey(business.area.name)))")
                 .font(.caption).foregroundStyle(.white.opacity(0.6))
         }
         .fixedSize(horizontal: false, vertical: true)
