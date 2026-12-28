@@ -156,29 +156,69 @@ struct ReelPager: View {
     }
 }
 
-// MARK: - Video that fills the screen
+// MARK: - Video
 
-/// A reel's video, filling the page like a photo does. VideoPlayer always fits the whole
-/// frame, so a landscape video had black bars above and below it.
-private struct FillingVideoView: UIViewRepresentable {
+/// A reel's video. A vertical video fills the page; a landscape one is shown whole
+/// (filling it would crop the sides and look zoomed in), with the backdrop around it.
+/// VideoPlayer can't do either: it always fits the video and draws its own black bars.
+private struct ReelVideoView: UIViewRepresentable {
     let player: AVPlayer
 
     func makeUIView(context: Context) -> PlayerView {
         let view = PlayerView()
-        view.playerLayer.videoGravity = .resizeAspectFill
-        view.playerLayer.player = player
         view.isUserInteractionEnabled = false    // taps go to the reel (pause, double-tap like)
         view.accessibilityElementsHidden = true
+        view.player = player
         return view
     }
 
     func updateUIView(_ view: PlayerView, context: Context) {
-        if view.playerLayer.player !== player { view.playerLayer.player = player }
+        if view.player !== player { view.player = player }
     }
 
     final class PlayerView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
-        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+        private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+        private var readyObservation: NSKeyValueObservation?
+
+        var player: AVPlayer? {
+            get { playerLayer.player }
+            set {
+                playerLayer.player = newValue
+                playerLayer.videoGravity = .resizeAspect
+                // The video's size is known once its first frame is ready.
+                readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] _, _ in
+                    DispatchQueue.main.async { self?.updateGravity() }
+                }
+            }
+        }
+
+        private func updateGravity() {
+            guard let size = playerLayer.player?.currentItem?.presentationSize,
+                  size.width > 0, size.height > 0 else { return }
+            playerLayer.videoGravity = size.width > size.height ? .resizeAspect : .resizeAspectFill
+        }
+    }
+}
+
+/// The reel's first frame, blurred and darkened, behind a landscape video: the Cloudinary
+/// poster, or for a seller's video still on the phone, the frame saved with it.
+private struct BlurredBackdrop: View {
+    let reel: Reel
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let url = reel.photoURL {
+                    RemotePhoto(url: url, width: 300)
+                } else if let data = reel.imageData, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            }
+            .blur(radius: 28, opaque: true)
+            .overlay(Color.black.opacity(0.3))
+            .clipped()
+            .allowsHitTesting(false)
     }
 }
 
@@ -271,7 +311,9 @@ struct ReelPage: View {
         if let player {
             // In an overlay, so a wide video can't push the caption and buttons off the screen.
             Color.black
-                .overlay { FillingVideoView(player: player) }
+                // A landscape video is shown whole, on a blurred copy of its first frame.
+                .overlay { BlurredBackdrop(reel: reel) }
+                .overlay { ReelVideoView(player: player) }
                 .clipped()
         } else if let data = reel.imageData, let image = UIImage(data: data) {
             Color.black.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
