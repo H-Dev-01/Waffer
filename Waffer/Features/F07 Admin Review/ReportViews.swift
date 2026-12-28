@@ -237,7 +237,7 @@ struct ReportDetailView: View {
     private func resolve(_ item: ReportCase, _ resolution: ReportResolution) {
         if resolution == .hidden {
             switch item.target {
-            case .reel(let id): reels.setHidden(true, reelID: id)
+            case .reel(let id): reels.setHidden(true, reelID: id, byStaff: true)
             case .offer(let id): discovery.hide(offerID: id)
             case .comment(let id, let reelID): reels.hideComment(id, on: reelID)
             }
