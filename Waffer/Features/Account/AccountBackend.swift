@@ -139,12 +139,16 @@ enum AccountBackend {
 
     /// A sign-up that was left on the code step: removes the unfinished Firebase account. Only
     /// when users/{uid} was read and isn't there: a failed read (no connection) never deletes.
+    /// An account older than a day is only signed out, in case it's a finished one whose profile
+    /// never reached the server: signing in again writes the profile (Abbas's review on #139).
     static func cancelUnfinishedAccount() async {
         guard let user = signedInUser,
               let snapshot = try? await userDocument(user.uid).getDocument(source: .server),
               !snapshot.exists else { return }
         let unfinished = user
+        let isRecent = (user.metadata.creationDate ?? .distantPast) > Date.now.addingTimeInterval(-24 * 60 * 60)
         await signOut()
+        guard isRecent else { return }
         do { try await unfinished.delete() }
         catch { Backend.log.error("Couldn't remove an unfinished sign-up: \(error.localizedDescription, privacy: .public)") }
     }
