@@ -9,6 +9,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct ProfileView: View {
     @Environment(AccountStore.self) private var account
@@ -370,6 +371,7 @@ struct LanguageSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
+    @State private var contentHeight: CGFloat = 360
 
     var body: some View {
         // Scrolls and opens full height at large text sizes, so Done is never cut off.
@@ -408,9 +410,10 @@ struct LanguageSheet: View {
             Button("Done") { dismiss() }.buttonStyle(.wafferPrimary)
         }
         .padding(20)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(360), .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
         .presentationBackground(WafferTheme.cream)
     }
 }
@@ -421,6 +424,16 @@ struct AppearanceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
+    @State private var contentHeight: CGFloat = 300
+
+    /// The chosen appearance as light or dark. The app changes behind this sheet, but an open sheet
+    /// keeps the colours it opened with, so it sets its own. "System" reads the iPhone's setting,
+    /// because `nil` would leave the last choice on the sheet.
+    private var scheme: ColorScheme {
+        if let chosen = appearance.colorScheme { return chosen }
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return scene?.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+    }
 
     var body: some View {
         // Scrolls and opens full height at large text sizes, so Done is never cut off.
@@ -452,9 +465,12 @@ struct AppearanceSheet: View {
             Button("Done") { dismiss() }.buttonStyle(.wafferPrimary)
         }
         .padding(20)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(300), .large])
-        .presentationBackground(WafferTheme.cream)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
+        .environment(\.colorScheme, scheme)
+        .presentationBackground { WafferTheme.cream.environment(\.colorScheme, scheme) }
+        .preferredColorScheme(scheme)
     }
 }

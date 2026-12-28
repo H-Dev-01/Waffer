@@ -178,8 +178,9 @@ struct WelcomeView: View {
                 .padding(.vertical, 8)
                 .background(.white.opacity(0.18), in: .capsule)
         }
-        .accessibilityLabel("Language")
-        .accessibilityValue(Text(verbatim: language.nativeName))
+        // VoiceOver reads what the button says, then what it does.
+        .accessibilityLabel(Text(verbatim: language == .english ? "العربية" : "English"))
+        .accessibilityHint(language == .english ? "Changes the app to Arabic" : "Changes the app to English")
     }
 
     @ViewBuilder private func heroTags(fixed: Bool) -> some View {
