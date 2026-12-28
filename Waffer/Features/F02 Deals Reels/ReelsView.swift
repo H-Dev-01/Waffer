@@ -297,7 +297,7 @@ struct ReelPage: View {
                 Text(reel.business.name)
                     .font(.subheadline.weight(.bold))
                     .lineLimit(1)
-                Button(store.isFollowing(reel.business) ? "Following" : "Follow") {
+                Button(store.isFollowing(reel.business) ? LocalizedStringKey("Following") : "Follow") {
                     store.toggleFollow(reel.business)
                 }
                 .font(.caption.weight(.semibold))
@@ -331,10 +331,10 @@ struct ReelPage: View {
 
     private var actionRail: some View {
         VStack(spacing: 16) {
-            railButton(store.isLiked(reel) ? "heart.fill" : "heart", label: compact(store.likeCount(reel)),
+            railButton(store.isLiked(reel) ? "heart.fill" : "heart", label: LocalizedStringKey(compact(store.likeCount(reel))),
                        tint: store.isLiked(reel) ? WafferTheme.red : .white,
                        accessibility: store.isLiked(reel) ? "Unlike" : "Like") { store.toggleLike(reel) }
-            railButton("bubble.right", label: compact(reel.commentCount), accessibility: "Comments", action: onComments)
+            railButton("bubble.right", label: LocalizedStringKey(compact(reel.commentCount)), accessibility: "Comments", action: onComments)
             railButton(store.isSaved(reel) ? "bookmark.fill" : "bookmark", label: store.isSaved(reel) ? "Saved" : "Save",
                        accessibility: store.isSaved(reel) ? "Remove from saved" : "Save reel") { store.toggleSave(reel) }
             railButton("square.and.arrow.up", label: "Share", accessibility: "Share", action: onShare)
@@ -357,7 +357,7 @@ struct ReelPage: View {
         .sensoryFeedback(.selection, trigger: store.isLiked(reel))
     }
 
-    private func railButton(_ symbol: String, label: String, tint: Color = .white, accessibility: String,
+    private func railButton(_ symbol: String, label: LocalizedStringKey, tint: Color = .white, accessibility: LocalizedStringKey,
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
@@ -470,7 +470,7 @@ private struct FollowingEmptyState: View {
                     SuggestionRow(business: business)
                 }
 
-                Button(store.followedBusinessIDs.isEmpty ? "Follow a home business to continue" : "Discover more in For you",
+                Button(store.followedBusinessIDs.isEmpty ? LocalizedStringKey("Follow a home business to continue") : "Discover more in For you",
                        action: showForYou)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.white.opacity(store.followedBusinessIDs.isEmpty ? 0.5 : 1))
@@ -525,7 +525,7 @@ private struct SuggestionRow: View {
     private var names: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(business.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-            Text("\(business.category.rawValue) · \(business.area.name)")
+            Text("\(Text(LocalizedStringKey(business.category.rawValue))) · \(Text(LocalizedStringKey(business.area.name)))")
                 .font(.caption).foregroundStyle(.white.opacity(0.6))
         }
         .fixedSize(horizontal: false, vertical: true)

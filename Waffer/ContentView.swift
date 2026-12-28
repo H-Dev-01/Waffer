@@ -18,6 +18,7 @@ struct ContentView: View {
     @Environment(AccountStore.self) private var account
     @Environment(BusinessAccountStore.self) private var business
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
+    @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
 
     var body: some View {
         Group {
@@ -32,6 +33,9 @@ struct ContentView: View {
         .animation(.default, value: mode)
         // AUTH-3: Profile › Appearance (System, Light or Dark) applies to the whole app.
         .preferredColorScheme(appearance.colorScheme)
+        // RTL-1: Profile › Language (or the Welcome button) translates the app and flips it right-to-left.
+        .environment(\.locale, language.locale)
+        .environment(\.layoutDirection, language.layoutDirection)
         .onChange(of: allowedMode, initial: true) { _, allowed in
             if allowed != mode { mode = allowed }
         }

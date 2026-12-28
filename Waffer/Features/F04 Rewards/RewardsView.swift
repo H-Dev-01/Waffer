@@ -17,6 +17,7 @@ struct RewardsView: View {
     @Environment(AppRouter.self) private var router
     @AppStorage("profile.firstName") private var firstName = ""
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale   // RTL-1: for strings built in code
 
     enum CostFilter: String, CaseIterable { case all = "All", under800 = "Under 800", under1500 = "Under 1,500" }
 
@@ -25,7 +26,7 @@ struct RewardsView: View {
     @State private var shortOf: (item: CatalogueVoucher, needed: Int)?   // 4.5
     @State private var codeVoucher: Voucher?                  // 4.4
     @State private var sheet: QuickSheet?
-    @State private var checkInMessage: String?
+    @State private var checkInEarned: Int?
 
     enum QuickSheet: String, Identifiable { case tiers, memberCode, promoCode, invite; var id: String { rawValue } }
 
@@ -114,12 +115,12 @@ struct RewardsView: View {
         }
     }
 
-    private func quickAction(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+    private func quickAction(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) { quickActionLabel(symbol, title) }
             .buttonStyle(.plain)
     }
 
-    private func quickActionLabel(_ symbol: String, _ title: String) -> some View {
+    private func quickActionLabel(_ symbol: String, _ title: LocalizedStringKey) -> some View {
         let layout = isLarge ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 8))
         return layout {
             Image(systemName: symbol)
@@ -152,7 +153,7 @@ struct RewardsView: View {
                     .labelStyle(TintedIconLabelStyle(tint: WafferTheme.red))
                 if !isLarge { Spacer() }
                 if completed > 0 {
-                    Pill(text: "\(completed)-day streak", foreground: WafferTheme.red, background: WafferTheme.redSoft)
+                    Pill(text: String(localized: LocalizedStringResource("\(completed)-day streak", locale: locale)), foreground: WafferTheme.red, background: WafferTheme.redSoft)
                 }
             }
             Text("+\(RewardsStore.checkInPoints) points a day. Day 7 adds a \(RewardsStore.streakBonus)-point bonus.")
@@ -183,15 +184,22 @@ struct RewardsView: View {
             .accessibilityElement()
             .accessibilityLabel("\(completed) of 7 days checked in")
 
-            Button(checkedIn ? "Checked in · come back tomorrow" : "Check in today · +\(rewards.earned(today == 7 ? RewardsStore.checkInPoints + RewardsStore.streakBonus : RewardsStore.checkInPoints))") {
+            Button {
                 let earned = rewards.checkIn()
-                if earned > 0 { checkInMessage = "+\(earned) points added" }
+                if earned > 0 { checkInEarned = earned }
+            } label: {
+                // Text, not a String, so both titles are translated (RTL-1).
+                if checkedIn {
+                    Text("Checked in · come back tomorrow")
+                } else {
+                    Text("Check in today · +\(rewards.earned(today == 7 ? RewardsStore.checkInPoints + RewardsStore.streakBonus : RewardsStore.checkInPoints))")
+                }
             }
             .buttonStyle(.wafferPrimary)
             .disabled(checkedIn)
 
-            if let checkInMessage {
-                Label(checkInMessage, systemImage: "checkmark.circle.fill")
+            if let checkInEarned {
+                Label("+\(checkInEarned) points added", systemImage: "checkmark.circle.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(WafferTheme.green)
             }
@@ -215,13 +223,14 @@ struct RewardsView: View {
                     .background(WafferTheme.goldSoft, in: .rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Play & win").font(.headline).foregroundStyle(WafferTheme.ink)
-                    Text("\(left) play\(left == 1 ? "" : "s") left today · win vouchers from home businesses")
+                    Text(left == 1 ? LocalizedStringKey("1 play left today · win vouchers from home businesses")
+                                   : "\(left) plays left today · win vouchers from home businesses")
                         .font(.caption).foregroundStyle(WafferTheme.muted)
                         .multilineTextAlignment(.leading)
                 }
                 if !isLarge {
                     Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(WafferTheme.muted)
+                    Image(systemName: "chevron.forward").foregroundStyle(WafferTheme.muted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -334,7 +343,7 @@ struct RewardsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Ways to earn").sectionLabel()
             VStack(spacing: 0) {
-                let ways: [(symbol: String, title: String, detail: String, points: Int)] = [
+                let ways: [(symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey, points: Int)] = [
                     ("calendar", "Daily check-in", "Every day", RewardsStore.checkInPoints),
                     ("bag", "Order with an offer", "From any Waffer home business", 50),
                     ("person.2", "Invite a friend", "When they redeem their first deal", 100),
@@ -430,7 +439,7 @@ struct MembershipCard: View {
                 Text("WAFFER REWARDS").font(.caption.weight(.bold)).kerning(1.5).foregroundStyle(WafferTheme.star)
                 if !typeSize.isAccessibilitySize { Spacer() }
                 Label {
-                    Text(tier.rawValue).foregroundStyle(WafferTheme.white).fixedSize()
+                    Text(LocalizedStringKey(tier.rawValue)).foregroundStyle(WafferTheme.white).fixedSize()
                 } icon: {
                     Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
                 }
@@ -458,7 +467,7 @@ struct MembershipCard: View {
                 .padding(.top, 6)
                 .accessibilityHidden(true)
             row {
-                Text(tier == .gold ? "Gold member" : "\(pointsToGold.formatted()) to Gold")
+                Text(tier == .gold ? LocalizedStringKey("Gold member") : "\(pointsToGold.formatted()) to Gold")
                 if !typeSize.isAccessibilitySize { Spacer() }
                 Text("Gold at \(MembershipTier.goldThreshold.formatted())")
             }
