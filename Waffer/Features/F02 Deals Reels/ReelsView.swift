@@ -142,6 +142,9 @@ struct ReelPager: View {
             }
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $currentID)
+            // Each page ends at the top of the tab bar, but a scroll view draws under the bars,
+            // so the next reel showed through the see-through tab bar. Clipping leaves black there.
+            .clipped()
             .onAppear {
                 // Opened on a given reel (a shared link or a saved reel).
                 if let currentID { proxy.scrollTo(currentID, anchor: .top) }
@@ -150,6 +153,32 @@ struct ReelPager: View {
         .sheet(item: $commentsReel) { CommentsSheet(reelID: $0.id) }
         .sheet(item: $shareReel) { ShareReelSheet(reel: $0) }
         .sheet(item: $reportReel) { ReportReelSheet(reel: $0) }
+    }
+}
+
+// MARK: - Video that fills the screen
+
+/// A reel's video, filling the page like a photo does. VideoPlayer always fits the whole
+/// frame, so a landscape video had black bars above and below it.
+private struct FillingVideoView: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.playerLayer.videoGravity = .resizeAspectFill
+        view.playerLayer.player = player
+        view.isUserInteractionEnabled = false    // taps go to the reel (pause, double-tap like)
+        view.accessibilityElementsHidden = true
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {
+        if view.playerLayer.player !== player { view.playerLayer.player = player }
+    }
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     }
 }
 
@@ -242,7 +271,7 @@ struct ReelPage: View {
         if let player {
             // In an overlay, so a wide video can't push the caption and buttons off the screen.
             Color.black
-                .overlay { VideoPlayer(player: player).disabled(true).aspectRatio(9 / 16, contentMode: .fill) }
+                .overlay { FillingVideoView(player: player) }
                 .clipped()
         } else if let data = reel.imageData, let image = UIImage(data: data) {
             Color.black.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
