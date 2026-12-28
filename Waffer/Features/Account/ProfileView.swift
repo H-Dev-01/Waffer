@@ -9,7 +9,6 @@
 //
 
 import SwiftUI
-import UIKit
 
 struct ProfileView: View {
     @Environment(AccountStore.self) private var account
@@ -28,8 +27,10 @@ struct ProfileView: View {
     @State private var showingLanguage = false
     @State private var showingAppearance = false
     @State private var confirmingLogOut = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let appColors = colorScheme   // read here, so the open Appearance sheet is told when it changes
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 identity
@@ -49,7 +50,7 @@ struct ProfileView: View {
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showingLanguage) { LanguageSheet() }
-        .sheet(isPresented: $showingAppearance) { AppearanceSheet() }
+        .sheet(isPresented: $showingAppearance) { AppearanceSheet(appColors: appColors) }
         .alert("Log out of Waffer?", isPresented: $confirmingLogOut) {
             Button("Log out", role: .destructive) { account.signOut() }
             Button("Cancel", role: .cancel) {}
@@ -426,14 +427,12 @@ struct AppearanceSheet: View {
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
     @State private var contentHeight: CGFloat = 300
 
-    /// The chosen appearance as light or dark. The app changes behind this sheet, but an open sheet
-    /// keeps the colours it opened with, so it sets its own. "System" reads the iPhone's setting,
-    /// because `nil` would leave the last choice on the sheet.
-    private var scheme: ColorScheme {
-        if let chosen = appearance.colorScheme { return chosen }
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        return scene?.traitCollection.userInterfaceStyle == .dark ? .dark : .light
-    }
+    /// Light or dark, as the app behind this sheet shows it right now.
+    let appColors: ColorScheme
+
+    /// The app changes behind this sheet, but an open sheet keeps the colours it opened with, so it
+    /// sets its own. With "System" it follows the app, which follows the iPhone.
+    private var scheme: ColorScheme { appearance.colorScheme ?? appColors }
 
     var body: some View {
         // Scrolls and opens full height at large text sizes, so Done is never cut off.
