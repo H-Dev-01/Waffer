@@ -60,10 +60,14 @@ struct ContentView: View {
 
     /// With Arabic in the app, an iPad set to Arabic opened UIKit parts (sheets, the tab bar)
     /// right to left even with English chosen, so the scene's direction follows the app's.
+    private static var appliedLanguage: AppLanguage?
+
     private static func setUIKitDirection(_ language: AppLanguage) {
+        // Reading `traitOverrides.layoutDirection` before it is set crashes, so it is only set.
+        guard appliedLanguage != language else { return }
+        appliedLanguage = language
         let direction = UITraitEnvironmentLayoutDirection(language.layoutDirection)
-        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes
-        where scene.traitOverrides.layoutDirection != direction {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.traitOverrides.layoutDirection = direction
         }
         UIView.appearance().semanticContentAttribute =
