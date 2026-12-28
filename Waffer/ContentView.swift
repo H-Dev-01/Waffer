@@ -65,10 +65,10 @@ struct ContentView: View {
     private static func setUIKitDirection(_ language: AppLanguage) {
         // Reading `traitOverrides.layoutDirection` before it is set crashes, so it is only set.
         guard appliedLanguage != language else { return }
-        appliedLanguage = language
         let direction = UITraitEnvironmentLayoutDirection(language.layoutDirection)
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.traitOverrides.layoutDirection = direction
+            appliedLanguage = language   // only once a scene has it
         }
         UIView.appearance().semanticContentAttribute =
             language == .arabic ? .forceRightToLeft : .forceLeftToRight
