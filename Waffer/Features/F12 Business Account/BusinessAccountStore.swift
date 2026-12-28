@@ -14,7 +14,8 @@
 //  and followed live: staff follow all of them, an applicant only their own (the rules in
 //  BE-7 allow nothing else, because applications hold emails and mobiles). The applicant
 //  gets a Firebase account (users/{uid}, role seller) and signs in with it on Business
-//  sign in. In demo mode applications stay on this device.
+//  sign in. Approving an application also creates the seller's own business in
+//  businesses/{id}. In demo mode applications stay on this device.
 //
 
 import Foundation
@@ -282,6 +283,39 @@ final class BusinessAccountStore {
         }
     }
 
+    /// Saves an approval together with the seller's own business in businesses/{id}: both are
+    /// saved or neither is. `ownerUID` is what lets the seller, and nobody else, manage it.
+    private func uploadApproval(_ id: UUID) {
+        guard isLive, let application = application(id: id) else { return }
+        guard let ownerUID = application.ownerUID else {
+            Backend.log.notice("Approved an application without an account: no business was created.")
+            upload(id)
+            return
+        }
+        let business = BusinessRecord(application.newBusiness(), ownerUID: ownerUID)
+        Backend.save("approved business") { batch in
+            try batch.setData(from: ApplicationRecord(application), forDocument: Self.applicationDocument(id))
+            try batch.setData(from: business, forDocument: Self.businessDocument(id))
+        }
+    }
+
+    /// Undo right after approving: back to pending, without the business it created.
+    private func uploadUndoneApproval(_ id: UUID) {
+        guard isLive, let application = application(id: id) else { return }
+        Backend.save("undone approval") { batch in
+            try batch.setData(from: ApplicationRecord(application), forDocument: Self.applicationDocument(id))
+            batch.deleteDocument(Self.businessDocument(id))
+        }
+    }
+
+    private static func applicationDocument(_ id: UUID) -> DocumentReference {
+        Backend.collection(FirestorePath.applications).document(id.uuidString)
+    }
+
+    private static func businessDocument(_ id: UUID) -> DocumentReference {
+        Backend.collection(FirestorePath.businesses).document(id.uuidString)
+    }
+
     /// Firebase errors in the applicant's words.
     private static func businessError(_ error: Error, fallback: BusinessError) -> BusinessError {
         if let known = error as? BusinessError { return known }
@@ -533,14 +567,17 @@ final class BusinessAccountStore {
 
     // MARK: Admin decisions
 
+    /// Approves the application. With Firebase this also creates the seller's own business.
     func approve(id: UUID, now: Date = .now) {
-        guard let index = applications.firstIndex(where: { $0.id == id }) else { return }
+        // Already approved (by another staff member): the seller may have changed their business.
+        guard let index = applications.firstIndex(where: { $0.id == id }),
+              applications[index].status != .approved else { return }
         applications[index].status = .approved
         applications[index].decidedAt = now
         applications[index].declineReason = nil
         applications[index].declineNote = nil
         save()
-        upload(id)
+        uploadApproval(id)
     }
 
     func decline(id: UUID, reason: DeclineReason, note: String?, now: Date = .now) {
@@ -557,12 +594,13 @@ final class BusinessAccountStore {
     /// Undo from the toast: back to the New tab.
     func undoDecision(id: UUID) {
         guard let index = applications.firstIndex(where: { $0.id == id }) else { return }
+        let wasApproved = applications[index].status == .approved
         applications[index].status = .pending
         applications[index].decidedAt = nil
         applications[index].declineReason = nil
         applications[index].declineNote = nil
         save()
-        upload(id)
+        if wasApproved { uploadUndoneApproval(id) } else { upload(id) }
     }
 
     // MARK: Private

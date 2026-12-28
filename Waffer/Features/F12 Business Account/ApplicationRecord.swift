@@ -62,3 +62,23 @@ extension ApplicationRecord {
             ownerUID: ownerUID)
     }
 }
+
+// MARK: - The approved seller's business
+
+extension BusinessApplication {
+    /// The business staff create by approving this application (businesses/{id}). It has the
+    /// application's id, so one application can never make two businesses.
+    ///
+    /// It starts without a menu, offers or reviews. The application only asks for an area, so
+    /// the pin is the middle of that area until the seller saves an address in Pickup settings.
+    func newBusiness(approvedAt: Date = .now) -> Business {
+        var fulfilment: Set<Fulfilment> = []
+        if offersPickup { fulfilment.insert(.pickup) }
+        if offersDelivery { fulfilment.insert(.delivery) }
+        return Business(id: id, name: businessName, owner: ownerName, category: category, area: area,
+                        address: area.name, latitude: area.latitude, longitude: area.longitude,
+                        // Gregorian, also on a phone set to the Islamic calendar.
+                        sinceYear: Calendar(identifier: .gregorian).component(.year, from: approvedAt),
+                        rating: 0, reviewCount: 0, isRegistered: true, fulfilment: fulfilment)
+    }
+}
