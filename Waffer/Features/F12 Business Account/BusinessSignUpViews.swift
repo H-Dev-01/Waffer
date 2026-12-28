@@ -216,11 +216,13 @@ struct BusinessSignInView: View {
     }
 
     private func signIn() {
-        do {
-            let isDemoSeller = try business.signIn(email: email, password: password)
-            if isDemoSeller { withAnimation { mode = .merchant } }
-        } catch {
-            self.error = (error as? LocalizedError)?.errorDescription
+        Task {
+            do {
+                let opensSellerApp = try await business.signIn(email: email, password: password)
+                if opensSellerApp { withAnimation { mode = .merchant } }
+            } catch {
+                self.error = (error as? LocalizedError)?.errorDescription
+            }
         }
     }
 
@@ -547,6 +549,7 @@ struct VerifyBusinessStepView: View {
 
     @State private var code = ""
     @State private var error: String?
+    @State private var isSubmitting = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -603,9 +606,9 @@ struct VerifyBusinessStepView: View {
                     }
                 }
 
-                Button("Verify and create account", action: verify)
+                Button(isSubmitting ? "Creating your account…" : "Verify and create account", action: verify)
                     .buttonStyle(.wafferPrimary)
-                    .disabled(code.count != 6)
+                    .disabled(code.count != 6 || isSubmitting)
 
                 HStack(spacing: 4) {
                     Text("Wrong number?").foregroundStyle(WafferTheme.muted)
@@ -628,10 +631,15 @@ struct VerifyBusinessStepView: View {
     }
 
     private func verify() {
-        do {
-            try business.verifyAndSubmit(code: code)
-        } catch {
-            self.error = (error as? LocalizedError)?.errorDescription
+        guard !isSubmitting else { return }
+        isSubmitting = true
+        Task {
+            defer { isSubmitting = false }
+            do {
+                try await business.verifyAndSubmit(code: code)
+            } catch {
+                self.error = (error as? LocalizedError)?.errorDescription
+            }
         }
     }
 }

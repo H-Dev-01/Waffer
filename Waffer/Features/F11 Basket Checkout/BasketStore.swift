@@ -43,9 +43,9 @@ final class BasketStore {
         return offer.itemName.compare(item.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 
-    /// The line's offer while it's still live.
+    /// The line's offer while it's live: started (F05 start date, #141) and not ended.
     func liveOffer(for line: BasketLine, now: Date = .now) -> Offer? {
-        guard let offer = line.offer, !offer.isExpired(at: now) else { return nil }
+        guard let offer = line.offer, offer.hasStarted(at: now), !offer.isExpired(at: now) else { return nil }
         return offer
     }
 
