@@ -25,8 +25,9 @@ struct AccountTypeSheet: View {
         ScrollView {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Create an account").font(.wafferHeadline(26))
+                Text("Create an account").wafferHeadlineFont(26)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 Text("How will you use Waffer? You can't switch an account between the two later.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -39,12 +40,7 @@ struct AccountTypeSheet: View {
                    detail: "Sell what you make at home. Post offers, take pickup orders and run rewards.",
                    tags: ["Offers", "Orders", "Rewards games"], symbol: "list.clipboard",
                    tint: WafferTheme.gold, background: WafferTheme.goldSoft) { choose(onBusiness) }
-            HStack(spacing: 4) {
-                Text("Already have an account?").foregroundStyle(WafferTheme.muted)
-                Button("Sign in") { choose(onSignIn) }.fontWeight(.semibold)
-            }
-            .font(.subheadline)
-            .frame(maxWidth: .infinity)
+            PromptLink(prompt: "Already have an account?", link: "Sign in") { choose(onSignIn) }
         }
         .padding(20)
         }
@@ -77,17 +73,18 @@ struct AccountTypeSheet: View {
                     .foregroundStyle(tint)
                     .frame(width: 48, height: 48)
                     .background(background, in: .rect(cornerRadius: 12))
+                    .decorativeIcon()
                 VStack(alignment: .leading, spacing: 6) {
                     // The badge goes under the title when both don't fit on one line.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) {
                             Text(title).font(.headline).foregroundStyle(WafferTheme.ink).fixedSize()
-                            if let badge { Pill(text: badge, foreground: WafferTheme.gold, background: WafferTheme.goldSoft) }
+                            if let badge { Pill(text: badge, foreground: WafferTheme.goldDark, background: WafferTheme.goldSoft) }
                         }
                         VStack(alignment: .leading, spacing: 6) {
                             Text(title).font(.headline).foregroundStyle(WafferTheme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
-                            if let badge { Pill(text: badge, foreground: WafferTheme.gold, background: WafferTheme.goldSoft) }
+                            if let badge { Pill(text: badge, foreground: WafferTheme.goldDark, background: WafferTheme.goldSoft) }
                         }
                     }
                     Text(detail).font(.subheadline).foregroundStyle(WafferTheme.muted)
@@ -101,7 +98,8 @@ struct AccountTypeSheet: View {
                 }
                 if !large {
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                    Image(systemName: "chevron.forward").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -147,10 +145,11 @@ private struct BusinessStepHeader: View {
             }
             .accessibilityHidden(true)
             Text("Step \(step) of 4 · \(label)").sectionLabel()
-            Text(title).font(.wafferHeadline(28)).foregroundStyle(WafferTheme.ink)
+            Text(title).wafferHeadlineFont(28).foregroundStyle(WafferTheme.ink)
             Text(subtitle).font(.subheadline).foregroundStyle(WafferTheme.muted)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -191,26 +190,18 @@ struct BusinessSignInView: View {
                     ProviderButton(provider: .google, title: "Continue with Google") { social(.google) }
                 }
                 VStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Text("Not a business?").foregroundStyle(WafferTheme.muted)
-                        Button("Personal sign in") { path = [.signIn] }.fontWeight(.semibold)
-                    }
-                    HStack(spacing: 4) {
-                        Text("New business?").foregroundStyle(WafferTheme.muted)
-                        Button("Create a business account") {
-                            business.startNewApplication()
-                            path.append(.businessOwner)
-                        }
-                        .fontWeight(.semibold)
+                    PromptLink(prompt: "Not a business?", link: "Personal sign in") { path = [.signIn] }
+                    PromptLink(prompt: "New business?", link: "Create a business account") {
+                        business.startNewApplication()
+                        path.append(.businessOwner)
                     }
                 }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
             }
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
         .wafferScreen("")
+        .announces(error)
         .onChange(of: email) { error = nil }
         .onChange(of: password) { error = nil }
     }
@@ -272,17 +263,13 @@ struct BusinessOwnerStepView: View {
                           error: submitted ? confirmError : nil, contentType: .newPassword)
                 SellerTermsCheckbox(accepted: $acceptedTerms, error: submitted && !acceptedTerms)
                 Button("Continue", action: next).buttonStyle(.wafferPrimary)
-                HStack(spacing: 4) {
-                    Text("Already have an account?").foregroundStyle(WafferTheme.muted)
-                    Button("Sign in") { path = [.businessSignIn] }.fontWeight(.semibold)
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
+                PromptLink(prompt: "Already have an account?", link: "Sign in") { path = [.businessSignIn] }
             }
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
         .wafferScreen("")
+        .announces(serverError)
         .onChange(of: draft.email) { serverError = nil }
     }
 
@@ -296,7 +283,10 @@ struct BusinessOwnerStepView: View {
         let draft = business.draft
         guard AccountValidation.isValidName(draft.ownerName), AccountValidation.isValidMobile(draft.mobile),
               AccountValidation.isValidEmail(draft.email), AccountValidation.isValidPassword(draft.password),
-              confirmError == nil, acceptedTerms else { return }
+              confirmError == nil, acceptedTerms else {
+            VoiceOver.say("Check the form. Some details are missing or not right.")
+            return
+        }
         do {
             try business.checkOwnerDetails()
             path.append(.businessDetails)
@@ -313,21 +303,20 @@ private struct SellerTermsCheckbox: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { accepted.toggle() } label: {
-                Image(systemName: accepted ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundStyle(accepted ? WafferTheme.red : (error ? WafferTheme.red : WafferTheme.border))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("I agree to Waffer's Seller Terms")
-            .accessibilityAddTraits(accepted ? .isSelected : [])
-            HStack(spacing: 4) {
-                Text("I agree to Waffer's").foregroundStyle(WafferTheme.muted)
-                Button("Seller Terms") { showingTerms = true }.fontWeight(.semibold)
+            FormCheckbox(label: "I agree to Waffer's Seller Terms", isOn: $accepted, error: error)
+            // Side by side, or the link under the text when they don't fit (large text).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) { agreement }
+                VStack(alignment: .leading, spacing: 4) { agreement }
             }
             .font(.subheadline)
         }
         .sheet(isPresented: $showingTerms) { TermsSheet() }
+    }
+
+    @ViewBuilder private var agreement: some View {
+        Text("I agree to Waffer's").foregroundStyle(WafferTheme.muted)
+        Button("Seller Terms") { showingTerms = true }.fontWeight(.semibold)
     }
 }
 
@@ -367,9 +356,12 @@ struct BusinessDetailsStepView: View {
                     }
                 }
 
-                HStack(alignment: .top, spacing: 12) {
+                // One under the other at the largest text sizes, so "Muharraq" and the CR number
+                // aren't cut off (Ali's note on #139).
+                AdaptiveStack(alignment: .top, spacing: 12) { _ in
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Area").font(.subheadline.weight(.semibold))
+                            .accessibilityHidden(true)   // read as the menu's name (below)
                         Menu {
                             Picker("Area", selection: $business.draft.areaID) {
                                 ForEach(Area.all) { area in Text(area.name).tag(area.id) }
@@ -384,6 +376,8 @@ struct BusinessDetailsStepView: View {
                             .padding(14)
                             .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
                         }
+                        .accessibilityLabel("Area")
+                        .accessibilityValue(Area.all.first { $0.id == draft.areaID }?.name ?? "Not chosen")
                     }
                     AuthField(label: "Sijili CR number", placeholder: "e.g. 123456-1", text: $business.draft.crNumber,
                               error: submitted && !BusinessValidation.isValidCR(draft.crNumber) ? "Use the format 123456-1." : nil,
@@ -429,7 +423,10 @@ struct BusinessDetailsStepView: View {
         submitted = true
         let draft = business.draft
         guard AccountValidation.isValidName(draft.businessName), BusinessValidation.isValidCR(draft.crNumber),
-              draft.offersPickup || draft.offersDelivery else { return }
+              draft.offersPickup || draft.offersDelivery else {
+            VoiceOver.say("Check the form. Some details are missing or not right.")
+            return
+        }
         if draft.offersDelivery && !draft.plan.allowsDelivery { business.draft.plan = .pro }
         path.append(.businessPlan)
     }
@@ -439,6 +436,7 @@ struct BusinessDetailsStepView: View {
 
 struct ChoosePlanStepView: View {
     @Environment(BusinessAccountStore.self) private var business
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var path: [AuthRoute]
 
     var body: some View {
@@ -455,21 +453,32 @@ struct ChoosePlanStepView: View {
                 if draft.offersDelivery && !draft.plan.allowsDelivery {
                     InfoNote(text: "Delivery needs Pro or Premium. On Starter, customers collect from your home.")
                 }
+                // At the largest text sizes the bar covered a third of the plans, so it goes at the
+                // end of the page instead (Ali's note on #139).
+                if typeSize.isAccessibilitySize { continueButton }
             }
             .padding(20)
         }
         .wafferScreen("")
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 6) {
-                Button(draft.plan.isFree ? "Continue with Starter" : "Continue with \(draft.plan.summary)", action: next)
-                    .buttonStyle(.wafferPrimary)
-                Text(draft.plan.isFree ? "Free to start · 2.5% per sale" : "First month is billed only after approval")
-                    .font(.caption).foregroundStyle(WafferTheme.muted)
+            if !typeSize.isAccessibilitySize {
+                continueButton
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
+                    .background(.bar)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
-            .background(.bar)
+        }
+    }
+
+    private var continueButton: some View {
+        let plan = business.draft.plan
+        return VStack(spacing: 6) {
+            Button(plan.isFree ? "Continue with Starter" : "Continue with \(plan.summary)", action: next)
+                .buttonStyle(.wafferPrimary)
+            Text(plan.isFree ? "Free to start · 2.5% per sale" : "First month is billed only after approval")
+                .font(.caption).foregroundStyle(WafferTheme.muted)
+                .multilineTextAlignment(.center)
         }
     }
 
@@ -492,27 +501,31 @@ struct PlanCard: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Text(plan.title).font(.headline)
-                    if let badge = plan.badge {
-                        Text(badge)
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(plan == .pro ? Color.white : WafferTheme.gold)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(plan == .pro ? WafferTheme.red : WafferTheme.goldSoft, in: .capsule)
+                HStack(alignment: .top, spacing: 8) {
+                    // The badge goes under the name at the largest text sizes.
+                    AdaptiveStack(spacing: 8) { _ in
+                        Text(plan.title).font(.headline)
+                        if let badge = plan.badge {
+                            Text(badge)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(plan == .pro ? Color.white : WafferTheme.goldDark)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(plan == .pro ? WafferTheme.red : WafferTheme.goldSoft, in: .capsule)
+                        }
                     }
                     Spacer()
                     Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
                         .font(.title3)
-                        .foregroundStyle(isSelected ? WafferTheme.red : WafferTheme.border)
+                        .foregroundStyle(isSelected ? WafferTheme.red : WafferTheme.muted)
+                        .accessibilityHidden(true)   // read as "Selected" (below)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(plan.price).font(.wafferNumber(28, weight: .bold))
+                    Text(plan.price).wafferNumberFont(28, weight: .bold)
                     if !plan.isFree { Text("/ month").font(.subheadline).foregroundStyle(WafferTheme.muted) }
                 }
                 Text(plan.commission)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(isSelected ? WafferTheme.red : WafferTheme.ink)
+                    .foregroundStyle(isSelected ? WafferTheme.redDark : WafferTheme.ink)
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .background(isSelected ? WafferTheme.redSoft : WafferTheme.beige, in: .capsule)
                 Divider()
@@ -525,6 +538,7 @@ struct PlanCard: View {
                             Text(feature).font(.subheadline).foregroundStyle(WafferTheme.ink)
                         } icon: {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(WafferTheme.green)
+                                .accessibilityHidden(true)
                         }
                     }
                 }
@@ -589,6 +603,8 @@ struct VerifyBusinessStepView: View {
                 .accessibilityElement()
                 .accessibilityLabel("Verification code")
                 .accessibilityValue(code.isEmpty ? "Empty" : code.map(String.init).joined(separator: " "))
+                .accessibilityHint("Opens the keyboard to type the 6 digits")
+                .accessibilityAction { focused = true }
 
                 if let error { ErrorText(error) }
 
@@ -610,13 +626,9 @@ struct VerifyBusinessStepView: View {
                     .buttonStyle(.wafferPrimary)
                     .disabled(code.count != 6 || isSubmitting)
 
-                HStack(spacing: 4) {
-                    Text("Wrong number?").foregroundStyle(WafferTheme.muted)
-                    Button("Change it") { path = path.filter { $0 != .businessVerify && $0 != .businessPlan && $0 != .businessDetails } }
-                        .fontWeight(.semibold)
+                PromptLink(prompt: "Wrong number?", link: "Change it") {
+                    path = path.filter { $0 != .businessVerify && $0 != .businessPlan && $0 != .businessDetails }
                 }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
 
                 #if DEBUG
                 if let code = business.verificationCode {
@@ -627,6 +639,7 @@ struct VerifyBusinessStepView: View {
             .padding(20)
         }
         .wafferScreen("")
+        .announces(error)
         .onAppear { focused = true }
     }
 
