@@ -367,26 +367,32 @@ final class BusinessAccountStore {
 
     // MARK: Business sign in
 
-    /// Returns true for the demo seller (opens the seller app). For an applicant,
-    /// signs in to the application's status screen.
+    /// Returns true when the seller app should open: an approved applicant, the owner of a
+    /// business in Firebase, or the demo seller. For any other applicant, signs in to the
+    /// application's status screen and returns false.
     @discardableResult
     func signIn(email: String, password: String) async throws -> Bool {
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
-        #if DEBUG
-        // Demo seller shortcut (debug builds only): opens the seller app.
-        if normalised == Self.demoEmail,
-           AccountStore.hash(password, salt: Self.demoSalt) == Self.demoPasswordHash {
+        let isDemoSeller = Self.isDemoSeller(email: normalised, password: password)
+        if isDemoSeller, !isLive {
             setSellerSession(true)
             return true
         }
-        #endif
         if isLive {
-            // The applicant's Firebase account, then their application.
+            // The seller's Firebase account, then their application or business. The demo seller
+            // signs in to Firebase too: the rules (BE-7) only let the owner of Umm Ali's Kitchen
+            // manage it.
+            await AccountBackend.finishSigningOut()
             let uid: String
             do {
                 uid = try await Auth.auth().signIn(withEmail: normalised, password: password).user.uid
             } catch {
-                throw Self.businessError(error, fallback: .wrongCredentials)
+                let problem = Self.businessError(error, fallback: .wrongCredentials)
+                guard isDemoSeller, problem == .wrongCredentials else { throw problem }
+                // The demo seller's Firebase account isn't there yet: the seller app opens as before.
+                Backend.log.notice("The demo seller has no Firebase account, so the seller app isn't signed in.")
+                setSellerSession(true)
+                return true
             }
             // The list on this phone only has what this phone could read, so ask for the
             // applicant's own application now that they're signed in.
@@ -403,6 +409,14 @@ final class BusinessAccountStore {
             save()
             sessionVersion += 1
             guard let application = applications.first(where: { $0.ownerUID == uid }) else {
+                // An owner set in the Firebase console, like the demo seller, has no application.
+                var opensSellerApp = isDemoSeller
+                if !opensSellerApp { opensSellerApp = await Self.ownsBusiness(uid: uid) }
+                if opensSellerApp {
+                    await AccountBackend.addSellerProfileIfMissing()
+                    setSellerSession(true)
+                    return true
+                }
                 await AccountBackend.signOut()
                 sessionVersion += 1
                 throw own == nil ? BusinessError.network : BusinessError.noApplication
@@ -419,6 +433,22 @@ final class BusinessAccountStore {
               AccountStore.hash(password, salt: application.salt) == hash else { throw BusinessError.wrongCredentials }
         setActive(application.id)
         return false
+    }
+
+    /// The demo seller, in debug builds only.
+    private static func isDemoSeller(email: String, password: String) -> Bool {
+        #if DEBUG
+        return email == demoEmail && AccountStore.hash(password, salt: demoSalt) == demoPasswordHash
+        #else
+        return false
+        #endif
+    }
+
+    /// Whether a business in Firestore belongs to this Firebase user.
+    private static func ownsBusiness(uid: String) async -> Bool {
+        let owned = try? await Backend.collection(FirestorePath.businesses)
+            .whereField("ownerUID", isEqualTo: uid).limit(to: 1).getDocuments(source: .server)
+        return owned?.documents.isEmpty == false
     }
 
     func signOutApplicant() {
@@ -480,6 +510,7 @@ final class BusinessAccountStore {
     private func createSellerAccount(now: Date) async throws -> String {
         let email = draft.email.trimmingCharacters(in: .whitespaces).lowercased()
         let name = draft.ownerName.trimmingCharacters(in: .whitespaces)
+        await AccountBackend.finishSigningOut()
         do {
             let user = try await Auth.auth().createUser(withEmail: email, password: draft.password).user
             let change = user.createProfileChangeRequest()
