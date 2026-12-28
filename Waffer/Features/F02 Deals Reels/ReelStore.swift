@@ -332,7 +332,20 @@ final class ReelStore {
                   let business = businesses[businessID],
                   let id = UUID(uuidString: entry.id) else { return nil }
             return entry.record.reel(id: entry.id, business: business, comments: liveComments[id] ?? [])
+                .map(Self.withSampleMedia)
         }
+    }
+
+    /// The sample reels were seeded (ReelSeeder) before they had videos, and the seeder never
+    /// changes a reel that is already there. So a seeded reel with no media of its own gets
+    /// its video and poster from SampleMedia. A seller's reel is never changed.
+    private static func withSampleMedia(_ reel: Reel) -> Reel {
+        guard reel.videoURL == nil, reel.photoURL == nil,
+              let media = SampleMedia.reelMedia(for: reel.id) else { return reel }
+        var reel = reel
+        reel.videoURL = media.video
+        reel.photoURL = media.poster
+        return reel
     }
 
     /// Follows one user's liked reels, saved reels and followed businesses.
@@ -512,13 +525,7 @@ final class ReelStore {
 
     /// The sample reels, with their videos and poster frames from SampleMedia.
     static func sampleReels() -> [Reel] {
-        sampleReelsWithoutMedia().map { reel in
-            guard let media = SampleMedia.reelMedia(for: reel.id) else { return reel }
-            var reel = reel
-            reel.videoURL = media.video
-            reel.photoURL = media.poster
-            return reel
-        }
+        sampleReelsWithoutMedia().map(withSampleMedia)
     }
 
     private static func sampleReelsWithoutMedia() -> [Reel] {
