@@ -77,7 +77,7 @@ struct CheckoutView: View {
         ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     // Basket summary
-                    HStack(spacing: 12) {
+                    AdaptiveStack(spacing: 12) { isStacked in
                         HStack(spacing: -10) {
                             ForEach(basket.lines.prefix(3)) { line in
                                 ArtworkView(symbol: line.item.symbol, cornerRadius: 10)
@@ -89,16 +89,18 @@ struct CheckoutView: View {
                             Text(business.name).font(.subheadline.weight(.semibold))
                             Text("\(itemsText) · \(basket.total.bd)").font(.caption).foregroundStyle(WafferTheme.muted)
                         }
-                        Spacer()
+                        if !isStacked { Spacer() }
                         Button("Edit") { dismiss() }
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(WafferTheme.red)
+                            .accessibilityLabel("Edit basket")
                     }
                     .wafferCard(padding: 12)
 
                     // Pickup or delivery
                     Text("How do you want it?").sectionLabel()
-                    HStack(spacing: 4) {
+                    // One under the other at the largest text sizes, so "Delivery" doesn't break.
+                    AdaptiveStack(spacing: 4) { _ in
                         segment("Pickup", value: .pickup, enabled: true)
                         segment(canDeliver ? "Delivery · \(BasketStore.deliveryFee.bd)" : "Delivery · not offered",
                                 value: .delivery, enabled: canDeliver)
@@ -139,8 +141,10 @@ struct CheckoutView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Deliver to").font(.subheadline.weight(.semibold))
+                                .accessibilityHidden(true)   // read as the field's name (below)
                             TextField("House, road and block", text: $deliveryAddress, axis: .vertical)
                                 .textContentType(.fullStreetAddress)
+                                .accessibilityLabel("Deliver to: house, road and block")
                                 .padding(14)
                                 .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
                             Text(basket.noticeDays > 0
@@ -237,10 +241,14 @@ struct CheckoutView: View {
             let selected = payment == method
             return Button { payment = method } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: symbol)
-                        .foregroundStyle(WafferTheme.ink)
-                        .frame(width: 40, height: 40)
-                        .background(selected ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 10))
+                    // Left out at the largest text sizes, so "BenefitPay" fits on one line.
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: symbol)
+                            .foregroundStyle(WafferTheme.ink)
+                            .frame(width: 40, height: 40)
+                            .background(selected ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 10))
+                            .decorativeIcon()
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                         Text(subtitle).font(.caption).foregroundStyle(WafferTheme.muted)
@@ -248,7 +256,9 @@ struct CheckoutView: View {
                     Spacer()
                     Image(systemName: selected ? "largecircle.fill.circle" : "circle")
                         .font(.title3)
-                        .foregroundStyle(selected ? WafferTheme.red : WafferTheme.border)
+                        .foregroundStyle(selected ? WafferTheme.red : WafferTheme.muted)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .accessibilityHidden(true)   // read as "Selected" (below)
                 }
                 .padding(12)
                 .background(selected ? WafferTheme.redSoft : WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
@@ -387,16 +397,20 @@ struct CheckoutView: View {
                         .foregroundStyle(WafferTheme.red)
                         .frame(width: 44, height: 44)
                         .background(WafferTheme.redSoft, in: .rect(cornerRadius: 12))
+                        .decorativeIcon()
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Confirm payment").font(.headline)
+                            .accessibilityAddTraits(.isHeader)
                         Text("Approve this payment in your BenefitPay app").font(.subheadline).foregroundStyle(WafferTheme.muted)
                     }
                 }
                 VStack(spacing: 6) {
                     Text("Amount to pay").font(.subheadline).foregroundStyle(WafferTheme.muted)
-                    Text(amount.bd).font(.wafferNumber(34))
+                    Text(amount.bd).wafferNumberFont(34)
+                        .lineLimit(1).minimumScaleFactor(0.5)
                 }
                 .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
                 .wafferCard(padding: 18)
 
                 VStack(spacing: 8) {
@@ -436,6 +450,7 @@ struct CheckoutView: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
         .interactiveDismissDisabled(isApproving)
+        .announces(isApproving ? "Waiting for approval" : nil)
     }
 
     /// Until BenefitPay's merchant SDK is connected, approval is simulated after a short wait.
@@ -485,13 +500,15 @@ struct BasketOrderPlacedView: View {
                 VStack(spacing: 20) {
                     VStack(spacing: 12) {
                         Image(systemName: "checkmark")
-                            .font(.wafferNumber(30, weight: .semibold))
+                            .wafferNumberFont(30, weight: .semibold)
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 72 pt circle
                             .foregroundStyle(.white)
                             .frame(width: 72, height: 72)
                             .background(WafferTheme.red, in: .circle)
                             .accessibilityHidden(true)
-                        Text(order.isPaid ? "Order confirmed" : "Order placed").font(.wafferHeadline())
+                        Text(order.isPaid ? "Order confirmed" : "Order placed").wafferHeadlineFont()
+                            .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
                         Text(order.isPaid
                              ? "Payment received. Order #\(order.number) was sent to \(order.business.name). We'll tell you when it's ready."
                              : "Order #\(order.number) was sent to \(order.business.name). We'll tell you when they accept it.")
@@ -502,16 +519,20 @@ struct BasketOrderPlacedView: View {
 
                     VStack(spacing: 8) {
                         Text(order.fulfilment == .pickup ? "Your pickup code" : "Your delivery code")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.gold)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(WafferTheme.goldDark)   // gold on goldSoft is hard to read
                         Text(order.pickupCode.map(String.init).joined(separator: " "))
-                            .font(.wafferNumber(40))
+                            .wafferNumberFont(40)
+                            .lineLimit(1).minimumScaleFactor(0.5)
                             .accessibilityLabel("Code \(order.pickupCode.map(String.init).joined(separator: " "))")
                         Text(order.fulfilment == .pickup ? "Show this code when you collect" : "Give this code to the driver")
                             .font(.caption).foregroundStyle(WafferTheme.ink.opacity(0.7))
                     }
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 22)
                     .background(WafferTheme.goldSoft, in: .rect(cornerRadius: WafferTheme.cornerRadius))
+                    .accessibilityElement(children: .combine)
 
                     VStack(spacing: 10) {
                         DetailRow(label: "Status", value: order.isPaid ? "Paid" : order.status.rawValue,
