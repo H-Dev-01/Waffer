@@ -221,6 +221,10 @@ final class MerchantOfferStore {
             guard let url = result[index].media?.photoURL, let data = previews[url] else { continue }
             result[index].media?.previewImageData = data
         }
+        // A saved change that is the same as what was sent isn't an unsent change (Hasan's test on #146).
+        for offer in result where uploads[offer.id] == nil && unsentEdits[offer.id]?.hasSameContent(as: offer) == true {
+            unsentEdits[offer.id] = nil
+        }
         let sentIDs = Set(result.map(\.id))
         offers = result + drafts.filter { !sentIDs.contains($0.id) }
     }
@@ -256,10 +260,13 @@ final class MerchantOfferStore {
             uploads[id]?.move(to: .sending)
             if let url = links.photoURL, let data = media.previewImageData { previews[url] = data }
             let current = documents.first { $0.id == id }
-            let document = SellerOfferDocument.submission(of: sent, links: links, business: business, current: current,
-                                                          change: SellerOfferDocument.changesByOffer(documents)[id])
-            try await Self.save(document, offerID: id, replacing: current)
-            finishSending(sent, as: document, business: business)
+            let change = SellerOfferDocument.changesByOffer(documents)[id]
+            let document = SellerOfferDocument.submission(of: sent, links: links, business: business,
+                                                          current: current, change: change)
+            // An older change to an offer that is no longer live is replaced by this one, so it can't come back.
+            let outdated = change.flatMap { $0.id == document.id ? nil : $0.id }
+            try await Self.save(document, offerID: id, replacing: current, removing: outdated)
+            finishSending(sent, as: document, removed: outdated, business: business)
         } catch {
             Backend.log.error("Offer not sent: \(error.localizedDescription, privacy: .public)")
             throw OfferSendError(error)
@@ -269,8 +276,9 @@ final class MerchantOfferStore {
     /// The offer and its post (F13, posts/{offer id}) are saved together: both or neither.
     /// A transaction, because it fails when there is no connection instead of waiting silently.
     private static func save(_ document: SellerOfferDocument, offerID: UUID,
-                             replacing current: SellerOfferDocument?) async throws {
+                             replacing current: SellerOfferDocument?, removing outdated: UUID?) async throws {
         let offerReference = SellerOfferDocument.reference(document.id)
+        let outdatedReference = outdated.map { SellerOfferDocument.reference($0) }
         let postReference = Backend.collection(FirestorePath.posts).document(offerID.uuidString)
         let hasNewMedia = current?.offer.photoURL != document.offer.photoURL
             || current?.fields.videoURL != document.fields.videoURL
@@ -280,6 +288,7 @@ final class MerchantOfferStore {
             do {
                 try document.write(to: offerReference, in: transaction)
                 try transaction.setData(from: post, forDocument: postReference, merge: true)
+                if let outdatedReference { transaction.deleteDocument(outdatedReference) }
             } catch {
                 errorPointer?.pointee = error as NSError
             }
@@ -288,13 +297,16 @@ final class MerchantOfferStore {
     }
 
     /// Shows the sent offer at once; the listener then confirms it.
-    private func finishSending(_ sent: MerchantOffer, as document: SellerOfferDocument, business: Business) {
+    private func finishSending(_ sent: MerchantOffer, as document: SellerOfferDocument, removed outdated: UUID?,
+                               business: Business) {
         finishedUploads[sent.id] = nil
         guard business.id == self.business.id else { return }
         // Something may have been changed while the video uploaded: that stays as an unsent change.
-        let latest = editableOffer(id: sent.id)
-        unsentEdits[sent.id] = latest == sent ? nil : latest
-        documents.removeAll { $0.id == document.id }
+        // Compared with what is saved on this phone, not with `offers`: the listener may already show
+        // the sent version there, which looked like a change that wasn't sent (Hasan's test on #146).
+        let saved = unsentEdits[sent.id] ?? drafts.first { $0.id == sent.id }
+        unsentEdits[sent.id] = saved.flatMap { $0.hasSameContent(as: sent) ? nil : $0 }
+        documents.removeAll { $0.id == document.id || $0.id == outdated }
         documents.append(document)
         drafts.removeAll { $0.id == sent.id }
         rebuildOffers()

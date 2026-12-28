@@ -498,10 +498,13 @@ final class ReelStore {
             publishProblem = "\(reel.business.name)'s reel is live without its video or photo. \(error.localizedDescription)"
         }
 
-        var record = ReelRecord(reel)
-        record.commentCount = 0
+        let record = ReelRecord(reel)
         Backend.save("new reel") { batch in
-            try batch.setData(from: record, forDocument: Self.document(reel.id))
+            var fields = try Firestore.Encoder().encode(record)
+            // Adding 0 starts a new reel at 0 and leaves the numbers of one that already exists, in case
+            // the admin approves before the reels have loaded (Hasan's review of #146).
+            for count in ["likes", "saves", "commentCount"] { fields[count] = FieldValue.increment(Int64(0)) }
+            batch.setData(fields, forDocument: Self.document(reel.id), merge: true)
         }
         if let media {
             pendingMedia.append(media)

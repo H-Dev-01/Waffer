@@ -76,6 +76,18 @@ struct MerchantOffer: Identifiable, Hashable {
         return copy
     }
 
+    /// True when everything the seller can edit is the same. The status and the time it was sent
+    /// don't count, because Firestore and the admin change those.
+    func hasSameContent(as other: MerchantOffer) -> Bool {
+        let calendar = Calendar.current
+        let hasSameMedia = media == other.media || (media?.links != nil && media?.links == other.media?.links)
+        return title == other.title && category == other.category
+            && originalPrice == other.originalPrice && offerPrice == other.offerPrice
+            && calendar.isDate(startDate, inSameDayAs: other.startDate)
+            && calendar.isDate(endDate, inSameDayAs: other.endDate)
+            && terms == other.terms && pickupAvailable == other.pickupAvailable && hasSameMedia
+    }
+
     func status(at now: Date = .now) -> MerchantOfferStatus {
         if (storedStatus == .live || storedStatus == .pending), endOfEndDate <= now { return .expired }
         return storedStatus

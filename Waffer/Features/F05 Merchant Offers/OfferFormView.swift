@@ -292,7 +292,7 @@ struct OfferFormView: View {
     // MARK: Actions
 
     private func load() {
-        guard !loaded else { return }
+        guard !loaded else { return takeSavedMedia() }
         loaded = true
         if let offerID, let existing = store.editableOffer(id: offerID) {
             draft = existing
@@ -301,6 +301,13 @@ struct OfferFormView: View {
             touched = []
             showErrors = existing.storedStatus == .rejected
         }
+    }
+
+    /// The photo or video is picked on the next screen (5.3) and saved there, so the form takes the
+    /// saved one. Without this, Back and then Next removed it again (Hasan's test on #146).
+    private func takeSavedMedia() {
+        guard let saved = store.editableOffer(id: draft.id) else { return }
+        draft.media = saved.media
     }
 
     /// A price that was typed but can't be read as a number, like "5.5.5". Without this
@@ -322,6 +329,7 @@ struct OfferFormView: View {
             AccessibilityNotification.Announcement("Draft not saved. \(problem)").post()
             return
         }
+        takeSavedMedia()
         store.saveDraft(draft)
         dismiss()
     }
@@ -342,6 +350,7 @@ struct OfferFormView: View {
             return
         }
         focused = nil
+        takeSavedMedia()
         store.saveDraft(draft)
         router.push(.offerMedia(draft.id))
     }

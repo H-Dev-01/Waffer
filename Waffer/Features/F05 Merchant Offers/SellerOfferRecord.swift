@@ -145,6 +145,15 @@ extension SellerOfferDocument {
         return SellerOfferDocument(id: isChange ? change?.id ?? UUID() : offer.id, offer: record, fields: fields)
     }
 
+    /// Used by the admin (F07) when the offer was hidden while this change waited: the change goes back
+    /// to the seller on the hidden offer, so nothing they wrote is lost and customers see neither.
+    func returnedChange(reason: String?) -> [String: Any] {
+        var changes = approvedChange
+        changes["status"] = OfferRecord.Status.rejected.rawValue
+        changes["rejectionReason"] = reason   // nil keeps the reason that is already there
+        return changes
+    }
+
     /// Used by the admin (F07) to approve a change: only what the seller can edit is copied onto
     /// the live offer, so its "Fresh today" tag and the number left stay as they are now.
     var approvedChange: [String: Any] {
