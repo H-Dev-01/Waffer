@@ -60,6 +60,8 @@ struct RewardsView: View {
                 Text("Points have no cash value and can't be exchanged for money. Vouchers are funded by Waffer or the home business.")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)   // stays inside the margin in Arabic
             }
             .padding(16)
         }
@@ -539,9 +541,15 @@ struct WalletRow: View {
         return row {
             VStack(alignment: .leading, spacing: 2) {
                 Text(voucher.title).font(.subheadline.weight(.semibold))
-                Text([voucher.businessName ?? "Any home business",
-                      voucher.expiresAt.map { "until \($0.formatted(.dateTime.day().month(.abbreviated)))" }]
-                    .compactMap { $0 }.joined(separator: " · "))
+                // RTL-1: built from Text so "Any home business" and "until …" are translated.
+                Group {
+                    let business = voucher.businessName.map { Text(verbatim: $0) } ?? Text("Any home business")
+                    if let expiresAt = voucher.expiresAt {
+                        Text("\(business) · until \(expiresAt, format: .dateTime.day().month(.abbreviated))")
+                    } else {
+                        business
+                    }
+                }
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
             if !isLarge { Spacer() }

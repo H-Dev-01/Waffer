@@ -52,6 +52,16 @@
         }
       }
     },
+    "%@ · until %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · حتى %2$@"
+          }
+        }
+      }
+    },
     "%lld of 7 days checked in": {
       "localizations": {
         "ar": {
@@ -208,6 +218,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فاتح دائمًا"
+          }
+        }
+      }
+    },
+    "Any home business": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أي مشروع منزلي"
           }
         }
       }
