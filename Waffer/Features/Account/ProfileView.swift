@@ -75,7 +75,7 @@ struct ProfileView: View {
                 Text(email).font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
             Button { router.selectedTab = .rewards } label: {
-                Label("\(Text(LocalizedStringKey(rewards.tier.rawValue))) member · \(rewards.points.formatted()) pts", systemImage: "star.fill")
+                Label("\(Text(LocalizedStringKey(rewards.tier.rawValue))) member · \(rewards.points, format: .number) pts", systemImage: "star.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(WafferTheme.gold)
                     .padding(.horizontal, 12)

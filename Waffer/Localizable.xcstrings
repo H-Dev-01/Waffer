@@ -502,6 +502,16 @@
         }
       }
     },
+    "Daily check-in · 7-day bonus": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل الحضور اليومي · مكافأة 7 أيام"
+          }
+        }
+      }
+    },
     "Dark": {
       "localizations": {
         "ar": {
@@ -1368,6 +1378,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "استبدل نقاطك"
+          }
+        }
+      }
+    },
+    "Redeemed %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استبدال %@"
           }
         }
       }

@@ -311,7 +311,7 @@ struct ReelPage: View {
             Text(reel.caption).font(.subheadline).lineLimit(3)
 
             Button { openOffer() } label: {
-                Label(offerEnded ? "Offer ended · \(reel.business.name)" : reel.offerChip,
+                Label(offerEnded ? "Offer ended · \(reel.business.name)" : LocalizedStringKey(reel.offerChip),
                       systemImage: offerEnded ? "clock" : "tag")
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)

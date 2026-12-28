@@ -83,7 +83,7 @@ struct RewardsView: View {
             Button("Cancel", role: .cancel) {}
             Button("Redeem") { redeem(item) }
         } message: { item in
-            Text("This uses \(item.cost.formatted()) points. Your new balance will be \((rewards.points - item.cost).formatted()). The voucher is saved to your wallet for 30 days.")
+            Text("This uses \(item.cost, format: .number) points. Your new balance will be \(rewards.points - item.cost, format: .number). The voucher is saved to your wallet for 30 days.")
         }
         // 4.5 Not Enough Points
         .alert("Not enough points",
@@ -257,7 +257,7 @@ struct RewardsView: View {
                     Text("Redeem points").font(.title3.weight(.bold))
                 }
                 if !isLarge { Spacer() }
-                Text("You have \(rewards.points.formatted())").font(.caption).foregroundStyle(WafferTheme.muted)
+                Text("You have \(rewards.points, format: .number)").font(.caption).foregroundStyle(WafferTheme.muted)
             }
             row {
                 ForEach(CostFilter.allCases, id: \.self) { option in
@@ -281,7 +281,7 @@ struct RewardsView: View {
     private func voucherCard(_ item: CatalogueVoucher) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ArtworkView(symbol: item.symbol, cornerRadius: 12).frame(height: 96)
-            Text("\(item.cost.formatted()) pts").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.gold)
+            Text("\(item.cost, format: .number) pts").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.gold)
             Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(isLarge ? nil : 2)
                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
             Text(item.business.name).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(isLarge ? nil : 1)
@@ -394,7 +394,7 @@ struct RewardsView: View {
                     ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
                         row(spacing: 4) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.title).font(.subheadline)
+                                Text(LocalizedStringKey(entry.title)).font(.subheadline)
                                 Text(entry.date.formatted(.relative(presentation: .named)))
                                     .font(.caption).foregroundStyle(WafferTheme.muted)
                             }
@@ -450,7 +450,7 @@ struct MembershipCard: View {
                 .overlay(Capsule().stroke(WafferTheme.star, lineWidth: 1))
             }
             Text("Points balance").font(.caption).foregroundStyle(WafferTheme.white.opacity(0.85)).padding(.top, 6)
-            Text(points.formatted())
+            Text(points, format: .number)   // digits follow the app's language (RTL-1)
                 .wafferNumberFont(44, weight: .bold)   // grows with text size (#61)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -467,9 +467,9 @@ struct MembershipCard: View {
                 .padding(.top, 6)
                 .accessibilityHidden(true)
             row {
-                Text(tier == .gold ? LocalizedStringKey("Gold member") : "\(pointsToGold.formatted()) to Gold")
+                Text(tier == .gold ? LocalizedStringKey("Gold member") : "\(pointsToGold, format: .number) to Gold")
                 if !typeSize.isAccessibilitySize { Spacer() }
-                Text("Gold at \(MembershipTier.goldThreshold.formatted())")
+                Text("Gold at \(MembershipTier.goldThreshold, format: .number)")
             }
             .font(.caption)
             .foregroundStyle(WafferTheme.white.opacity(0.9))

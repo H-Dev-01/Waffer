@@ -12,6 +12,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @AppStorage("app.mode") private var mode: AppMode = .customer
@@ -57,9 +58,16 @@ struct ContentView: View {
         }
     }
 
+    private static func setUIKitDirection(_ language: AppLanguage) {
+        UIView.appearance().semanticContentAttribute =
+            language == .arabic ? .forceRightToLeft : .forceLeftToRight
+    }
+
     /// AUTH and F12: a business applicant sees their application status; otherwise Welcome /
     /// sign in, then onboarding once, then the tabs.
     @ViewBuilder private var customerApp: some View {
+        // RTL-1: UIKit parts (the tab bar, sheets) follow the app's language, not the iPad's.
+        let _ = Self.setUIKitDirection(language)
         if let application = business.activeApplication {
             NavigationStack { BusinessStatusView(application: application) }
         } else if !account.isSignedIn {
@@ -67,7 +75,8 @@ struct ContentView: View {
         } else if account.currentUser?.onboardingComplete == false {
             OnboardingFlowView()
         } else {
-            CustomerRootView()
+            // RTL-1: a new tab bar when the language changes, drawn the new way round.
+            CustomerRootView().id(language)
         }
     }
 }
