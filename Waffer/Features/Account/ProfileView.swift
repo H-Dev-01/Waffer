@@ -63,21 +63,23 @@ struct ProfileView: View {
         let user = account.currentUser
         return VStack(spacing: 10) {
             Text(user?.initials ?? "W")
-                .font(.wafferHeadline(30))
+                .wafferHeadlineFont(30)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 84 pt circle
                 .foregroundStyle(WafferTheme.red)
                 .frame(width: 84, height: 84)
                 .background(WafferTheme.redSoft, in: .circle)
                 .overlay(Circle().stroke(WafferTheme.card, lineWidth: 3))
                 .accessibilityHidden(true)
-            Text(user?.fullName ?? "Waffer member").font(Font.wafferHeadline(26))
+            Text(user?.fullName ?? "Waffer member").wafferHeadlineFont(26)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             if let email = user?.email {
                 Text(email).font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
             Button { router.selectedTab = .rewards } label: {
                 Label("\(rewards.tier.rawValue) member · \(rewards.points.formatted()) pts", systemImage: "star.fill")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(WafferTheme.gold)
+                    .foregroundStyle(WafferTheme.goldDark)   // gold on goldSoft is hard to read
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(WafferTheme.goldSoft, in: .capsule)
@@ -108,6 +110,7 @@ struct ProfileView: View {
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.white)
                                     .lineLimit(2)
+                                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // three small tiles in a row
                                     .padding(8)
                             }
                             .aspectRatio(0.75, contentMode: .fit)
@@ -152,6 +155,9 @@ struct ProfileView: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        // Without this VoiceOver also reads the heart and the arrow.
+                        .accessibilityLabel(Text(business.name))
+                        .accessibilityValue(Text("\(Text(LocalizedStringKey(business.category.rawValue))) · \(Text(LocalizedStringKey(business.area.name)))"))
                         if business.id != favourites.last?.id { Divider() }
                     }
                 }
@@ -172,6 +178,7 @@ struct ProfileView: View {
                     .foregroundStyle(WafferTheme.gold)
                     .frame(width: 40, height: 40)
                     .background(WafferTheme.goldSoft, in: .rect(cornerRadius: 10))
+                    .decorativeIcon()
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Voucher wallet").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                     Text(count == 0 ? "No vouchers yet" : count == 1 ? "1 voucher ready to use" : "\(count) vouchers ready to use")
@@ -256,12 +263,13 @@ struct ProfileView: View {
     // MARK: Pieces
 
     private func sectionHeader(_ title: LocalizedStringKey, count: Int, route: AppRoute?) -> some View {
-        HStack {
+        AdaptiveStack { isStacked in
             Text(title).font(.headline)
+                .accessibilityAddTraits(.isHeader)
             if count > 0 {
                 Text("\(count)").font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.muted)
             }
-            Spacer()
+            if !isStacked { Spacer() }
             if let route {
                 NavigationLink("See all", value: route)
                     .font(.subheadline.weight(.semibold))
@@ -271,13 +279,15 @@ struct ProfileView: View {
     }
 
     private func emptyCard(symbol: String, text: LocalizedStringKey, action: LocalizedStringKey, perform: @escaping () -> Void) -> some View {
-        HStack(spacing: 12) {
+        // At the largest text sizes the button goes under the text, so the text gets the full width.
+        AdaptiveStack(spacing: 12) { isStacked in
             Image(systemName: symbol)
                 .foregroundStyle(WafferTheme.muted)
                 .frame(width: 40, height: 40)
                 .background(WafferTheme.beige, in: .circle)
+                .decorativeIcon()
             Text(text).font(.subheadline).foregroundStyle(WafferTheme.muted)
-            Spacer(minLength: 8)
+            if !isStacked { Spacer(minLength: 8) }
             Button(action, action: perform)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(WafferTheme.red)
@@ -321,6 +331,9 @@ struct SettingsRow: View {
             }
         }
         .buttonStyle(.plain)
+        // "Appearance, Dark": without this VoiceOver also reads the names of the icon and the arrow.
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(value.map { Text(LocalizedStringKey($0)) } ?? Text(verbatim: ""))
     }
 
     private var label: some View {
@@ -328,14 +341,19 @@ struct SettingsRow: View {
             Image(systemName: symbol)
                 .font(.body)
                 .foregroundStyle(isDestructive ? WafferTheme.red : WafferTheme.ink)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 28)
-            Text(title)
-                .font(.subheadline.weight(isDestructive ? .semibold : .regular))
-                .foregroundStyle(isDestructive ? WafferTheme.red : WafferTheme.ink)
-            Spacer()
-            if let value {
-                Text(LocalizedStringKey(value)).font(.subheadline).foregroundStyle(WafferTheme.muted)
+            // The value goes under the title at the largest text sizes.
+            AdaptiveStack(spacing: 12) { isStacked in
+                Text(title)
+                    .font(.subheadline.weight(isDestructive ? .semibold : .regular))
+                    .foregroundStyle(isDestructive ? WafferTheme.red : WafferTheme.ink)
+                if !isStacked { Spacer() }
+                if let value {
+                    Text(LocalizedStringKey(value)).font(.subheadline).foregroundStyle(WafferTheme.muted)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if !isDestructive {
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.muted)
             }
@@ -350,11 +368,15 @@ struct SettingsRow: View {
 
 struct LanguageSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
 
     var body: some View {
+        // Scrolls and opens full height at large text sizes, so Done is never cut off.
+        ScrollView {
         VStack(alignment: .leading, spacing: 14) {
             Text("Language").font(.title3.weight(.bold))
+                .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(AppLanguage.allCases) { option in
                     Button {
@@ -367,8 +389,9 @@ struct LanguageSheet: View {
                             }
                             Spacer()
                             Image(systemName: language == option ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(language == option ? WafferTheme.red : WafferTheme.border)
+                                .foregroundStyle(language == option ? WafferTheme.red : WafferTheme.muted)
                                 .font(.title3)
+                                .accessibilityHidden(true)
                         }
                         .padding(14)
                         .contentShape(.rect)
@@ -385,7 +408,9 @@ struct LanguageSheet: View {
             Button("Done") { dismiss() }.buttonStyle(.wafferPrimary)
         }
         .padding(20)
-        .presentationDetents([.height(360)])
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(360), .large])
         .presentationBackground(WafferTheme.cream)
     }
 }
@@ -394,16 +419,21 @@ struct LanguageSheet: View {
 
 struct AppearanceSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
 
     var body: some View {
+        // Scrolls and opens full height at large text sizes, so Done is never cut off.
+        ScrollView {
         VStack(alignment: .leading, spacing: 14) {
             Text("Appearance").font(.title3.weight(.bold))
-            HStack(spacing: 10) {
+                .accessibilityAddTraits(.isHeader)
+            AdaptiveStack(spacing: 10) { _ in
                 ForEach(AppAppearance.allCases) { option in
                     Button { appearance = option } label: {
                         VStack(spacing: 8) {
                             Image(systemName: option.symbol).font(.title2)
+                                .accessibilityHidden(true)
                             Text(LocalizedStringKey(option.title)).font(.subheadline.weight(.semibold))
                         }
                         .foregroundStyle(appearance == option ? WafferTheme.red : WafferTheme.ink)
@@ -422,7 +452,9 @@ struct AppearanceSheet: View {
             Button("Done") { dismiss() }.buttonStyle(.wafferPrimary)
         }
         .padding(20)
-        .presentationDetents([.height(300)])
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(300), .large])
         .presentationBackground(WafferTheme.cream)
     }
 }

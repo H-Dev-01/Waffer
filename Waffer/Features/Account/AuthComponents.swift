@@ -25,9 +25,10 @@ struct AuthHeader: View {
                     .frame(width: 64, height: 64)
                     .background(WafferTheme.redSoft, in: .circle)
                     .padding(.bottom, 6)
-                    .accessibilityHidden(true)
+                    .decorativeIcon()
             }
-            Text(title).font(.wafferHeadline(30)).foregroundStyle(WafferTheme.ink)
+            Text(title).wafferHeadlineFont(30).foregroundStyle(WafferTheme.ink)
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle).font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
@@ -53,6 +54,7 @@ struct AuthField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                .accessibilityHidden(true)   // VoiceOver reads it as the field's name (below)
             HStack {
                 Group {
                     if isSecure && !revealed {
@@ -67,16 +69,22 @@ struct AuthField: View {
                 .textContentType(contentType)
                 .autocorrectionDisabled()
                 .focused($focused)
+                .accessibilityLabel(label)
 
                 if isSecure {
                     Button { revealed.toggle() } label: {
                         Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(WafferTheme.muted)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // leaves room for the password
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
                     }
                     .accessibilityLabel(revealed ? "Hide password" : "Show password")
+                    .padding(.trailing, -10)   // the icon stays where it was; only the tap area grew
                 }
             }
             .padding(.horizontal, 14)
-            .frame(height: 52)
+            .padding(.vertical, 4)
+            .frame(minHeight: 52)   // grows with the text, so it isn't cut off
             .background(focused ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12)
                 .stroke(error != nil || focused ? WafferTheme.red : WafferTheme.border,
@@ -98,17 +106,22 @@ struct MobileField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-            HStack(spacing: 10) {
+                .accessibilityHidden(true)   // VoiceOver reads it as the field's name (below)
+            // At the largest text sizes +973 goes above the number, so all 8 digits fit.
+            AdaptiveStack(spacing: 10) { _ in
                 Text("+973").foregroundStyle(WafferTheme.muted)
+                    .accessibilityHidden(true)
                 TextField("3312 4821", text: Binding(
                     get: { digits.count > 4 ? "\(digits.prefix(4)) \(digits.dropFirst(4))" : digits },
                     set: { digits = AccountValidation.digits($0) }))
                     .keyboardType(.numberPad)
                     .textContentType(.telephoneNumber)
                     .focused($focused)
+                    .accessibilityLabel("\(label), country code +973")
             }
             .padding(.horizontal, 14)
-            .frame(height: 52)
+            .padding(.vertical, 4)
+            .frame(minHeight: 52)
             .background(focused ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12)
                 .stroke(error != nil || focused ? WafferTheme.red : WafferTheme.border,
@@ -150,22 +163,65 @@ struct TermsCheckbox: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Button { accepted.toggle() } label: {
-                Image(systemName: accepted ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundStyle(accepted ? WafferTheme.red : (error ? WafferTheme.red : WafferTheme.muted))
-            }
-            .accessibilityLabel("Agree to the Terms and Privacy Policy")
-            .accessibilityAddTraits(accepted ? .isSelected : [])
-            HStack(spacing: 3) {
-                Text("I agree to Waffer's").foregroundStyle(WafferTheme.muted)
-                Button("Terms and Privacy Policy") { showingTerms = true }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(WafferTheme.red)
+            FormCheckbox(label: "Agree to the Terms and Privacy Policy", isOn: $accepted, error: error)
+            // Side by side, or the link under the text when they don't fit (large text).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 3) { agreement }
+                VStack(alignment: .leading, spacing: 4) { agreement }
             }
             .font(.subheadline)
         }
         .sheet(isPresented: $showingTerms) { TermsSheet() }
+    }
+
+    @ViewBuilder private var agreement: some View {
+        Text("I agree to Waffer's").foregroundStyle(WafferTheme.muted)
+        Button("Terms and Privacy Policy") { showingTerms = true }
+            .fontWeight(.semibold)
+            .foregroundStyle(WafferTheme.red)
+    }
+}
+
+/// The square box of the two Terms lines. Uses `muted`, not `border`, which is too light to see
+/// (Ali's note on #139), and has a 44 pt tap area.
+struct FormCheckbox: View {
+    let label: String
+    @Binding var isOn: Bool
+    var error = false
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                .font(.title3)
+                .foregroundStyle(isOn || error ? WafferTheme.red : WafferTheme.muted)
+                .tapArea(11)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue(isOn ? "Ticked" : "Not ticked")
+    }
+}
+
+/// "New to Waffer? **Create account**": on one line, or the link under the question when they
+/// don't fit (large text).
+struct PromptLink: View {
+    let prompt: LocalizedStringKey
+    let link: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) { content }
+            VStack(spacing: 4) { content }
+        }
+        .font(.subheadline)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var content: some View {
+        Text(prompt).foregroundStyle(WafferTheme.muted)
+        Button(link, action: action).fontWeight(.semibold)
     }
 }
 
@@ -193,6 +249,7 @@ struct TermsSheet: View {
     private func section(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text(text).font(.subheadline).foregroundStyle(WafferTheme.muted)
         }
     }
@@ -227,9 +284,10 @@ struct ProviderButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 if provider == .apple {
-                    Image(systemName: "apple.logo")
+                    Image(systemName: "apple.logo").accessibilityHidden(true)
                 } else {
                     Text("G").font(.headline.weight(.bold)).foregroundStyle(Color(hex: 0x4285F4))
+                        .accessibilityHidden(true)
                 }
                 Text(title).font(.body.weight(.semibold))
             }

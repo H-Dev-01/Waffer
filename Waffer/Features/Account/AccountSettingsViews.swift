@@ -132,6 +132,7 @@ private struct DeleteAccountSheet: View {
                 .padding(20)
             }
             .background(WafferTheme.cream.ignoresSafeArea())
+            .announces(error)
             .onChange(of: password) { error = nil }
         }
         .presentationDetents([.large])
@@ -178,11 +179,11 @@ struct EditProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(account.currentUser?.initials ?? "W")
-                    .font(.wafferHeadline(28))
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 80 pt circle
+                    .wafferHeadlineFont(28)
                     .foregroundStyle(WafferTheme.red)
                     .frame(width: 80, height: 80)
                     .background(WafferTheme.redSoft, in: .circle)
+                    .decorativeIcon()   // stays inside its circle; the name is in the field below
                     .frame(maxWidth: .infinity)
                 AuthField(label: "Full name", placeholder: "Your full name", text: $fullName,
                           error: submitted ? (nameError ?? serverError) : nil, contentType: .name, autocapitalize: .words)
@@ -209,6 +210,8 @@ struct EditProfileView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .wafferScreen("Edit profile")
+        .announces(serverError)
+        .announces(saved ? "Profile updated" : nil)
         .onAppear {
             guard let user = account.currentUser, fullName.isEmpty else { return }
             fullName = user.fullName
@@ -275,6 +278,8 @@ struct ChangePasswordView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .wafferScreen("Change password")
+        .announces(currentError)
+        .announces(done ? "Password changed" : nil)
         .onChange(of: current) { currentError = nil }
     }
 
