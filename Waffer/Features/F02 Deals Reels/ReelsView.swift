@@ -170,6 +170,7 @@ struct ReelPage: View {
     @Environment(ReelStore.self) private var store
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(AppRouter.self) private var router
+    @Environment(\.locale) private var locale   // RTL-1: counts use the app's digits
 
     let reel: Reel
     let isActive: Bool
@@ -373,7 +374,8 @@ struct ReelPage: View {
 
     /// Exact below 10,000 so a new like shows (2,310 → 2,311); shorter above (12.4k).
     private func compact(_ value: Int) -> String {
-        value >= 10_000 ? (Double(value) / 1000).formatted(.number.precision(.fractionLength(1))) + "k" : value.formatted()
+        value >= 10_000 ? (Double(value) / 1000).formatted(.number.precision(.fractionLength(1)).locale(locale)) + "k"
+                        : value.formatted(.number.locale(locale))
     }
 
     /// Opens the linked offer on the business page (1.6), on the Home tab.
