@@ -424,11 +424,14 @@ final class BusinessAccountStore {
     func signOutApplicant() {
         setActive(nil)
         draft = BusinessDraft()
-        if isLive {
-            Task {
-                await AccountBackend.signOut()
-                sessionVersion += 1
-            }
+        endFirebaseSession()
+    }
+
+    private func endFirebaseSession() {
+        guard isLive else { return }
+        Task {
+            await AccountBackend.signOut()
+            sessionVersion += 1
         }
     }
 
@@ -560,9 +563,12 @@ final class BusinessAccountStore {
         setActive(nil)
     }
 
-    /// The app is back on the customer side, so the seller session has ended.
+    /// The app is back on the customer side, so the seller session has ended. The shop's
+    /// account is signed out of Firebase too (Ali's review on #139).
     func endSellerSession() {
-        if hasSellerSession { setSellerSession(false) }
+        guard hasSellerSession else { return }
+        setSellerSession(false)
+        endFirebaseSession()
     }
 
     // MARK: Admin decisions
