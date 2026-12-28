@@ -510,7 +510,18 @@ final class ReelStore {
     static let dateBitesReelID = UUID.sample(101)
     static let bakhoorReelID = UUID.sample(103)
 
+    /// The sample reels, with their videos and poster frames from SampleMedia.
     static func sampleReels() -> [Reel] {
+        sampleReelsWithoutMedia().map { reel in
+            guard let media = SampleMedia.reelMedia(for: reel.id) else { return reel }
+            var reel = reel
+            reel.videoURL = media.video
+            reel.photoURL = media.poster
+            return reel
+        }
+    }
+
+    private static func sampleReelsWithoutMedia() -> [Reel] {
         let now = Date.now
         return [
             Reel(id: dateBitesReelID, business: SampleData.lugaimat, offerID: SampleData.lugaimatBox.id,

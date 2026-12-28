@@ -45,6 +45,12 @@ struct ArtworkView: View {
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
+                } else if let name = bundledPhotoName {
+                    Image(name)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
@@ -54,10 +60,26 @@ struct ArtworkView: View {
     }
 
     /// A copy sized for this frame, in steps of 200 px so the same copy is reused.
+    /// The seller's own photo comes first; sample businesses fall back to SampleMedia.
     private func photoURL(width: CGFloat) -> URL? {
-        guard let photoID, let url = discovery?.photoURL(for: photoID), width > 0 else { return nil }
+        guard let photoID, width > 0 else { return nil }
+        let url: URL
+        if let own = discovery?.photoURL(for: photoID) {
+            url = own
+        } else if case .remote(let sample) = SampleMedia.photo(for: photoID) {
+            url = sample
+        } else {
+            return nil
+        }
         let pixels = (Int(width * displayScale) / 200 + 1) * 200
         return CloudinaryUploader.resized(url, width: pixels)
+    }
+
+    /// A sample photo bundled in the app (Assets › Posts), used when there is no seller photo.
+    private var bundledPhotoName: String? {
+        guard let photoID, discovery?.photoURL(for: photoID) == nil,
+              case .bundled(let name) = SampleMedia.photo(for: photoID) else { return nil }
+        return name
     }
 }
 
