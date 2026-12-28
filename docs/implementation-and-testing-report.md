@@ -4,15 +4,15 @@ IT8108 Mobile Programming, group project · REL-3 ([#54](https://github.com/H-De
 
 Written by Mohamed Aswad · Tester of this report: Abbas Naser · Reviewer: Hussain Mohammed
 
-Status on 28 December 2026, `main` at `f9ad2fa`
+Status on 28 December 2026, `main` at `fd6cdaf`
 
 ## 1. Summary
 
 Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Bahrain, watch deal reels, order for pickup and earn rewards. Sellers and administrators each have their own part of the app.
 
-- **All ten planned features (F01–F10) are built and in `main`.** So are accounts (AUTH), the business account (F12) and merchant posts (F13). The basket and checkout (F11) are in `main` too, but the button that opens them from a business page is still in [#144](https://github.com/H-Dev-01/Waffer/issues/144).
+- **All ten planned features (F01–F10) are built and in `main`.** So are accounts (AUTH), the business account (F12), merchant posts (F13) and Arabic (RTL-1). The basket and checkout (F11) are in `main` too. The button that opens them from a business page is in [#144](https://github.com/H-Dev-01/Waffer/issues/144), which is tested and approved but not merged yet.
 - **Every feature was tested by a team member who did not write it.** Testers opened 22 bug issues. 21 are closed and one is open ([#138](https://github.com/H-Dev-01/Waffer/issues/138)).
-- **Three test cards are still open.** F04 ([#46](https://github.com/H-Dev-01/Waffer/issues/46)) waits for [#147](https://github.com/H-Dev-01/Waffer/issues/147). F06 ([#47](https://github.com/H-Dev-01/Waffer/issues/47)) and F09 ([#49](https://github.com/H-Dev-01/Waffer/issues/49)) have passing results and approvals, but the cards were not closed.
+- **Two test cards are still open.** F04 ([#46](https://github.com/H-Dev-01/Waffer/issues/46)) waits for [#147](https://github.com/H-Dev-01/Waffer/issues/147). F09 ([#49](https://github.com/H-Dev-01/Waffer/issues/49)) has passing results and approvals, but the card was not closed.
 - **The final checks are not finished.** The end-to-end pass ([#53](https://github.com/H-Dev-01/Waffer/issues/53)), the accessibility pass ([#51](https://github.com/H-Dev-01/Waffer/issues/51)) and the live test of the seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) had no final result when this report was written. Section 6 lists them.
 
 | Feature | Developer | Tester | Last recorded result | Test card |
@@ -22,7 +22,7 @@ Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Ba
 | F03 Pickup orders | Husain Jaafar | Abbas Naser | Passed, 5 Dec | [#45](https://github.com/H-Dev-01/Waffer/issues/45), closed |
 | F04 Rewards and games | Abbas Naser | Mohamed Aswad | Works, 1 open bug, 25 Dec | [#46](https://github.com/H-Dev-01/Waffer/issues/46), open |
 | F05 Merchant offers | Mohamed Aswad | Ali Khalifa | Passed, 26 Dec | [#39](https://github.com/H-Dev-01/Waffer/issues/39), closed |
-| F06 Nearby map | Ali Khalifa | Hussain Mohammed | Passed, 23 Dec | [#47](https://github.com/H-Dev-01/Waffer/issues/47), open |
+| F06 Nearby map | Ali Khalifa | Hussain Mohammed | Passed, 23 Dec | [#47](https://github.com/H-Dev-01/Waffer/issues/47), closed |
 | F07 Admin review | Hasan Abbas | Abbas Naser | Passed; review approved 21 Dec | [#48](https://github.com/H-Dev-01/Waffer/issues/48), closed |
 | F08 Saved offers | Husain Jaafar | Mohamed Aswad | Passed, 21 Dec | [#52](https://github.com/H-Dev-01/Waffer/issues/52), closed |
 | F09 Merchant orders | Abbas Naser | Ali Khalifa | Passed (results in [#75](https://github.com/H-Dev-01/Waffer/issues/75)) | [#49](https://github.com/H-Dev-01/Waffer/issues/49), open |
@@ -36,7 +36,7 @@ Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Ba
 | Structure | One folder per feature in `Waffer/Features`, shared models and theme in `Waffer/Shared` |
 | Backend | Firebase Authentication and Cloud Firestore; Cloudinary for photos and videos |
 | Demo mode | The app also runs with sample data and no Firebase connection |
-| Teamwork | GitHub board, one branch per task, 54 pull requests (47 closed, 7 open) |
+| Teamwork | GitHub board, one branch per task, 58 pull requests (49 closed, 9 open) |
 
 Each task had a developer, a tester and a reviewer. The tester followed the test guide on the card, recorded pass or fail, and opened a bug issue for each problem. After the fix, the same tester tested again.
 
@@ -83,7 +83,7 @@ The customer picks a quantity, a pickup time and a voucher, then gets an order n
 
 ![F03 Review order, order placed, status, rejected order and My orders](report/f03-orders.jpg)
 
-*Review order: 14 December. Order screens: 16 December. My orders: 28 December.*
+*28 December, iPhone 18 Pro simulator, demo mode.*
 
 | Run | Result |
 |---|---|
@@ -99,11 +99,11 @@ Customers collect points, check in daily, redeem points for vouchers and play a 
 
 ![F04 Points, check-in, redeem, voucher code and wallet](report/f04-rewards.jpg)
 
-![F04 Play and win, prize, voucher in an order](report/f04-play-and-win.jpg)
+![F04 Play and win, spin wheel, prize, and a prize used in an order](report/f04-play-and-win.jpg)
 
 ![F04 Dark mode](report/f04-dark.jpg)
 
-*Mid-December test of [#75](https://github.com/H-Dev-01/Waffer/issues/75), iPhone 18 Pro simulator, demo mode.*
+*Play and win, the wheel and the prize: 28 December. Other pictures: mid-December test of [#75](https://github.com/H-Dev-01/Waffer/issues/75). iPhone 18 Pro simulator, demo mode.*
 
 | Run | Result |
 |---|---|
@@ -120,7 +120,7 @@ Sellers create an offer, add a photo or a video of up to 60 seconds, and send it
 
 ![F05 My offers, form, media, sent for review, rejected offer and dark mode](report/f05-offers.jpg)
 
-*21 December, iPhone, first full retest ([#39](https://github.com/H-Dev-01/Waffer/issues/39)). The "Sent for review" text was changed later in [#141](https://github.com/H-Dev-01/Waffer/issues/141).*
+*New offer: 28 December, simulator. Other pictures: 21 December, iPhone ([#39](https://github.com/H-Dev-01/Waffer/issues/39)). The "Sent for review" text was changed later in [#141](https://github.com/H-Dev-01/Waffer/issues/141).*
 
 | Run | Result |
 |---|---|
@@ -216,19 +216,24 @@ The two blocked steps needed the customer game (F04). They were checked in the F
 
 *28 December, iPhone 18 Pro simulator, demo mode.*
 
-Husain Jaafar tested 11 steps on [#77](https://github.com/H-Dev-01/Waffer/issues/77). Ten passed. Appearance failed because the app stayed light; it was fixed and passed the retest. Ali Khalifa tested the Firebase version ([#139](https://github.com/H-Dev-01/Waffer/issues/139)) on a real iPhone. His first test found that the next customer saw the previous customer's orders. The retest passed together with [#145](https://github.com/H-Dev-01/Waffer/issues/145).
+Husain Jaafar tested 11 steps on [#77](https://github.com/H-Dev-01/Waffer/issues/77). Ten passed. Appearance failed because the app stayed light; it was fixed and passed the retest. Ali Khalifa tested the Firebase version ([#139](https://github.com/H-Dev-01/Waffer/issues/139)) on a real iPhone. His first test found that the next customer saw the previous customer's orders. The retest passed together with [#145](https://github.com/H-Dev-01/Waffer/issues/145). On 28 December he ran the remaining steps he could do with one phone, and they passed: the area chosen at sign-up, changing the password, and signing in or out with no connection.
 
 ### F11 Basket and checkout
 
-![F11 Basket](report/f11-basket.jpg)
+![F11 View basket button, basket, checkout, BenefitPay, order confirmed and a second business](report/f11-basket.jpg)
 
-![F11 Checkout with BenefitPay](report/f11-checkout-benefitpay.jpg)
+![F11 Delivery order and its status](report/f11-checkout-delivery.jpg)
 
-![F11 Delivery with cash](report/f11-checkout-delivery.jpg)
+*Basket and BenefitPay: 28 December, `main` with [#144](https://github.com/H-Dev-01/Waffer/issues/144). Delivery: 21 December ([#77](https://github.com/H-Dev-01/Waffer/issues/77)). iPhone 18 Pro simulator, demo mode.*
 
-*Basket and BenefitPay: 11 to 14 December. Delivery: 20 December. The payment sheet in this picture shows no order number; that was fixed before 20 December.*
+| Run | Result |
+|---|---|
+| 15 Dec, [#77](https://github.com/H-Dev-01/Waffer/issues/77) | No delivery order could be placed |
+| 20 Dec, [#77](https://github.com/H-Dev-01/Waffer/issues/77) | Delivery passed. One live offer was missing in the basket |
+| 21 Dec, [#77](https://github.com/H-Dev-01/Waffer/issues/77) | All remaining points passed |
+| 28 Dec, [#144](https://github.com/H-Dev-01/Waffer/issues/144) with `main` | All 5 steps passed: add, view basket, checkout and back, second business, empty basket. Starting a new basket and paying also passed |
 
-Mohamed Aswad tested [#77](https://github.com/H-Dev-01/Waffer/issues/77). On 15 December no delivery order could be placed. Delivery passed on 20 December, and all remaining points passed on 21 December. The BenefitPay payment is simulated and asks for no card details.
+Mohamed Aswad tested F11. The BenefitPay payment is simulated and asks for no card details.
 
 ### F12 Business account
 
@@ -236,7 +241,7 @@ Mohamed Aswad tested [#77](https://github.com/H-Dev-01/Waffer/issues/77). On 15 
 
 *28 December, iPhone 18 Pro simulator, demo mode.*
 
-Hasan Abbas tested sign-up, review, decline, resubmit and approval on an iPad ([#69](https://github.com/H-Dev-01/Waffer/issues/69), [#70](https://github.com/H-Dev-01/Waffer/issues/70)). All steps passed. Two sheets failed at the largest text size and were changed in [#77](https://github.com/H-Dev-01/Waffer/issues/77). The cards do not show a retest of those two sheets.
+Hasan Abbas tested sign-up, review, decline, resubmit and approval on an iPad ([#69](https://github.com/H-Dev-01/Waffer/issues/69), [#70](https://github.com/H-Dev-01/Waffer/issues/70)). All steps passed. Two sheets failed at the largest text size and were changed in [#77](https://github.com/H-Dev-01/Waffer/issues/77). The cards do not show a retest of those two sheets. On 28 December he also tested [#150](https://github.com/H-Dev-01/Waffer/issues/150) on an iPad with Firebase: approving an application creates the seller's own business, and it shows in search and on the map.
 
 ### F13 Merchant posts and insights
 
@@ -247,6 +252,16 @@ Hasan Abbas tested sign-up, review, decline, resubmit and approval on an iPad ([
 *From [#125](https://github.com/H-Dev-01/Waffer/issues/125), iPhone 18 Pro simulator, demo mode.*
 
 Ali Khalifa's first test found four problems, for example a deleted post that stayed hidden after a new approval. All four were fixed, and he approved the retest.
+
+### RTL-1 Arabic and right-to-left
+
+The app switches to Arabic and back from Welcome or from Profile, with no restart. Six screens and the tab bar are in Arabic: Welcome, Home, Reels, Following, Rewards and Profile. Digits stay Western, as in the Figma frames. Names and offers stay as the sellers wrote them.
+
+![RTL-1 Welcome, Home, Reels, Following, Rewards and Profile in Arabic](report/rtl-arabic.jpg)
+
+*28 December, `main` with [#144](https://github.com/H-Dev-01/Waffer/issues/144), iPhone 18 Pro simulator, demo mode.*
+
+Developer: Abbas Naser. Hussain Mohammed tested [#149](https://github.com/H-Dev-01/Waffer/issues/149) on an iPhone 11 on 28 December and approved it. Switching to Arabic and back, all six screens, the back arrow, the scratch card, a restart, and light and dark mode passed. He did not test VoiceOver or the largest text sizes in Arabic.
 
 ## 5. Backend
 
@@ -259,7 +274,7 @@ Ali Khalifa's first test found four problems, for example a deleted post that st
 | BE-4 Orders and saved offers | [#116](https://github.com/H-Dev-01/Waffer/issues/116) | Merged | Passed live on an iPad |
 | BE-5 Rewards and order queue | [#142](https://github.com/H-Dev-01/Waffer/issues/142) | Merged | Passed in demo mode. The developer also checked his follow-up fixes live ([#147](https://github.com/H-Dev-01/Waffer/issues/147)) |
 | BE-6 Seller offers, campaigns, posts | [#146](https://github.com/H-Dev-01/Waffer/issues/146) | **Open** | The live test found 3 problems. They are fixed, and the live retest is waiting |
-| BE-7 Security rules | [#140](https://github.com/H-Dev-01/Waffer/issues/140) | **Open** | 35 of 35 checks passed in the local emulator. Not published yet |
+| BE-7 Security rules | [#140](https://github.com/H-Dev-01/Waffer/issues/140) | Merged | 35 of 35 checks passed in the local emulator. The two-device test has no result yet |
 
 ## 6. Known issues and open work
 
@@ -268,20 +283,23 @@ Ali Khalifa's first test found four problems, for example a deleted post that st
 | Item | What is missing |
 |---|---|
 | End-to-end pass ([#53](https://github.com/H-Dev-01/Waffer/issues/53)) | The full journey on a clean install has no recorded result |
-| Accessibility pass ([#51](https://github.com/H-Dev-01/Waffer/issues/51)) | Features were checked one by one, but the final pass over all screens has no result |
+| Accessibility pass ([#51](https://github.com/H-Dev-01/Waffer/issues/51)) | Features were checked one by one. The final pass is in [#154](https://github.com/H-Dev-01/Waffer/issues/154), with no test result yet |
 | Seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) | Live retest of hidden offers, the "not sent for review" message and like counts |
-| Security rules ([#140](https://github.com/H-Dev-01/Waffer/issues/140)) | Must be published after [#150](https://github.com/H-Dev-01/Waffer/issues/150), then tested with two devices |
+| Security rules ([#140](https://github.com/H-Dev-01/Waffer/issues/140)) | Merged. They must be published after [#150](https://github.com/H-Dev-01/Waffer/issues/150), then tested with two devices |
 | Rewards follow-up ([#147](https://github.com/H-Dev-01/Waffer/issues/147)) | Merge, then the final F04 test and the retest of [#138](https://github.com/H-Dev-01/Waffer/issues/138) |
-| Other open pull requests | [#144](https://github.com/H-Dev-01/Waffer/issues/144) basket button, [#148](https://github.com/H-Dev-01/Waffer/issues/148) app icon, [#149](https://github.com/H-Dev-01/Waffer/issues/149) Arabic, [#150](https://github.com/H-Dev-01/Waffer/issues/150) business created on approval |
+| Other open pull requests | [#144](https://github.com/H-Dev-01/Waffer/issues/144) basket button, [#148](https://github.com/H-Dev-01/Waffer/issues/148) app icon, [#150](https://github.com/H-Dev-01/Waffer/issues/150) business created on approval, [#152](https://github.com/H-Dev-01/Waffer/issues/152) real photos and videos, [#153](https://github.com/H-Dev-01/Waffer/issues/153) report form |
 
 [#146](https://github.com/H-Dev-01/Waffer/issues/146) and [#147](https://github.com/H-Dev-01/Waffer/issues/147) both change `WafferApp.swift`, so the one merged second needs a small conflict fix.
 
 **Known issues**
 
 - In demo mode, accounts on the same phone share rewards until [#138](https://github.com/H-Dev-01/Waffer/issues/138) is fixed. Orders, the wallet and saved offers stay shared; the team accepted this as a limit of demo mode.
-- An approved business opens the seller app with the demo business's data. [#150](https://github.com/H-Dev-01/Waffer/issues/150) is meant to fix this.
+- An approved business opens the seller app with the demo business's data. The fix needs two pull requests: [#150](https://github.com/H-Dev-01/Waffer/issues/150) creates the seller's business when staff approve it, and [#146](https://github.com/H-Dev-01/Waffer/issues/146) makes the seller app open it.
 - A scheduled offer can still appear in Reels before its start date ([#39](https://github.com/H-Dev-01/Waffer/issues/39)).
 - At the largest text size, a label overlaps the drawing on Add media ([#39](https://github.com/H-Dev-01/Waffer/issues/39)), and some words split on the seller's Orders screen ([#125](https://github.com/H-Dev-01/Waffer/issues/125)).
+- After logging out with no connection, offers and reels may not update until the app is opened again ([#139](https://github.com/H-Dev-01/Waffer/issues/139)).
+- The account text fields have no VoiceOver name ([#139](https://github.com/H-Dev-01/Waffer/issues/139)). [#154](https://github.com/H-Dev-01/Waffer/issues/154) is meant to fix this.
+- In Arabic, the daily check-in shows 20+ instead of +20, and a few labels are still in English ([#149](https://github.com/H-Dev-01/Waffer/issues/149)).
 - Views, shares and followers are not counted in Firestore.
 - The automatic iOS build check on GitHub never ran. It stayed in the queue, so builds were checked in Xcode and with xtool.
 
@@ -289,13 +307,13 @@ Ali Khalifa's first test found four problems, for example a deleted post that st
 
 - Two customers ordering at the same moment from two devices.
 - A real reminder arriving, and an offer ending while Saved offers is open.
-- VoiceOver by ear on the basket and most account and admin application screens.
+- VoiceOver on the basket, checkout and business application screens on a real device.
 
 ## 7. Future work
 
 1. Send push notifications for order status and offer decisions.
 2. Connect real BenefitPay payments, Sign in with Apple and Google Sign-In.
-3. Translate the remaining screens to Arabic. [#149](https://github.com/H-Dev-01/Waffer/issues/149) covers six screens and the tab bar.
+3. Translate the remaining screens to Arabic.
 4. Add automated tests to the Xcode project and get the GitHub build check running.
 5. Count real views, shares and followers for seller insights.
 
