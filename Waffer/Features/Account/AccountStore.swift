@@ -83,7 +83,7 @@ enum AccountValidation {
     }
 
     static func digits(_ text: String) -> String {
-        var digits = text.filter(\.isNumber)
+        var digits = text.compactMap(\.wholeNumberValue).map(String.init).joined()   // ٣٣١٢ → 3312
         if digits.hasPrefix("973") && digits.count > 8 { digits.removeFirst(3) }
         return String(digits.prefix(8))
     }

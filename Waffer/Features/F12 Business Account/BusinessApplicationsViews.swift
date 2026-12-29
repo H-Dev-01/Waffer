@@ -17,20 +17,22 @@ struct ApplicationsBanner: View {
 
     var body: some View {
         NavigationLink(value: AdminRoute.applications) {
-            HStack(spacing: 12) {
+            AdaptiveStack(spacing: 12) { isStacked in
                 Text("\(business.pendingCount)")
-                    .font(.wafferNumber(28, weight: .bold))
+                    .wafferNumberFont(28, weight: .bold)
                     .contentTransition(.numericText())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Business applications").font(.subheadline.weight(.semibold))
                     Text(business.pendingCount == 0 ? "No sellers waiting" : "New sellers waiting for approval")
                         .font(.caption).foregroundStyle(WafferTheme.muted)
                 }
-                Spacer()
+                if !isStacked { Spacer() }
                 if business.pendingCount > 0 {
-                    Pill(text: "New", foreground: WafferTheme.gold, background: WafferTheme.goldSoft)
+                    Pill(text: "New", foreground: WafferTheme.goldDark, background: WafferTheme.goldSoft)
                 }
-                Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                if !isStacked {
+                    Image(systemName: "chevron.forward").font(.caption.weight(.bold)).accessibilityHidden(true)
+                }
             }
             .foregroundStyle(WafferTheme.ink)
             .wafferCard()
@@ -45,6 +47,8 @@ struct BusinessApplicationsView: View {
     @Environment(BusinessAccountStore.self) private var business
     @Environment(ModerationStore.self) private var moderation
 
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverIsOn
+
     @State private var tab: ApplicationStatus = .pending
     @State private var toast: Toast?
 
@@ -58,7 +62,8 @@ struct BusinessApplicationsView: View {
         let list = business.applications(with: tab)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
+                // Wraps onto the next line at large text sizes.
+                FlowStack(spacing: 8) {
                     chip(.pending, title: "New (\(business.pendingCount))")
                     chip(.approved, title: "Approved")
                     chip(.declined, title: "Declined")
@@ -101,8 +106,11 @@ struct BusinessApplicationsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .businessApplicationDecided)) { note in
             guard let info = note.object as? Toast else { return }
             withAnimation { toast = info }
+            VoiceOver.say("\(info.businessName) \(info.approved ? "approved" : "declined"). Undo is at the bottom of the screen.")
+            // VoiceOver needs longer to reach Undo than a tap does.
+            let seconds = voiceOverIsOn ? 20 : 5
             Task {
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(seconds))
                 withAnimation { if toast == info { toast = nil } }
             }
         }
@@ -121,19 +129,20 @@ struct BusinessApplicationsView: View {
     }
 
     private func decisionToast(_ toast: Toast) -> some View {
-        HStack(spacing: 12) {
+        AdaptiveStack(spacing: 12) { isStacked in
             Image(systemName: toast.approved ? "checkmark" : "xmark")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.white)
                 .frame(width: 26, height: 26)
                 .background(toast.approved ? WafferTheme.green : WafferTheme.red, in: .circle)
+                .decorativeIcon()
             VStack(alignment: .leading, spacing: 2) {
                 Text(toast.approved ? "Application approved" : "Application declined")
                     .font(.subheadline.weight(.semibold))
                 Text(toast.approved ? "\(toast.businessName) can start selling" : "\(toast.businessName) was sent your reason")
                     .font(.caption).opacity(0.8)
             }
-            Spacer()
+            if !isStacked { Spacer() }
             Button("Undo") {
                 business.undoDecision(id: toast.applicationID)
                 moderation.log(.dismissed, title: "Undid decision · \(toast.businessName)",
@@ -144,6 +153,7 @@ struct BusinessApplicationsView: View {
         }
         .foregroundStyle(.white)
         .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(WafferTheme.night, in: .rect(cornerRadius: 14))
     }
 }
@@ -154,6 +164,7 @@ extension Notification.Name {
 }
 
 private struct ApplicationRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let application: BusinessApplication
 
     var body: some View {
@@ -161,16 +172,17 @@ private struct ApplicationRow: View {
             ArtworkView(symbol: application.symbol, cornerRadius: 22, symbolScale: 0.45)
                 .frame(width: 44, height: 44).clipShape(.circle)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+                AdaptiveStack(spacing: 6) { _ in
                     Text(application.businessName).font(.subheadline.weight(.semibold))
                     PlanPill(plan: application.plan)
                 }
                 Text("\(application.ownerName) · \(application.category.rawValue) · \(application.area.name)")
-                    .font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(1)
+                    .font(.caption).foregroundStyle(WafferTheme.muted)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 Text(statusLine).font(.caption).foregroundStyle(statusColor)
             }
             Spacer(minLength: 6)
-            Image(systemName: "chevron.right").font(.caption.weight(.bold))
+            Image(systemName: "chevron.forward").font(.caption.weight(.bold)).accessibilityHidden(true)
         }
         .foregroundStyle(WafferTheme.ink)
         .padding(12)
@@ -188,7 +200,7 @@ private struct ApplicationRow: View {
     private var statusColor: Color {
         switch application.status {
         case .pending:
-            Date.now.timeIntervalSince(application.submittedAt) < 3600 ? WafferTheme.gold : WafferTheme.muted
+            Date.now.timeIntervalSince(application.submittedAt) < 3600 ? WafferTheme.goldDark : WafferTheme.muted
         case .approved: WafferTheme.green
         case .declined: WafferTheme.red
         }
@@ -201,8 +213,8 @@ struct PlanPill: View {
     var body: some View {
         switch plan {
         case .starter: Pill(text: "Starter", foreground: WafferTheme.ink, background: WafferTheme.beige)
-        case .pro: Pill(text: "Pro", foreground: WafferTheme.red, background: WafferTheme.redSoft)
-        case .premium: Pill(text: "Premium", foreground: WafferTheme.gold, background: WafferTheme.goldSoft)
+        case .pro: Pill(text: "Pro", foreground: WafferTheme.redDark, background: WafferTheme.redSoft)
+        case .premium: Pill(text: "Premium", foreground: WafferTheme.goldDark, background: WafferTheme.goldSoft)
         }
     }
 }
@@ -214,6 +226,8 @@ struct ApplicationReviewView: View {
     @Environment(ModerationStore.self) private var moderation
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let applicationID: UUID
     @State private var showingDecline = false
@@ -237,13 +251,14 @@ struct ApplicationReviewView: View {
                         .frame(width: 52, height: 52).clipShape(.circle)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(application.businessName).font(.headline)
+                            .accessibilityAddTraits(.isHeader)
                         Text("Applied \(application.submittedAt.formatted(.relative(presentation: .named))) · \(application.category.rawValue)")
                             .font(.caption).foregroundStyle(WafferTheme.muted)
-                        HStack(spacing: 6) {
+                        AdaptiveStack(spacing: 6) { _ in
                             switch application.status {
-                            case .pending: Pill(text: "New application", foreground: WafferTheme.gold, background: WafferTheme.goldSoft)
+                            case .pending: Pill(text: "New application", foreground: WafferTheme.goldDark, background: WafferTheme.goldSoft)
                             case .approved: Pill(text: "Approved", foreground: WafferTheme.green, background: WafferTheme.greenSoft)
-                            case .declined: Pill(text: "Declined", foreground: WafferTheme.red, background: WafferTheme.redSoft)
+                            case .declined: Pill(text: "Declined", foreground: WafferTheme.redDark, background: WafferTheme.redSoft)
                             }
                             PlanPill(plan: application.plan)
                         }
@@ -254,12 +269,14 @@ struct ApplicationReviewView: View {
 
                 section("Owner") {
                     DetailRow(label: "Name", value: application.ownerName)
-                    HStack {
+                    AdaptiveStack(spacing: 6) { isStacked in
                         Text("Mobile").foregroundStyle(WafferTheme.muted)
-                        Spacer()
+                        if !isStacked { Spacer() }
                         Text(AccountValidation.formatMobile(application.mobile)).fontWeight(.semibold)
                         Pill(text: "Verified", foreground: WafferTheme.green, background: WafferTheme.greenSoft)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
                     DetailRow(label: "Email", value: application.email)
                 }
                 section("Business") {
@@ -290,21 +307,21 @@ struct ApplicationReviewView: View {
                         if let note = application.declineNote { DetailRow(label: "Note", value: note) }
                     }
                 }
+                // At the largest text sizes the buttons go at the end of the page, one under the
+                // other, so the bar doesn't cover the details.
+                if application.status == .pending, typeSize.isAccessibilitySize {
+                    VStack(spacing: 12) { decisionButtons(application) }
+                }
             }
             .padding(16)
         }
         .safeAreaInset(edge: .bottom) {
-            if application.status == .pending {
-                HStack(spacing: 12) {
-                    Button("Decline") { showingDecline = true }
-                        .buttonStyle(OutlineButtonStyle())
-                    Button("Approve business") { approve(application) }
-                        .buttonStyle(.wafferPrimary)
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
-                .background(.bar)
+            if application.status == .pending, !typeSize.isAccessibilitySize {
+                HStack(spacing: 12) { decisionButtons(application) }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
+                    .background(.bar)
             }
         }
         .sheet(isPresented: $showingDecline) {
@@ -312,6 +329,13 @@ struct ApplicationReviewView: View {
                 decline(application, reason: reason, note: note)
             }
         }
+    }
+
+    @ViewBuilder private func decisionButtons(_ application: BusinessApplication) -> some View {
+        Button("Decline") { showingDecline = true }
+            .buttonStyle(OutlineButtonStyle())
+        Button("Approve business") { approve(application) }
+            .buttonStyle(.wafferPrimary)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -377,6 +401,7 @@ struct DeclineApplicationSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Decline \(businessName)?").font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 Text("The seller sees your reason and can fix it and apply again.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
@@ -390,7 +415,8 @@ struct DeclineApplicationSheet: View {
                             Spacer()
                             Image(systemName: reason == option ? "largecircle.fill.circle" : "circle")
                                 .font(.title3)
-                                .foregroundStyle(reason == option ? WafferTheme.red : WafferTheme.border)
+                                .foregroundStyle(reason == option ? WafferTheme.red : WafferTheme.muted)
+                                .accessibilityHidden(true)   // read as "Selected" (below)
                         }
                         .padding(14)
                         .contentShape(.rect)
@@ -405,7 +431,9 @@ struct DeclineApplicationSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Note to the seller (optional)").font(.subheadline.weight(.semibold))
+                    .accessibilityHidden(true)   // read as the field's name (below)
                 TextField("Check the number on your Sijili certificate", text: $note, axis: .vertical)
+                    .accessibilityLabel("Note to the seller, optional")
                     .lineLimit(1...3)
                     .padding(14)
                     .background(WafferTheme.beige, in: .rect(cornerRadius: 12))

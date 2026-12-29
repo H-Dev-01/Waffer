@@ -86,7 +86,7 @@ struct WafferLogo: View {
                 .frame(width: 44, height: 44)
 
             Text("W")
-                .font(.wafferHeadline(44))
+                .wafferHeadlineFont(44)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside the star
                 .foregroundStyle(WafferTheme.red)
                 .offset(x: 0.5)
