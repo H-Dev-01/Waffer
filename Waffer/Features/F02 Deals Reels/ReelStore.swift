@@ -533,7 +533,7 @@ final class ReelStore {
         return [
             Reel(id: dateBitesReelID, business: SampleData.lugaimat, offerID: SampleData.lugaimatBox.id,
                  offerChip: "1+1 · Luqaimat Lulu",
-                 caption: "Soft date bites rolled with nuts and sesame. Fridays from 4 PM 😋",
+                 caption: "Fresh luqaimat, fried to order and drizzled with date syrup. Fridays from 4 PM 😋",
                  symbol: "birthday.cake", likes: 1840,
                  comments: [ReelComment(author: "Noor", text: "This looks amazing 😍", date: now.addingTimeInterval(-3600)),
                             ReelComment(author: "Hamad", text: "Ordered last Friday, totally worth it", date: now.addingTimeInterval(-7200))],

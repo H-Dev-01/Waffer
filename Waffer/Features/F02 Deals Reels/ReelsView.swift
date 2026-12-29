@@ -42,7 +42,7 @@ struct ReelsView: View {
                     }
             } else {
                 // 2 Reel video – swipe up for the next reel
-                ReelPager(reels: reels, currentID: $currentID)
+                ReelPager(reels: reels, currentID: $currentID, clipsUnderTabBar: true)
                     .ignoresSafeArea(edges: .top)
 
                 // 1 For you / Following tabs over the video
@@ -113,6 +113,9 @@ extension View {
 struct ReelPager: View {
     let reels: [Reel]
     @Binding var currentID: UUID?
+    /// On the Reels tab, the next reel would show through the see-through tab bar.
+    /// The saved reels player has no tab bar, and clipping there cut off the Shop button.
+    var clipsUnderTabBar = false
 
     @State private var commentsReel: Reel?
     @State private var shareReel: Reel?
@@ -144,7 +147,7 @@ struct ReelPager: View {
             .scrollPosition(id: $currentID)
             // Each page ends at the top of the tab bar, but a scroll view draws under the bars,
             // so the next reel showed through the see-through tab bar. Clipping leaves black there.
-            .clipped()
+            .clipShape(ClipUnderTabBar(isOn: clipsUnderTabBar))
             .onAppear {
                 // Opened on a given reel (a shared link or a saved reel).
                 if let currentID { proxy.scrollTo(currentID, anchor: .top) }
@@ -181,23 +184,48 @@ private struct ReelVideoView: UIViewRepresentable {
         private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
         private var readyObservation: NSKeyValueObservation?
 
+        private var sizeObservation: NSKeyValueObservation?
+
         var player: AVPlayer? {
             get { playerLayer.player }
             set {
                 playerLayer.player = newValue
                 playerLayer.videoGravity = .resizeAspect
-                // The video's size is known once its first frame is ready.
+                // The video's size is known once its first frame is ready. The looping player
+                // can get its item after that, so its size is watched too.
                 readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] _, _ in
+                    DispatchQueue.main.async { self?.updateGravity() }
+                }
+                sizeObservation = newValue?.observe(\.currentItem?.presentationSize, options: [.initial, .new]) { [weak self] _, _ in
                     DispatchQueue.main.async { self?.updateGravity() }
                 }
             }
         }
 
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            updateGravity()    // the page changed size (rotation, iPad split view)
+        }
+
+        /// Fill the page when at least 60% of the video stays in view, otherwise show it whole.
+        /// A vertical video fills a phone or an iPad; a landscape one is shown whole.
         private func updateGravity() {
             guard let size = playerLayer.player?.currentItem?.presentationSize,
-                  size.width > 0, size.height > 0 else { return }
-            playerLayer.videoGravity = size.width > size.height ? .resizeAspect : .resizeAspectFill
+                  size.width > 0, size.height > 0, bounds.width > 0, bounds.height > 0 else { return }
+            let video = size.width / size.height
+            let page = bounds.width / bounds.height
+            let shownWhenFilled = min(video, page) / max(video, page)
+            let gravity: AVLayerVideoGravity = shownWhenFilled >= 0.6 ? .resizeAspectFill : .resizeAspect
+            if playerLayer.videoGravity != gravity { playerLayer.videoGravity = gravity }
         }
+    }
+}
+
+/// Clips the reels to the page only when `isOn`; otherwise it lets everything show.
+private struct ClipUnderTabBar: Shape {
+    var isOn: Bool
+    func path(in rect: CGRect) -> Path {
+        Path(isOn ? rect : rect.insetBy(dx: -10_000, dy: -10_000))
     }
 }
 
@@ -266,6 +294,9 @@ struct ReelPage: View {
                 .accessibilityAction(named: "Like") { store.like(reel) }
 
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
+                .allowsHitTesting(false)
+            // Keeps "For you / Following" and the back button readable on a light video.
+            LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2))
                 .allowsHitTesting(false)
 
             HStack(alignment: .bottom, spacing: 12) {
