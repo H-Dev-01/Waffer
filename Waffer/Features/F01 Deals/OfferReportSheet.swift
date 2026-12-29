@@ -34,6 +34,7 @@ struct ReportOfferButton: View {
 private struct OfferReportSheet: View {
     @Environment(ModerationStore.self) private var moderation
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let offer: Offer
 
     /// Listed one by one, so reasons meant for other kinds of report don't show up here.
@@ -87,9 +88,12 @@ private struct OfferReportSheet: View {
                     Text(reason == .other ? "Details (required for Other)" : "Details (optional)")
                         .font(.subheadline.weight(.semibold))
                     TextField("e.g. The price at pickup was higher", text: $details, axis: .vertical)
-                        .lineLimit(2...4)
+                        // At the largest text sizes the example needs more lines to show whole.
+                        .lineLimit(typeSize.isAccessibilitySize ? 4...8 : 2...4)
                         .padding(12)
                         .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
+                        // Without a label, VoiceOver reads only the typed text.
+                        .accessibilityLabel("Details")
                 }
 
                 Button("Submit report") {
