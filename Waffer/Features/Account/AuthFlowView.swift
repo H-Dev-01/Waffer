@@ -312,7 +312,9 @@ struct CreateAccountView: View {
     @State private var confirm = ""
     @State private var acceptedTerms = false
     @State private var submitted = false
+    /// A problem found after tapping Create account, and the field it's shown under.
     @State private var serverError: String?
+    @State private var serverErrorField = "email"
     @State private var isWorking = false
 
     private var errors: [String: String] {
@@ -329,19 +331,24 @@ struct CreateAccountView: View {
         return errors
     }
 
+    private func error(for field: String) -> String? {
+        if submitted, let problem = errors[field] { return problem }
+        return serverErrorField == field ? serverError : nil
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 AuthHeader(title: "Create your account", subtitle: "It takes less than a minute.")
                 AuthField(label: "Full name", placeholder: "Your full name", text: $fullName,
                           error: submitted ? errors["name"] : nil, contentType: .name, autocapitalize: .words)
-                MobileField(digits: $mobile, error: submitted ? errors["mobile"] : nil)
+                MobileField(digits: $mobile, error: error(for: "mobile"))
                 AuthField(label: "Email", placeholder: "name@example.com", text: $email,
-                          error: submitted ? (errors["email"] ?? serverError) : serverError,
+                          error: error(for: "email"),
                           keyboard: .emailAddress, contentType: .emailAddress, autocapitalize: .never)
                 VStack(alignment: .leading, spacing: 8) {
                     AuthField(label: "Password", placeholder: "Create a password", text: $password, isSecure: true,
-                              error: submitted ? errors["password"] : nil, contentType: .newPassword)
+                              error: error(for: "password"), contentType: .newPassword)
                     PasswordRules(password: password)
                 }
                 AuthField(label: "Confirm password", placeholder: "Type it again", text: $confirm, isSecure: true,
@@ -351,6 +358,7 @@ struct CreateAccountView: View {
                     ErrorText("Please agree to the Terms and Privacy Policy.")
                 }
 
+                if let problem = error(for: "form") { ErrorText(problem) }
                 Button(isWorking ? "Creating account…" : "Create account", action: create)
                     .buttonStyle(.wafferPrimary)
                     .disabled(isWorking)
@@ -370,6 +378,7 @@ struct CreateAccountView: View {
         .announces(serverError)
         .onChange(of: email) { serverError = nil }
         .onChange(of: mobile) { serverError = nil }
+        .onChange(of: password) { serverError = nil }
     }
 
     private func create() {
@@ -387,6 +396,12 @@ struct CreateAccountView: View {
                                                             password: password, provider: .email))
                 path.append(.verify)
             } catch {
+                switch error as? AccountStore.AccountError {
+                case .emailTaken?, .invalidEmail?: serverErrorField = "email"
+                case .mobileTaken?: serverErrorField = "mobile"
+                case .weakPassword?: serverErrorField = "password"
+                default: serverErrorField = "form"   // e.g. no connection: shown above the button
+                }
                 serverError = (error as? LocalizedError)?.errorDescription
             }
         }
