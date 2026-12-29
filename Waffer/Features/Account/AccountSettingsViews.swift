@@ -163,6 +163,7 @@ struct EditProfileView: View {
     @State private var submitted = false
     @State private var serverError: String?
     @State private var saved = false
+    @State private var isWorking = false
 
     private var nameError: String? { AccountValidation.isValidName(fullName) ? nil : "Enter your full name." }
     private var mobileError: String? {
@@ -201,9 +202,9 @@ struct EditProfileView: View {
                     Label("Profile updated", systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.green)
                 }
-                Button("Save changes", action: save)
+                Button(isWorking ? "Saving…" : "Save changes", action: save)
                     .buttonStyle(.wafferPrimary)
-                    .disabled(!hasChanges)
+                    .disabled(!hasChanges || isWorking)
             }
             .padding(20)
         }
@@ -220,9 +221,11 @@ struct EditProfileView: View {
 
     private func save() {
         submitted = true
-        guard nameError == nil else { return }
+        guard nameError == nil, !isWorking else { return }
         guard let user = account.currentUser else { return }
+        isWorking = true
         Task {
+            defer { isWorking = false }
             do {
                 // Only the name changes; the checked email and mobile are kept as they are.
                 try await account.updateProfile(fullName: fullName, email: user.email, mobile: user.mobile)
@@ -246,6 +249,7 @@ struct ChangePasswordView: View {
     @State private var submitted = false
     @State private var currentError: String?
     @State private var done = false
+    @State private var isWorking = false
 
     var body: some View {
         ScrollView {
@@ -267,9 +271,9 @@ struct ChangePasswordView: View {
                     Label("Password changed", systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.green)
                 }
-                Button("Update password", action: change)
+                Button(isWorking ? "Updating…" : "Update password", action: change)
                     .buttonStyle(.wafferPrimary)
-                    .disabled(current.isEmpty || new.isEmpty || confirm.isEmpty)
+                    .disabled(current.isEmpty || new.isEmpty || confirm.isEmpty || isWorking)
             }
             .padding(20)
         }
@@ -280,15 +284,18 @@ struct ChangePasswordView: View {
 
     private func change() {
         submitted = true
-        guard AccountValidation.isValidPassword(new), confirm == new, new != current else { return }
+        guard AccountValidation.isValidPassword(new), confirm == new, new != current, !isWorking else { return }
+        isWorking = true
         Task {
             do {
                 try await account.changePassword(current: current, new: new)
+                isWorking = false
                 withAnimation { done = true }
                 current = ""; new = ""; confirm = ""; submitted = false
                 try? await Task.sleep(for: .seconds(1.2))
                 dismiss()
             } catch {
+                isWorking = false
                 currentError = (error as? LocalizedError)?.errorDescription
             }
         }

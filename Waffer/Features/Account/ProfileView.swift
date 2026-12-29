@@ -44,6 +44,7 @@ struct ProfileView: View {
             }
             .padding(20)
         }
+        .disabled(account.isSigningOut)
         .background(WafferTheme.cream.ignoresSafeArea())
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
@@ -211,7 +212,8 @@ struct ProfileView: View {
                 Divider().padding(.leading, 52)
                 SettingsRow(symbol: "person.crop.circle", title: "Account management", route: .accountManagement)
                 Divider().padding(.leading, 52)
-                SettingsRow(symbol: "rectangle.portrait.and.arrow.right", title: "Log out", isDestructive: true) {
+                SettingsRow(symbol: "rectangle.portrait.and.arrow.right",
+                            title: account.isSigningOut ? "Logging out…" : "Log out", isDestructive: true) {
                     confirmingLogOut = true
                 }
             }

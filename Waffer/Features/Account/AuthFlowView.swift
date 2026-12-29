@@ -496,6 +496,10 @@ struct VerifyView: View {
         }
         .wafferScreen("")
         .onAppear { focused = true }
+        // Back or Change it, not a finished sign-up (that clears pendingSignUp first).
+        .onDisappear {
+            if !isWorking, account.pendingSignUp?.provider == .email { account.cancelSignUp() }
+        }
     }
 
     private func verify() {
