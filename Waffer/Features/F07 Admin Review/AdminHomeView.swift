@@ -47,6 +47,15 @@ struct AdminRootView: View {
         } message: {
             Text(reels.publishProblem ?? "")
         }
+        .alert("Offer not approved", isPresented: showsDecisionProblem) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(moderation.decisionProblem ?? "")
+        }
+    }
+
+    private var showsDecisionProblem: Binding<Bool> {
+        Binding { moderation.decisionProblem != nil } set: { if !$0 { moderation.decisionProblem = nil } }
     }
 
     private var showsPublishProblem: Binding<Bool> {
