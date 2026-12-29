@@ -96,6 +96,9 @@ struct AdminHomeView: View {
                 }
                 .buttonStyle(.plain)
 
+                // F12: business applications waiting for a decision (Hussain Mohammed)
+                ApplicationsBanner()
+
                 // Reels whose video or photo isn't uploaded yet (BE-3)
                 if !reels.pendingMedia.isEmpty {
                     Text("Unfinished uploads").sectionLabel().padding(.top, 4)
@@ -218,6 +221,7 @@ struct AdminActionBadge: View {
         .environment(MerchantOfferStore())
         .environment(DiscoveryStore())
         .environment(ReelStore())
+        .environment(BusinessAccountStore())
 }
 
 /// A row that sits side by side, and stacks (leading-aligned) at accessibility

@@ -59,6 +59,11 @@ struct WafferApp: App {
                                            maxOrdersPerSlot: $0.maxOrdersPerSlot)
                         }
                     }
+                    // F08: saved offers show the offer as it is now in F01, so a hidden
+                    // offer or a changed price isn't used from an old copy.
+                    savedOffersStore.currentOffer = { [discoveryStore] id in
+                        discoveryStore.offers.first { $0.id == id && $0.isApproved }
+                    }
                     // F08: keep expiry reminders in step with the saved list.
                     savedOffersStore.onChange = { items in
                         ExpiryReminderScheduler.reschedule(savedOffers: items)
@@ -76,8 +81,9 @@ struct WafferApp: App {
                     await Backend.signInIfLive()
                 }
                 // BE-4: the customer's orders, wallet and saved offers, live from Firestore.
-                .task { await orderStore.follow() }
-                .task { await savedOffersStore.follow() }
+                // BE-1: restarted when the account changes, so each account sees its own (#138).
+                .task(id: accountStore.currentUser?.uid) { await orderStore.follow() }
+                .task(id: accountStore.currentUser?.uid) { await savedOffersStore.follow() }
                 // BE-5: points follow Firestore from launch, so Profile is right after a handover.
                 .task { rewardsStore.startFollowingIfNeeded() }
         }

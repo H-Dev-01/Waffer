@@ -75,7 +75,7 @@ struct ProfileView: View {
                 Text(email).font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
             Button { router.selectedTab = .rewards } label: {
-                Label("\(rewards.tier.rawValue) member · \(rewards.points.formatted()) pts", systemImage: "star.fill")
+                Label("\(Text(LocalizedStringKey(rewards.tier.rawValue))) member · \(rewards.points, format: .number) pts", systemImage: "star.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(WafferTheme.gold)
                     .padding(.horizontal, 12)
@@ -141,12 +141,12 @@ struct ProfileView: View {
                                     .frame(width: 44, height: 44)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(business.name).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                                    Text("\(business.category.rawValue) · \(business.area.name)")
+                                    Text("\(Text(LocalizedStringKey(business.category.rawValue))) · \(Text(LocalizedStringKey(business.area.name)))")
                                         .font(.caption).foregroundStyle(WafferTheme.muted)
                                 }
                                 Spacer()
                                 Image(systemName: "heart.fill").foregroundStyle(WafferTheme.red)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(WafferTheme.muted)
+                                Image(systemName: "chevron.forward").font(.caption).foregroundStyle(WafferTheme.muted)
                             }
                             .padding(.vertical, 10)
                             .contentShape(.rect)
@@ -174,11 +174,11 @@ struct ProfileView: View {
                     .background(WafferTheme.goldSoft, in: .rect(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Voucher wallet").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                    Text(count == 0 ? "No vouchers yet" : count == 1 ? "1 voucher ready to use" : "\(count) vouchers ready to use")
+                    Text(count == 0 ? LocalizedStringKey("No vouchers yet") : count == 1 ? "1 voucher ready to use" : "\(count) vouchers ready to use")
                         .font(.caption).foregroundStyle(WafferTheme.muted)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(WafferTheme.muted)
+                Image(systemName: "chevron.forward").font(.caption).foregroundStyle(WafferTheme.muted)
             }
             .wafferCard(padding: 12)
         }
@@ -337,7 +337,7 @@ struct SettingsRow: View {
                 Text(LocalizedStringKey(value)).font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
             if !isDestructive {
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.muted)
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.muted)
             }
         }
         .padding(.horizontal, 14)

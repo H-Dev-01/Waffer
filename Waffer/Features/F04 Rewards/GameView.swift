@@ -269,6 +269,13 @@ struct ScratchCard: View {
     let canScratch: Bool
 
     @State private var points: [CGPoint] = []
+    @State private var scratched: Set<Int> = []   // grid cells the finger has cleared
+    @State private var cardSize: CGSize = .zero
+
+    /// The card is split into a grid; it opens once this share of the cells is scratched.
+    private static let columns = 12, rows = 8
+    private static let revealShare = 0.6
+    private static let brushRadius: CGFloat = 22
 
     var body: some View {
         ZStack {
@@ -279,11 +286,17 @@ struct ScratchCard: View {
                     VStack(spacing: 6) {
                         Image(systemName: outcome == .tryAgain ? "face.dashed" : "gift.fill")
                             .font(.largeTitle)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .foregroundStyle(outcome == .tryAgain ? WafferTheme.muted : WafferTheme.red)
+                            .accessibilityHidden(true)
                         Text(outcome?.label ?? "")
                             .font(.title2.weight(.bold))
                             .foregroundStyle(WafferTheme.ink)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.4)   // the card has a fixed size, so large text shrinks to fit
                     }
+                    .padding(12)
                 }
 
             // The foil, erased where the finger moves
@@ -294,7 +307,8 @@ struct ScratchCard: View {
                                                        startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
                     context.blendMode = .clear
                     for point in points {
-                        context.fill(Path(ellipseIn: CGRect(x: point.x - 22, y: point.y - 22, width: 44, height: 44)),
+                        let r = Self.brushRadius
+                        context.fill(Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2)),
                                      with: .color(.black))
                     }
                 }
@@ -303,24 +317,54 @@ struct ScratchCard: View {
                     if points.isEmpty {
                         Text(canScratch ? "Scratch here" : "Tap “Get a card” to play")
                             .font(.headline).foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.5)
+                            .padding(12)
                             .allowsHitTesting(false)
                     }
                 }
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            guard canScratch else { return }
-                            points.append(value.location)
-                            // Reveal once enough of the card has been scratched.
-                            if points.count > 90 { withAnimation { isRevealed = true } }
+                            guard canScratch, !isRevealed else { return }
+                            let point = value.location
+                            // Skip points right next to the last one, so a slow finger doesn't pile them up.
+                            if let last = points.last, hypot(point.x - last.x, point.y - last.y) < 4 { return }
+                            points.append(point)
+                            scratch(at: point)
+                            // Reveal once enough of the card has been scratched, not after a number of moves.
+                            let total = Self.columns * Self.rows
+                            if Double(scratched.count) / Double(total) >= Self.revealShare {
+                                withAnimation { isRevealed = true }
+                            }
                         }
                 )
             }
         }
-        .onChange(of: outcome) { points = [] }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
+        .onChange(of: outcome) { points = []; scratched = [] }
+        // A new card starts covered, even when it has the same result as the last one.
+        .onChange(of: isRevealed) { _, revealed in
+            if !revealed { points = []; scratched = [] }
+        }
         .accessibilityElement()
         .accessibilityLabel(isRevealed ? "Scratch card: \(outcome?.label ?? "")" : "Scratch card")
         .accessibilityAction(named: "Reveal") { if canScratch { isRevealed = true } }
+    }
+
+    /// Marks every grid cell whose centre is under the brush at this point.
+    private func scratch(at point: CGPoint) {
+        guard cardSize.width > 0, cardSize.height > 0 else { return }
+        let cellWidth = cardSize.width / CGFloat(Self.columns)
+        let cellHeight = cardSize.height / CGFloat(Self.rows)
+        for row in 0..<Self.rows {
+            for column in 0..<Self.columns {
+                let centre = CGPoint(x: (CGFloat(column) + 0.5) * cellWidth, y: (CGFloat(row) + 0.5) * cellHeight)
+                if hypot(centre.x - point.x, centre.y - point.y) <= Self.brushRadius {
+                    scratched.insert(row * Self.columns + column)
+                }
+            }
+        }
     }
 }
 

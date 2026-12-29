@@ -60,6 +60,7 @@ struct SavedOffersView: View {
         } else {
             let active = store.activeOffers(sortedBy: sort, now: now)
             let expired = store.expiredOffers(now: now)
+            let unavailable = store.unavailableOffers()
             ScrollView {
                 VStack(spacing: 14) {
                     sortPicker
@@ -70,6 +71,12 @@ struct SavedOffersView: View {
                         Text("Expired").sectionLabel().padding(.top, 6)
                         ForEach(expired) { saved in
                             card(saved, now: now)
+                        }
+                    }
+                    if !unavailable.isEmpty {
+                        Text("No longer available").sectionLabel().padding(.top, 6)
+                        ForEach(unavailable) { saved in
+                            card(saved, now: now, unavailable: true)
                         }
                     }
                     if !isEditing { remindersRow }
@@ -130,10 +137,11 @@ struct SavedOffersView: View {
 
     // MARK: 4–6 Saved offer cards
 
-    private func card(_ saved: SavedOffer, now: Date) -> some View {
+    private func card(_ saved: SavedOffer, now: Date, unavailable: Bool = false) -> some View {
         let offer = saved.offer
-        let expired = offer.isExpired(at: now)
-        let endingSoon = offer.isEndingSoon(at: now)
+        // A hidden or removed offer looks like an expired one and can't be opened.
+        let expired = unavailable || offer.isExpired(at: now)
+        let endingSoon = !unavailable && offer.isEndingSoon(at: now)
 
         return Button {
             if isEditing {
@@ -153,13 +161,13 @@ struct SavedOffersView: View {
                             Spacer(minLength: 4)
                             endingSoonPill(endingSoon)
                         }
-                        cardText(offer, expired: expired, endingSoon: endingSoon, now: now)
+                        cardText(offer, expired: expired, unavailable: unavailable, endingSoon: endingSoon, now: now)
                     }
                 } else {
                     HStack(spacing: 12) {
                         selectionMark(saved)
                         OfferThumbnail(symbol: offer.symbol, size: 56, dimmed: expired)
-                        cardText(offer, expired: expired, endingSoon: endingSoon, now: now)
+                        cardText(offer, expired: expired, unavailable: unavailable, endingSoon: endingSoon, now: now)
                         Spacer(minLength: 4)
                         endingSoonPill(endingSoon)
                     }
@@ -178,7 +186,8 @@ struct SavedOffersView: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint(expired ? "Expired, can no longer be used" : "Opens the offer")
+        .accessibilityHint(unavailable ? "No longer available"
+                           : expired ? "Expired, can no longer be used" : "Opens the offer")
     }
 
     @ViewBuilder
@@ -190,14 +199,14 @@ struct SavedOffersView: View {
         }
     }
 
-    private func cardText(_ offer: Offer, expired: Bool, endingSoon: Bool, now: Date) -> some View {
+    private func cardText(_ offer: Offer, expired: Bool, unavailable: Bool = false, endingSoon: Bool, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(offer.title)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(expired ? WafferTheme.muted : WafferTheme.ink)
                 .multilineTextAlignment(.leading)
             if expired {
-                Text("\(offer.business.name) · \(offer.expiryText(at: now))")
+                Text("\(offer.business.name) · \(unavailable ? "No longer available" : offer.expiryText(at: now))")
                     .font(.caption).foregroundStyle(WafferTheme.muted.opacity(0.8))
             } else {
                 Text(offer.business.name).font(.caption).foregroundStyle(WafferTheme.muted)

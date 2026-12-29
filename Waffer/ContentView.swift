@@ -12,12 +12,14 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @AppStorage("app.mode") private var mode: AppMode = .customer
     @Environment(AccountStore.self) private var account
     @Environment(BusinessAccountStore.self) private var business
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
+    @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
 
     var body: some View {
         Group {
@@ -32,11 +34,22 @@ struct ContentView: View {
         .animation(.default, value: mode)
         // AUTH-3: Profile › Appearance (System, Light or Dark) applies to the whole app.
         .preferredColorScheme(appearance.colorScheme)
+        // RTL-1: Profile › Language (or the Welcome button) translates the app and flips it right-to-left.
+        .environment(\.locale, language.locale)
+        .environment(\.layoutDirection, language.layoutDirection)
         .onChange(of: allowedMode, initial: true) { _, allowed in
             if allowed != mode { mode = allowed }
         }
         .onChange(of: mode, initial: true) { _, current in
             if current == .customer { business.endSellerSession() }
+        }
+        // BE-1: with Firebase, accounts come from Firebase Auth and business applications are
+        // followed live. Both do nothing in demo mode.
+        .task { await account.startLiveSession() }
+        // Staff follow every application; anyone else only their own. Restarted when the
+        // account, the staff role or the business sign-in changes.
+        .task(id: "\(account.currentUser?.uid ?? "-")|\(account.currentUser?.isStaff == true)|\(business.sessionVersion)") {
+            await business.followApplications(asStaff: account.currentUser?.isStaff == true)
         }
     }
 
@@ -53,9 +66,27 @@ struct ContentView: View {
         }
     }
 
+    /// With Arabic in the app, an iPad set to Arabic opened UIKit parts (sheets, the tab bar)
+    /// right to left even with English chosen, so the scene's direction follows the app's.
+    private static var appliedLanguage: AppLanguage?
+
+    private static func setUIKitDirection(_ language: AppLanguage) {
+        // Reading `traitOverrides.layoutDirection` before it is set crashes, so it is only set.
+        guard appliedLanguage != language else { return }
+        let direction = UITraitEnvironmentLayoutDirection(language.layoutDirection)
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            scene.traitOverrides.layoutDirection = direction
+            appliedLanguage = language   // only once a scene has it
+        }
+        UIView.appearance().semanticContentAttribute =
+            language == .arabic ? .forceRightToLeft : .forceLeftToRight
+    }
+
     /// AUTH and F12: a business applicant sees their application status; otherwise Welcome /
     /// sign in, then onboarding once, then the tabs.
     @ViewBuilder private var customerApp: some View {
+        // RTL-1: UIKit parts (the tab bar, sheets) follow the app's language, not the iPad's.
+        let _ = Self.setUIKitDirection(language)
         if let application = business.activeApplication {
             NavigationStack { BusinessStatusView(application: application) }
         } else if !account.isSignedIn {
@@ -63,7 +94,8 @@ struct ContentView: View {
         } else if account.currentUser?.onboardingComplete == false {
             OnboardingFlowView()
         } else {
-            CustomerRootView()
+            // RTL-1: a new tab bar when the language changes, drawn the new way round.
+            CustomerRootView().id(language)
         }
     }
 }

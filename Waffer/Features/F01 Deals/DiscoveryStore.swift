@@ -65,6 +65,9 @@ final class DiscoveryStore {
     /// Empty in demo mode, where the artwork is shown instead.
     private(set) var photoURLs: [UUID: URL] = [:]
 
+    /// Opening hours saved in Firestore, by business id. Empty in demo mode.
+    private(set) var openingHours: [UUID: [OpeningHours]] = [:]
+
     private let defaults: UserDefaults
 
     private enum Keys {
@@ -97,9 +100,9 @@ final class DiscoveryStore {
 
     // MARK: Offers
 
-    /// Approved offers that haven't ended.
+    /// Approved offers that have started and haven't ended.
     func liveOffers(now: Date = .now) -> [Offer] {
-        offers.filter { $0.isApproved && !$0.isExpired(at: now) }
+        offers.filter { $0.isApproved && $0.hasStarted(at: now) && !$0.isExpired(at: now) }
     }
 
     /// The offer shown on a business page: the one ending soonest.
@@ -336,7 +339,9 @@ final class DiscoveryStore {
             }
         }) {
             let loaded = records.compactMap { entry in
-                entry.record.business(id: entry.id).map { (business: $0, photo: entry.record.photoURL) }
+                entry.record.business(id: entry.id).map {
+                    (business: $0, photo: entry.record.photoURL, hours: entry.record.openingHours)
+                }
             }
             guard !loaded.isEmpty else {
                 Backend.log.notice("No businesses in Firestore yet: Discovery keeps the sample data.")
@@ -344,7 +349,13 @@ final class DiscoveryStore {
             }
             hasLiveCatalogue = true
             businesses = loaded.map(\.business)
-            for entry in loaded { photoURLs[entry.business.id] = entry.photo.flatMap { URL(string: $0) } }
+            for entry in loaded {
+                photoURLs[entry.business.id] = entry.photo.flatMap { URL(string: $0) }
+                openingHours[entry.business.id] = entry.hours?.map {
+                    OpeningHours(id: $0.id, title: $0.title, weekdays: Set($0.weekdays),
+                                 isOpen: $0.isOpen, opensAt: $0.opensAt, closesAt: $0.closesAt)
+                }
+            }
             followMenus()
             rebuildOffers()
             rebuildItems()

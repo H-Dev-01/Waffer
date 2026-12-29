@@ -73,7 +73,7 @@ struct CategoryPills: View {
             HStack(spacing: 8) {
                 pill("All", isSelected: selection == nil) { selection = nil }
                 ForEach(BusinessCategory.allCases) { category in
-                    pill(category.rawValue, isSelected: selection == category) { selection = category }
+                    pill(LocalizedStringKey(category.rawValue), isSelected: selection == category) { selection = category }
                 }
             }
             .padding(.horizontal, 16)
@@ -81,7 +81,7 @@ struct CategoryPills: View {
         .scrollClipDisabled()
     }
 
-    private func pill(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    private func pill(_ title: LocalizedStringKey, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button {
             withAnimation(.snappy) { action() }
         } label: {
@@ -138,12 +138,12 @@ struct DealCard: View {
                     // like "Muharraq" wraps whole instead of breaking mid-word (#111).
                     if isStacked {
                         VStack(alignment: .leading, spacing: 6) {
-                            Label(offer.business.area.name, systemImage: "mappin.and.ellipse")
+                            Label(LocalizedStringKey(offer.business.area.name), systemImage: "mappin.and.ellipse")
                             if let distance { Label(distance, systemImage: "location") }
                         }
                     } else {
                         HStack(spacing: 6) {
-                            Label(offer.business.area.name, systemImage: "mappin.and.ellipse")
+                            Label(LocalizedStringKey(offer.business.area.name), systemImage: "mappin.and.ellipse")
                             if let distance { Text("· \(distance)") }
                         }
                     }
@@ -190,7 +190,7 @@ struct StarRating: View {
 
 /// Section title with the small gold diamond used on Home ("◆ Homemade favourites").
 struct SectionHeader<Trailing: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder var trailing: Trailing
 
     var body: some View {

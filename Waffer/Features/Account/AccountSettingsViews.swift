@@ -93,6 +93,7 @@ private struct DeleteAccountSheet: View {
     @State private var password = ""
     @State private var confirmation = ""
     @State private var error: String?
+    @State private var isWorking = false
 
     private var canDelete: Bool {
         confirmation.trimmingCharacters(in: .whitespaces).uppercased() == "DELETE"
@@ -112,16 +113,20 @@ private struct DeleteAccountSheet: View {
                     }
                     AuthField(label: "Type DELETE to confirm", placeholder: "DELETE", text: $confirmation,
                               autocapitalize: .characters)
-                    Button("Delete account") {
-                        guard account.verifyPassword(password) else {
-                            error = AccountStore.AccountError.wrongPassword.errorDescription
-                            return
+                    Button(isWorking ? "Deleting…" : "Delete account") {
+                        isWorking = true
+                        Task {
+                            defer { isWorking = false }
+                            do {
+                                try await account.deleteCurrentAccount(password: password)
+                                dismiss()
+                            } catch {
+                                self.error = (error as? LocalizedError)?.errorDescription
+                            }
                         }
-                        dismiss()
-                        account.deleteCurrentAccount()
                     }
                     .buttonStyle(DestructiveButtonStyle())
-                    .disabled(!canDelete)
+                    .disabled(!canDelete || isWorking)
                     Button("Keep my account") { dismiss() }.buttonStyle(.wafferSecondary)
                 }
                 .padding(20)
@@ -217,12 +222,14 @@ struct EditProfileView: View {
         submitted = true
         guard nameError == nil else { return }
         guard let user = account.currentUser else { return }
-        do {
-            // Only the name changes; the checked email and mobile are kept as they are.
-            try account.updateProfile(fullName: fullName, email: user.email, mobile: user.mobile)
-            withAnimation { saved = true }
-        } catch {
-            serverError = (error as? LocalizedError)?.errorDescription
+        Task {
+            do {
+                // Only the name changes; the checked email and mobile are kept as they are.
+                try await account.updateProfile(fullName: fullName, email: user.email, mobile: user.mobile)
+                withAnimation { saved = true }
+            } catch {
+                serverError = (error as? LocalizedError)?.errorDescription
+            }
         }
     }
 }
@@ -274,16 +281,16 @@ struct ChangePasswordView: View {
     private func change() {
         submitted = true
         guard AccountValidation.isValidPassword(new), confirm == new, new != current else { return }
-        do {
-            try account.changePassword(current: current, new: new)
-            withAnimation { done = true }
-            current = ""; new = ""; confirm = ""; submitted = false
-            Task {
+        Task {
+            do {
+                try await account.changePassword(current: current, new: new)
+                withAnimation { done = true }
+                current = ""; new = ""; confirm = ""; submitted = false
                 try? await Task.sleep(for: .seconds(1.2))
                 dismiss()
+            } catch {
+                currentError = (error as? LocalizedError)?.errorDescription
             }
-        } catch {
-            currentError = (error as? LocalizedError)?.errorDescription
         }
     }
 }

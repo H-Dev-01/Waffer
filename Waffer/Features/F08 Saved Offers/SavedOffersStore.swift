@@ -61,6 +61,10 @@ final class SavedOffersStore {
     /// Called whenever the saved list changes, so expiry reminders can be rescheduled.
     var onChange: (([SavedOffer]) -> Void)?
 
+    /// Set by the app: the offer as it is now in F01's discovery list, or nil when it was
+    /// hidden by admin or removed. Without it, the saved copy is shown as it was saved.
+    @ObservationIgnored var currentOffer: ((UUID) -> Offer?)?
+
     init(sample: Bool = true) {
         if sample {
             let now = Date.now
@@ -77,9 +81,18 @@ final class SavedOffersStore {
 
     func isSaved(_ offer: Offer) -> Bool { items.contains { $0.offer.id == offer.id } }
 
+    /// The saved offer with its current details (price, end date), so a customer can't use
+    /// an old copy; nil when it's no longer listed (Ali's note on #108).
+    func current(_ saved: SavedOffer) -> SavedOffer? {
+        guard let currentOffer else { return saved }
+        if let offer = currentOffer(saved.offer.id) { return SavedOffer(offer: offer, savedAt: saved.savedAt) }
+        // An offer that ended can drop out of the live list: it still shows under Expired.
+        return saved.offer.isExpired() ? saved : nil
+    }
+
     /// Offers that can still be used, in the chosen order (screen 8.1, elements 3–5).
     func activeOffers(sortedBy sort: SavedOfferSort, now: Date = .now) -> [SavedOffer] {
-        let active = items.filter { !$0.offer.isExpired(at: now) }
+        let active = items.compactMap(current).filter { !$0.offer.isExpired(at: now) }
         switch sort {
         case .endingSoonest: return active.sorted { $0.offer.endsAt < $1.offer.endsAt }
         case .recentlySaved: return active.sorted { $0.savedAt > $1.savedAt }
@@ -88,7 +101,13 @@ final class SavedOffersStore {
 
     /// Expired offers stay visible in a separate greyed section (element 6), newest first.
     func expiredOffers(now: Date = .now) -> [SavedOffer] {
-        items.filter { $0.offer.isExpired(at: now) }.sorted { $0.offer.endsAt > $1.offer.endsAt }
+        items.compactMap(current).filter { $0.offer.isExpired(at: now) }.sorted { $0.offer.endsAt > $1.offer.endsAt }
+    }
+
+    /// Saved offers that are no longer listed (hidden by admin or removed): shown greyed
+    /// as "No longer available", so the customer can remove them.
+    func unavailableOffers() -> [SavedOffer] {
+        items.filter { current($0) == nil }.sorted { $0.savedAt > $1.savedAt }
     }
 
     // MARK: Actions

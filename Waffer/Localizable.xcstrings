@@ -1,0 +1,1976 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "%@ from %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ من %2$@"
+          }
+        }
+      }
+    },
+    "%@ member · %@ pts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عضو %1$@ · %2$@ نقطة"
+          }
+        }
+      }
+    },
+    "%@ out of 5 stars": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ من 5 نجوم"
+          }
+        }
+      }
+    },
+    "%@ pts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ نقطة"
+          }
+        }
+      }
+    },
+    "%@ to Gold": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ للوصول للذهبية"
+          }
+        }
+      }
+    },
+    "%@ · until %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · حتى %2$@"
+          }
+        }
+      }
+    },
+    "%lld of 7 days checked in": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّلت حضورك %lld من 7 أيام"
+          }
+        }
+      }
+    },
+    "%lld plays left today · win vouchers from home businesses": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld محاولات متبقية اليوم · اربح قسائم من المشاريع المنزلية"
+          }
+        }
+      }
+    },
+    "%lld vouchers ready to use": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld قسائم جاهزة للاستخدام"
+          }
+        }
+      }
+    },
+    "%lld-day streak": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld أيام متتالية"
+          }
+        }
+      }
+    },
+    "+%lld points a day. Day 7 adds a %lld-point bonus.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%1$lld نقطة يوميًا، واليوم السابع يضيف %2$lld نقطة."
+          }
+        }
+      }
+    },
+    "+%lld points added": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُضيفت +%lld نقطة"
+          }
+        }
+      }
+    },
+    "1 play left today · win vouchers from home businesses": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محاولة واحدة متبقية اليوم · اربح قسائم من المشاريع المنزلية"
+          }
+        }
+      }
+    },
+    "1 voucher ready to use": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قسيمة واحدة جاهزة للاستخدام"
+          }
+        }
+      }
+    },
+    "7-day streak bonus": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مكافأة 7 أيام متتالية"
+          }
+        }
+      }
+    },
+    "Account management": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدارة الحساب"
+          }
+        }
+      }
+    },
+    "Add more items": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف المزيد"
+          }
+        }
+      }
+    },
+    "Admin console": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لوحة الإدارة"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكل"
+          }
+        }
+      }
+    },
+    "Already have an account?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لديك حساب بالفعل؟"
+          }
+        }
+      }
+    },
+    "Always dark": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داكن دائمًا"
+          }
+        }
+      }
+    },
+    "Always light": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فاتح دائمًا"
+          }
+        }
+      }
+    },
+    "Any home business": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أي مشروع منزلي"
+          }
+        }
+      }
+    },
+    "Appearance": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المظهر"
+          }
+        }
+      }
+    },
+    "Arabic switches Waffer to right-to-left. Names that businesses write stay as they wrote them.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحوّل العربية واجهة وافر من اليمين إلى اليسار. تبقى الأسماء كما كتبها أصحاب المشاريع."
+          }
+        }
+      }
+    },
+    "Area, %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المنطقة، %@"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رجوع"
+          }
+        }
+      }
+    },
+    "Bakhoor": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بخور"
+          }
+        }
+      }
+    },
+    "Basket": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السلة"
+          }
+        }
+      }
+    },
+    "Breakfast": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فطور"
+          }
+        }
+      }
+    },
+    "Browse": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصفّح"
+          }
+        }
+      }
+    },
+    "Browse home businesses": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصفّح المشاريع المنزلية"
+          }
+        }
+      }
+    },
+    "Budaiya": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البديع"
+          }
+        }
+      }
+    },
+    "Business sign in": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دخول الأعمال"
+          }
+        }
+      }
+    },
+    "By continuing you agree to our **Terms and Privacy Policy**": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بالمتابعة فإنك توافق على **الشروط وسياسة الخصوصية**"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء"
+          }
+        }
+      }
+    },
+    "Change password": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير كلمة المرور"
+          }
+        }
+      }
+    },
+    "Check in 7 days in a row": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل حضورك 7 أيام متتالية"
+          }
+        }
+      }
+    },
+    "Check in today · +%lld": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل حضور اليوم · +%lld"
+          }
+        }
+      }
+    },
+    "Checked in · come back tomorrow": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التسجيل · عُد غدًا"
+          }
+        }
+      }
+    },
+    "Checkout": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الدفع"
+          }
+        }
+      }
+    },
+    "Choose another area": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر منطقة أخرى"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح"
+          }
+        }
+      }
+    },
+    "Comments": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التعليقات"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متابعة"
+          }
+        }
+      }
+    },
+    "Cooked, baked and made by hand in Bahraini homes.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطبوخ ومخبوز ومصنوع يدويًا في بيوت البحرين."
+          }
+        }
+      }
+    },
+    "Crafts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حرف يدوية"
+          }
+        }
+      }
+    },
+    "Craving something homemade, %@?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشتهي أكل بيت يا %@؟"
+          }
+        }
+      }
+    },
+    "Craving something homemade?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشتهي أكل بيت؟"
+          }
+        }
+      }
+    },
+    "Create account": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إنشاء حساب"
+          }
+        }
+      }
+    },
+    "Create an account to order from home businesses near you, collect points and redeem vouchers.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنشئ حسابًا لتطلب من المشاريع المنزلية القريبة منك وتجمع النقاط وتستبدل القسائم."
+          }
+        }
+      }
+    },
+    "Daily check-in": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل الحضور اليومي"
+          }
+        }
+      }
+    },
+    "Daily check-in · 7-day bonus": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل الحضور اليومي · مكافأة 7 أيام"
+          }
+        }
+      }
+    },
+    "Dark": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داكن"
+          }
+        }
+      }
+    },
+    "Deals near %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عروض قريبة من %@"
+          }
+        }
+      }
+    },
+    "Deals near you": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عروض قريبة منك"
+          }
+        }
+      }
+    },
+    "Delete account": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف الحساب"
+          }
+        }
+      }
+    },
+    "Demo: hide this category's offers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجربة: إخفاء عروض هذا التصنيف"
+          }
+        }
+      }
+    },
+    "Discover more in For you": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتشف المزيد في «لك»"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم"
+          }
+        }
+      }
+    },
+    "Double-tap to pause or play.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط مرتين للإيقاف أو التشغيل."
+          }
+        }
+      }
+    },
+    "Edit profile": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل الملف الشخصي"
+          }
+        }
+      }
+    },
+    "Ending soon": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنتهي قريبًا"
+          }
+        }
+      }
+    },
+    "Every day": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل يوم"
+          }
+        }
+      }
+    },
+    "Favorites": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المفضلة"
+          }
+        }
+      }
+    },
+    "Follow": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متابعة"
+          }
+        }
+      }
+    },
+    "Follow %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متابعة %@"
+          }
+        }
+      }
+    },
+    "Follow a home business to continue": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تابع مشروعًا منزليًا للمتابعة"
+          }
+        }
+      }
+    },
+    "Follow home businesses you love": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تابع المشاريع المنزلية التي تحبها"
+          }
+        }
+      }
+    },
+    "Following": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتابعه"
+          }
+        }
+      }
+    },
+    "For every BD 1 you spend": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لكل 1 د.ب تنفقه"
+          }
+        }
+      }
+    },
+    "For you": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لك"
+          }
+        }
+      }
+    },
+    "Forgot password": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسيت كلمة المرور"
+          }
+        }
+      }
+    },
+    "Forgot password?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسيت كلمة المرور؟"
+          }
+        }
+      }
+    },
+    "From any Waffer home business": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "من أي مشروع منزلي في وافر"
+          }
+        }
+      }
+    },
+    "Get started": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لنبدأ"
+          }
+        }
+      }
+    },
+    "Gold": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ذهبي"
+          }
+        }
+      }
+    },
+    "Gold at %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الذهبية عند %@"
+          }
+        }
+      }
+    },
+    "Gold member": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عضو ذهبي"
+          }
+        }
+      }
+    },
+    "Handmade": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صنع يدوي"
+          }
+        }
+      }
+    },
+    "Henna": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حناء"
+          }
+        }
+      }
+    },
+    "Home": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرئيسية"
+          }
+        }
+      }
+    },
+    "Home businesses of Bahrain": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاريع منزلية بحرينية"
+          }
+        }
+      }
+    },
+    "Home food": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكل بيت"
+          }
+        }
+      }
+    },
+    "Home kitchens": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطابخ منزلية"
+          }
+        }
+      }
+    },
+    "Homemade favourites": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المفضّلة من البيت"
+          }
+        }
+      }
+    },
+    "Homemade food, sweets, bakhoor and crafts from the home businesses around you.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أكل بيت وحلويات وبخور وحرف يدوية من المشاريع المنزلية من حولك."
+          }
+        }
+      }
+    },
+    "How it works": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيف تعمل"
+          }
+        }
+      }
+    },
+    "How membership works": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيف تعمل العضوية"
+          }
+        }
+      }
+    },
+    "I already have an account": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لدي حساب بالفعل"
+          }
+        }
+      }
+    },
+    "Invite": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دعوة"
+          }
+        }
+      }
+    },
+    "Invite a friend": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ادعُ صديقًا"
+          }
+        }
+      }
+    },
+    "Isa Town": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدينة عيسى"
+          }
+        }
+      }
+    },
+    "Juffair": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجفير"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللغة"
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فاتح"
+          }
+        }
+      }
+    },
+    "Like": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعجاب"
+          }
+        }
+      }
+    },
+    "Log out": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل الخروج"
+          }
+        }
+      }
+    },
+    "Log out of Waffer?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل الخروج من وافر؟"
+          }
+        }
+      }
+    },
+    "Made to order": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُحضّر حسب الطلب"
+          }
+        }
+      }
+    },
+    "Map": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخريطة"
+          }
+        }
+      }
+    },
+    "Match your iPhone's setting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثل إعداد جهازك"
+          }
+        }
+      }
+    },
+    "Member": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عضو"
+          }
+        }
+      }
+    },
+    "Member code": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز العضوية"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المزيد"
+          }
+        }
+      }
+    },
+    "Muharraq": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المحرق"
+          }
+        }
+      }
+    },
+    "My orders": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلباتي"
+          }
+        }
+      }
+    },
+    "New reels from the home businesses you follow show up here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستظهر هنا المقاطع الجديدة من المشاريع التي تتابعها."
+          }
+        }
+      }
+    },
+    "New to Waffer?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جديد في وافر؟"
+          }
+        }
+      }
+    },
+    "No %@ offers right now": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد عروض %@ حاليًا"
+          }
+        }
+      }
+    },
+    "No offers right now": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد عروض حاليًا"
+          }
+        }
+      }
+    },
+    "No vouchers yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد قسائم بعد"
+          }
+        }
+      }
+    },
+    "Not enough points": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النقاط غير كافية"
+          }
+        }
+      }
+    },
+    "Not enough points yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النقاط غير كافية بعد"
+          }
+        }
+      }
+    },
+    "Notifications": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإشعارات"
+          }
+        }
+      }
+    },
+    "Offer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العرض"
+          }
+        }
+      }
+    },
+    "Offer ended": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهى العرض"
+          }
+        }
+      }
+    },
+    "Offer ended · %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهى العرض · %@"
+          }
+        }
+      }
+    },
+    "Offer ended. Open the business page": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهى العرض. افتح صفحة المشروع"
+          }
+        }
+      }
+    },
+    "Offers ending soon will show here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستظهر هنا العروض التي تنتهي قريبًا."
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسنًا"
+          }
+        }
+      }
+    },
+    "Open the offer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح العرض"
+          }
+        }
+      }
+    },
+    "Opens Rewards": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يفتح المكافآت"
+          }
+        }
+      }
+    },
+    "Opens the business page": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يفتح صفحة المشروع"
+          }
+        }
+      }
+    },
+    "Opens the nearby deals map": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يفتح خريطة العروض القريبة"
+          }
+        }
+      }
+    },
+    "Order now": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اطلب الآن"
+          }
+        }
+      }
+    },
+    "Order with an offer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اطلب بعرض"
+          }
+        }
+      }
+    },
+    "Own a home business?": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لديك مشروع منزلي؟"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوقف"
+          }
+        }
+      }
+    },
+    "Play & win": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العب واربح"
+          }
+        }
+      }
+    },
+    "Playing": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قيد التشغيل"
+          }
+        }
+      }
+    },
+    "Points": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نقاط"
+          }
+        }
+      }
+    },
+    "Points balance": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رصيد النقاط"
+          }
+        }
+      }
+    },
+    "Points have no cash value and can't be exchanged for money. Vouchers are funded by Waffer or the home business.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليس للنقاط قيمة نقدية ولا يمكن استبدالها بالمال. تموّل القسائم من وافر أو من المشروع المنزلي."
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخصوصية"
+          }
+        }
+      }
+    },
+    "Profile": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملف الشخصي"
+          }
+        }
+      }
+    },
+    "Promo code": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز ترويجي"
+          }
+        }
+      }
+    },
+    "Recent activity": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النشاط الأخير"
+          }
+        }
+      }
+    },
+    "Redeem": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استبدال"
+          }
+        }
+      }
+    },
+    "Redeem points": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استبدل نقاطك"
+          }
+        }
+      }
+    },
+    "Redeemed %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استبدال %@"
+          }
+        }
+      }
+    },
+    "Reel by %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مقطع من %@"
+          }
+        }
+      }
+    },
+    "Reels": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المقاطع"
+          }
+        }
+      }
+    },
+    "Remove filter %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة الفلتر %@"
+          }
+        }
+      }
+    },
+    "Remove from saved": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة من المحفوظات"
+          }
+        }
+      }
+    },
+    "Report": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إبلاغ"
+          }
+        }
+      }
+    },
+    "Report reel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإبلاغ عن المقطع"
+          }
+        }
+      }
+    },
+    "Rewards": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المكافآت"
+          }
+        }
+      }
+    },
+    "Riffa": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرفاع"
+          }
+        }
+      }
+    },
+    "Saar": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سار"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ"
+          }
+        }
+      }
+    },
+    "Save reel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "احفظ المقطع"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محفوظ"
+          }
+        }
+      }
+    },
+    "Saved offers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العروض المحفوظة"
+          }
+        }
+      }
+    },
+    "Saved reel from %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مقطع محفوظ من %@"
+          }
+        }
+      }
+    },
+    "Saved reels": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المقاطع المحفوظة"
+          }
+        }
+      }
+    },
+    "Scratch & win": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكشط واربح"
+          }
+        }
+      }
+    },
+    "Search businesses and items": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث عن المشاريع والأصناف"
+          }
+        }
+      }
+    },
+    "Search machboos, halwa, bakhoor…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث عن مجبوس، حلوى، بخور…"
+          }
+        }
+      }
+    },
+    "See all": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض الكل"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإعدادات"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة"
+          }
+        }
+      }
+    },
+    "Shop": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتجر"
+          }
+        }
+      }
+    },
+    "Show all offers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض كل العروض"
+          }
+        }
+      }
+    },
+    "Show code": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اعرض الرمز"
+          }
+        }
+      }
+    },
+    "Sign in": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل الدخول"
+          }
+        }
+      }
+    },
+    "Silver": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فضي"
+          }
+        }
+      }
+    },
+    "Sitra": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سترة"
+          }
+        }
+      }
+    },
+    "Spin & win": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لف واربح"
+          }
+        }
+      }
+    },
+    "Suggested for you": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مقترحة لك"
+          }
+        }
+      }
+    },
+    "Sweets": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حلويات"
+          }
+        }
+      }
+    },
+    "Switch to seller account": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التبديل إلى حساب البائع"
+          }
+        }
+      }
+    },
+    "System": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النظام"
+          }
+        }
+      }
+    },
+    "Tap the bookmark on a reel to keep it here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على علامة الحفظ في أي مقطع ليظهر هنا."
+          }
+        }
+      }
+    },
+    "Tap the heart on a home business to keep it here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على القلب في أي مشروع منزلي ليظهر هنا."
+          }
+        }
+      }
+    },
+    "This uses %@ points. Your new balance will be %@. The voucher is saved to your wallet for 30 days.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيستخدم هذا %1$@ نقطة، وسيصبح رصيدك %2$@. تُحفظ القسيمة في محفظتك لمدة 30 يومًا."
+          }
+        }
+      }
+    },
+    "Unfollow %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء متابعة %@"
+          }
+        }
+      }
+    },
+    "Unlike": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء الإعجاب"
+          }
+        }
+      }
+    },
+    "View basket": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض السلة"
+          }
+        }
+      }
+    },
+    "View menu": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض القائمة"
+          }
+        }
+      }
+    },
+    "View offer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض العرض"
+          }
+        }
+      }
+    },
+    "Voucher wallet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محفظة القسائم"
+          }
+        }
+      }
+    },
+    "Vouchers you win or redeem appear here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر هنا القسائم التي تربحها أو تستبدلها."
+          }
+        }
+      }
+    },
+    "Waffer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وافر"
+          }
+        }
+      }
+    },
+    "Waffer %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وافر %@"
+          }
+        }
+      }
+    },
+    "Waffer member": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عضو وافر"
+          }
+        }
+      }
+    },
+    "WAFFER REWARDS": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مكافآت وافر"
+          }
+        }
+      }
+    },
+    "Waffer staff": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فريق وافر"
+          }
+        }
+      }
+    },
+    "Watch reels": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شاهد المقاطع"
+          }
+        }
+      }
+    },
+    "Ways to earn": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طرق كسب النقاط"
+          }
+        }
+      }
+    },
+    "When they redeem their first deal": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عندما يستخدم أول عرض له"
+          }
+        }
+      }
+    },
+    "You have %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لديك %@"
+          }
+        }
+      }
+    },
+    "You need %@ more points for %@. Earn points with every pickup order and the daily check-in.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتاج %1$@ نقطة إضافية لـ %2$@. اكسب النقاط مع كل طلب استلام ومع تسجيل الحضور اليومي."
+          }
+        }
+      }
+    },
+    "You're all caught up": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا جديد حاليًا"
+          }
+        }
+      }
+    },
+    "Your basket is empty": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سلتك فارغة"
+          }
+        }
+      }
+    },
+    "Your location": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "موقعك"
+          }
+        }
+      }
+    },
+    "Your points, saved offers and orders stay with your account. Sign in again to use them.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى نقاطك وعروضك المحفوظة وطلباتك في حسابك. سجّل الدخول مجددًا لاستخدامها."
+          }
+        }
+      }
+    }
+  }
+}

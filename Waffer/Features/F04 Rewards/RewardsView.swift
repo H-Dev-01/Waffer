@@ -16,6 +16,8 @@ struct RewardsView: View {
     @Environment(MerchantOfferStore.self) private var merchantOffers
     @Environment(AppRouter.self) private var router
     @AppStorage("profile.firstName") private var firstName = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale   // RTL-1: for strings built in code
 
     enum CostFilter: String, CaseIterable { case all = "All", under800 = "Under 800", under1500 = "Under 1,500" }
 
@@ -24,7 +26,7 @@ struct RewardsView: View {
     @State private var shortOf: (item: CatalogueVoucher, needed: Int)?   // 4.5
     @State private var codeVoucher: Voucher?                  // 4.4
     @State private var sheet: QuickSheet?
-    @State private var checkInMessage: String?
+    @State private var checkInEarned: Int?
 
     enum QuickSheet: String, Identifiable { case tiers, memberCode, promoCode, invite; var id: String { rawValue } }
 
@@ -58,6 +60,8 @@ struct RewardsView: View {
                 Text("Points have no cash value and can't be exchanged for money. Vouchers are funded by Waffer or the home business.")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)   // stays inside the margin in Arabic
             }
             .padding(16)
         }
@@ -81,7 +85,7 @@ struct RewardsView: View {
             Button("Cancel", role: .cancel) {}
             Button("Redeem") { redeem(item) }
         } message: { item in
-            Text("This uses \(item.cost.formatted()) points. Your new balance will be \((rewards.points - item.cost).formatted()). The voucher is saved to your wallet for 30 days.")
+            Text("This uses \(item.cost, format: .number) points. Your new balance will be \(rewards.points - item.cost, format: .number). The voucher is saved to your wallet for 30 days.")
         }
         // 4.5 Not Enough Points
         .alert("Not enough points",
@@ -94,8 +98,18 @@ struct RewardsView: View {
 
     // MARK: 3 Quick actions
 
+    /// At the accessibility text sizes rows stack and grids use one column, so nothing is cut off.
+    private var isLarge: Bool { typeSize.isAccessibilitySize }
+
+    private func row<Content: View>(spacing: CGFloat = 8, @ViewBuilder _ content: () -> Content) -> some View {
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+                             : AnyLayout(HStackLayout(spacing: spacing))
+        return layout(content)
+    }
+
     private var quickActions: some View {
-        HStack(spacing: 10) {
+        let layout = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             quickAction("qrcode", "Member code") { sheet = .memberCode }
             quickAction("tag", "Promo code") { sheet = .promoCode }
             quickAction("gift", "Invite") { sheet = .invite }
@@ -103,23 +117,27 @@ struct RewardsView: View {
         }
     }
 
-    private func quickAction(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+    private func quickAction(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) { quickActionLabel(symbol, title) }
             .buttonStyle(.plain)
     }
 
-    private func quickActionLabel(_ symbol: String, _ title: String) -> some View {
-        VStack(spacing: 8) {
+    private func quickActionLabel(_ symbol: String, _ title: LocalizedStringKey) -> some View {
+        let layout = isLarge ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 8))
+        return layout {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(WafferTheme.gold)
                 .frame(width: 40, height: 40)
                 .background(WafferTheme.goldSoft, in: .circle)
+                .accessibilityHidden(true)
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                .lineLimit(1).minimumScaleFactor(0.8)
+                .lineLimit(isLarge ? nil : 1).minimumScaleFactor(isLarge ? 1 : 0.8)
+            if isLarge { Spacer(minLength: 0) }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
+        .padding(.horizontal, isLarge ? 12 : 0)
         .background(WafferTheme.card, in: .rect(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
     }
@@ -131,13 +149,13 @@ struct RewardsView: View {
         let completed = rewards.completedDays()
         let today = rewards.currentStreakDay()
         return VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            row {
                 Label("Daily check-in", systemImage: "flame")
                     .font(.headline)
                     .labelStyle(TintedIconLabelStyle(tint: WafferTheme.red))
-                Spacer()
+                if !isLarge { Spacer() }
                 if completed > 0 {
-                    Pill(text: "\(completed)-day streak", foreground: WafferTheme.red, background: WafferTheme.redSoft)
+                    Pill(text: String(localized: LocalizedStringResource("\(completed)-day streak", locale: locale)), foreground: WafferTheme.red, background: WafferTheme.redSoft)
                 }
             }
             Text("+\(RewardsStore.checkInPoints) points a day. Day 7 adds a \(RewardsStore.streakBonus)-point bonus.")
@@ -168,15 +186,22 @@ struct RewardsView: View {
             .accessibilityElement()
             .accessibilityLabel("\(completed) of 7 days checked in")
 
-            Button(checkedIn ? "Checked in · come back tomorrow" : "Check in today · +\(rewards.earned(today == 7 ? RewardsStore.checkInPoints + RewardsStore.streakBonus : RewardsStore.checkInPoints))") {
+            Button {
                 let earned = rewards.checkIn()
-                if earned > 0 { checkInMessage = "+\(earned) points added" }
+                if earned > 0 { checkInEarned = earned }
+            } label: {
+                // Text, not a String, so both titles are translated (RTL-1).
+                if checkedIn {
+                    Text("Checked in · come back tomorrow")
+                } else {
+                    Text("Check in today · +\(rewards.earned(today == 7 ? RewardsStore.checkInPoints + RewardsStore.streakBonus : RewardsStore.checkInPoints))")
+                }
             }
             .buttonStyle(.wafferPrimary)
             .disabled(checkedIn)
 
-            if let checkInMessage {
-                Label(checkInMessage, systemImage: "checkmark.circle.fill")
+            if let checkInEarned {
+                Label("+\(checkInEarned) points added", systemImage: "checkmark.circle.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(WafferTheme.green)
             }
@@ -192,7 +217,7 @@ struct RewardsView: View {
         let list = campaigns.customerCampaigns(sellerBusiness: merchantOffers.business)
         let left = rewards.totalPlaysLeft(in: list)
         return Button { router.push(.playAndWin) } label: {
-            HStack(spacing: 12) {
+            row(spacing: 12) {
                 Image(systemName: "gift")
                     .font(.title3)
                     .foregroundStyle(WafferTheme.gold)
@@ -200,13 +225,17 @@ struct RewardsView: View {
                     .background(WafferTheme.goldSoft, in: .rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Play & win").font(.headline).foregroundStyle(WafferTheme.ink)
-                    Text("\(left) play\(left == 1 ? "" : "s") left today · win vouchers from home businesses")
+                    Text(left == 1 ? LocalizedStringKey("1 play left today · win vouchers from home businesses")
+                                   : "\(left) plays left today · win vouchers from home businesses")
                         .font(.caption).foregroundStyle(WafferTheme.muted)
                         .multilineTextAlignment(.leading)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(WafferTheme.muted)
+                if !isLarge {
+                    Spacer()
+                    Image(systemName: "chevron.forward").foregroundStyle(WafferTheme.muted)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .wafferCard()
         }
         .buttonStyle(.plain)
@@ -224,13 +253,15 @@ struct RewardsView: View {
             }
         }
         return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(WafferTheme.gold)
-                Text("Redeem points").font(.title3.weight(.bold))
-                Spacer()
-                Text("You have \(rewards.points.formatted())").font(.caption).foregroundStyle(WafferTheme.muted)
+            row(spacing: 4) {
+                HStack {
+                    Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(WafferTheme.gold)
+                    Text("Redeem points").font(.title3.weight(.bold))
+                }
+                if !isLarge { Spacer() }
+                Text("You have \(rewards.points, format: .number)").font(.caption).foregroundStyle(WafferTheme.muted)
             }
-            HStack(spacing: 8) {
+            row {
                 ForEach(CostFilter.allCases, id: \.self) { option in
                     Button(option.rawValue) { costFilter = option }
                         .font(.subheadline.weight(costFilter == option ? .semibold : .regular))
@@ -241,7 +272,8 @@ struct RewardsView: View {
                         .accessibilityAddTraits(costFilter == option ? .isSelected : [])
                 }
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+            LazyVGrid(columns: isLarge ? [GridItem(.flexible())]
+                                       : [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                 ForEach(items) { item in voucherCard(item) }
             }
         }
@@ -251,10 +283,10 @@ struct RewardsView: View {
     private func voucherCard(_ item: CatalogueVoucher) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ArtworkView(symbol: item.symbol, cornerRadius: 12).frame(height: 96)
-            Text("\(item.cost.formatted()) pts").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.gold)
-            Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+            Text("\(item.cost, format: .number) pts").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.gold)
+            Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(isLarge ? nil : 2)
                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
-            Text(item.business.name).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(1)
+            Text(item.business.name).font(.caption).foregroundStyle(WafferTheme.muted).lineLimit(isLarge ? nil : 1)
             Button("Redeem") {
                 if rewards.canAfford(item) {
                     confirming = item
@@ -313,14 +345,14 @@ struct RewardsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Ways to earn").sectionLabel()
             VStack(spacing: 0) {
-                let ways: [(symbol: String, title: String, detail: String, points: Int)] = [
+                let ways: [(symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey, points: Int)] = [
                     ("calendar", "Daily check-in", "Every day", RewardsStore.checkInPoints),
                     ("bag", "Order with an offer", "For every BD 1 you spend", 10),
                     ("person.2", "Invite a friend", "When they redeem their first deal", 100),
                     ("flame", "7-day streak bonus", "Check in 7 days in a row", RewardsStore.streakBonus),
                 ]
                 ForEach(Array(ways.enumerated()), id: \.offset) { index, way in
-                    HStack(spacing: 12) {
+                    row(spacing: 12) {
                         Image(systemName: way.symbol)
                             .foregroundStyle(WafferTheme.gold)
                             .frame(width: 36, height: 36)
@@ -330,11 +362,12 @@ struct RewardsView: View {
                             Text(way.title).font(.subheadline.weight(.semibold))
                             Text(way.detail).font(.caption).foregroundStyle(WafferTheme.muted)
                         }
-                        Spacer()
+                        if !isLarge { Spacer() }
                         Text("+\(way.points)")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(WafferTheme.green)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     .accessibilityElement(children: .combine)
                     if index < ways.count - 1 { Divider() }
@@ -361,17 +394,18 @@ struct RewardsView: View {
                 VStack(spacing: 0) {
                     let recent = Array(rewards.activity.prefix(5))
                     ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
-                        HStack {
+                        row(spacing: 4) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.title).font(.subheadline)
+                                Text(LocalizedStringKey(entry.title)).font(.subheadline)
                                 Text(entry.date.formatted(.relative(presentation: .named)))
                                     .font(.caption).foregroundStyle(WafferTheme.muted)
                             }
-                            Spacer()
+                            if !isLarge { Spacer() }
                             Text(entry.points > 0 ? "+\(entry.points)" : "\(entry.points)")
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(entry.points > 0 ? WafferTheme.green : WafferTheme.muted)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
                         if index < recent.count - 1 { Divider() }
                     }
@@ -395,15 +429,19 @@ struct MembershipCard: View {
     let memberName: String
     let memberNumber: String
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     private static let bandWidth: CGFloat = 30
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout())
+        return VStack(alignment: .leading, spacing: 10) {
+            row {
                 Text("WAFFER REWARDS").font(.caption.weight(.bold)).kerning(1.5).foregroundStyle(WafferTheme.star)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Label {
-                    Text(tier.rawValue).foregroundStyle(WafferTheme.white)
+                    Text(LocalizedStringKey(tier.rawValue)).foregroundStyle(WafferTheme.white).fixedSize()
                 } icon: {
                     Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
                 }
@@ -414,7 +452,7 @@ struct MembershipCard: View {
                 .overlay(Capsule().stroke(WafferTheme.star, lineWidth: 1))
             }
             Text("Points balance").font(.caption).foregroundStyle(WafferTheme.white.opacity(0.85)).padding(.top, 6)
-            Text(points.formatted())
+            Text(points, format: .number)   // digits follow the app's language (RTL-1)
                 .wafferNumberFont(44, weight: .bold)   // grows with text size (#61)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -430,20 +468,20 @@ struct MembershipCard: View {
                 }
                 .padding(.top, 6)
                 .accessibilityHidden(true)
-            HStack {
-                Text(tier == .gold ? "Gold member" : "\(pointsToGold.formatted()) to Gold")
-                Spacer()
-                Text("Gold at \(MembershipTier.goldThreshold.formatted())")
+            row {
+                Text(tier == .gold ? LocalizedStringKey("Gold member") : "\(pointsToGold, format: .number) to Gold")
+                if !typeSize.isAccessibilitySize { Spacer() }
+                Text("Gold at \(MembershipTier.goldThreshold, format: .number)")
             }
             .font(.caption)
             .foregroundStyle(WafferTheme.white.opacity(0.9))
             Rectangle().fill(WafferTheme.star).frame(height: 1).padding(.vertical, 4)   // gold foil
-            HStack(alignment: .bottom) {
+            row {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Member").font(.caption).foregroundStyle(WafferTheme.white.opacity(0.85))
                     Text(memberName).font(.headline).foregroundStyle(WafferTheme.white)
                 }
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text("•••• \(memberNumber)").font(.system(.subheadline, design: .monospaced)).foregroundStyle(WafferTheme.white)
             }
         }
@@ -494,16 +532,27 @@ struct WalletRow: View {
     let voucher: Voucher
     let onShowCode: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 12) {
+        let isLarge = typeSize.isAccessibilitySize
+        let row = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                          : AnyLayout(HStackLayout(spacing: 12))
+        return row {
             VStack(alignment: .leading, spacing: 2) {
                 Text(voucher.title).font(.subheadline.weight(.semibold))
-                Text([voucher.businessName ?? "Any home business",
-                      voucher.expiresAt.map { "until \($0.formatted(.dateTime.day().month(.abbreviated)))" }]
-                    .compactMap { $0 }.joined(separator: " · "))
+                // RTL-1: built from Text so "Any home business" and "until …" are translated.
+                Group {
+                    let business = voucher.businessName.map { Text(verbatim: $0) } ?? Text("Any home business")
+                    if let expiresAt = voucher.expiresAt {
+                        Text("\(business) · until \(expiresAt, format: .dateTime.day().month(.abbreviated))")
+                    } else {
+                        business
+                    }
+                }
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
-            Spacer()
+            if !isLarge { Spacer() }
             Button("Show code", action: onShowCode)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(WafferTheme.ink)

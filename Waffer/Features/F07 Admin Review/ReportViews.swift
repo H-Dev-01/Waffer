@@ -49,7 +49,7 @@ struct ReportsQueueView: View {
                     .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
                 }
 
-                Text("Repeated reports on the same reel or offer are grouped together.")
+                Text("Repeated reports on the same reel, offer or comment are grouped together.")
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
             .padding(16)
@@ -65,7 +65,7 @@ struct ReportsQueueView: View {
                 Text("\(item.kindLabel) · \(item.title)")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                     .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
-                Text([item.isOpen ? item.topReason?.shortTitle : item.resolution?.rawValue, item.business.name]
+                Text([item.isOpen ? item.topReason?.shortTitle : item.resolution?.title, item.business.name]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(WafferTheme.muted)
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
@@ -116,7 +116,7 @@ struct ReportDetailView: View {
                                     titleVisibility: .visible) {
                     Button("Hide from customers", role: .destructive) { resolve(item, .hidden) }
                 } message: {
-                    Text("Customers will no longer see it. \(item.business.name) is notified.")
+                    Text("Customers will no longer see it.")
                 }
             } else {
                 ContentUnavailableView("Report not found", systemImage: "flag")
@@ -199,15 +199,17 @@ struct ReportDetailView: View {
         return layout {
             Button("Dismiss") { resolve(item, .dismissed) }      // 4
                 .buttonStyle(.wafferSecondary)
-            Button { resolve(item, .warned) } label: {           // 5
-                // Frame and background on the label, so the whole box can be tapped.
-                Text("Warn")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(WafferTheme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(WafferTheme.card, in: .rect(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
-                    .contentShape(.rect(cornerRadius: 14))
+            if item.canWarnBusiness {
+                Button { resolve(item, .warned) } label: {       // 5
+                    // Frame and background on the label, so the whole box can be tapped.
+                    Text("Warn")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(WafferTheme.ink)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(WafferTheme.card, in: .rect(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(WafferTheme.border))
+                        .contentShape(.rect(cornerRadius: 14))
+                }
             }
             Button("Hide") { confirmingHide = true }             // 6
                 .buttonStyle(.wafferPrimary)
@@ -217,8 +219,8 @@ struct ReportDetailView: View {
     private func confirmation(_ item: ReportCase, _ resolution: ReportResolution) -> some View {
         let kind = item.kindLabel
         let text = switch resolution {
-        case .hidden: "\(kind) hidden. \(item.business.name) was notified and the report moved to Resolved."
-        case .warned: "Warning sent to \(item.business.name). The report moved to Resolved."
+        case .hidden: "\(kind) hidden and the report moved to Resolved."
+        case .warned: "Warning recorded for \(item.business.name). The report moved to Resolved."
         case .dismissed: "Report dismissed with no change. It moved to Resolved."
         }
         return Label(text, systemImage: "checkmark.circle.fill")
@@ -235,8 +237,9 @@ struct ReportDetailView: View {
     private func resolve(_ item: ReportCase, _ resolution: ReportResolution) {
         if resolution == .hidden {
             switch item.target {
-            case .reel(let id): reels.setHidden(true, reelID: id)
+            case .reel(let id): reels.setHidden(true, reelID: id, byStaff: true)
             case .offer(let id): discovery.hide(offerID: id)
+            case .comment(let id, let reelID): reels.hideComment(id, on: reelID)
             }
         }
         withAnimation { moderation.resolve(caseID: item.id, with: resolution) }

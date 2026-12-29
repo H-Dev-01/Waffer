@@ -257,13 +257,13 @@ private struct WafferScreenModifier: ViewModifier {
         content
             .foregroundStyle(WafferTheme.ink)
             .background(WafferTheme.cream.ignoresSafeArea())
-            .navigationTitle(title)
+            .navigationTitle(Text(LocalizedStringKey(title)))   // RTL-1: translated when Arabic is on
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: {
-                        Image(systemName: "chevron.left").fontWeight(.semibold)
+                        Image(systemName: "chevron.backward").fontWeight(.semibold)
                     }
                     .accessibilityLabel("Back")
                 }

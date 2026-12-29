@@ -21,6 +21,9 @@ struct CommentsSheet: View {
 
     @State private var text = ""
     @State private var couldNotLoad = false
+    @State private var commentToDelete: ReelComment?
+    @State private var confirmingDelete = false
+    @State private var commentToReport: ReelComment?
     @FocusState private var composing: Bool
 
     /// The reel has comments, but none have arrived yet.
@@ -53,24 +56,11 @@ struct CommentsSheet: View {
                             .padding(.vertical, 20)
                     }
                     ForEach(comments) { comment in
-                        HStack(alignment: .top, spacing: 10) {
-                            Text(String(comment.author.prefix(1)).uppercased())
-                                .font(.subheadline.weight(.bold))
-                                .frame(width: avatarSize, height: avatarSize)
-                                .background(WafferTheme.beige, in: .circle)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                // At accessibility text sizes the time goes under the name,
-                                // so the name keeps the whole width (bug #86).
-                                nameLine {
-                                    Text(comment.author).font(.caption.weight(.bold))
-                                    Text(comment.date.formatted(.relative(presentation: .named)))
-                                        .font(.caption2).foregroundStyle(WafferTheme.muted)
-                                }
-                                Text(comment.text).font(.subheadline)
-                            }
+                        HStack(alignment: .top, spacing: 4) {
+                            commentRow(comment)
+                            Spacer(minLength: 0)
+                            optionsMenu(comment)
                         }
-                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -83,7 +73,9 @@ struct CommentsSheet: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                 : AnyLayout(HStackLayout(spacing: 10))
             composer {
-                TextField("Add a comment…", text: $text, axis: .vertical)
+                // The shorter placeholder isn't cut off at accessibility text sizes.
+                TextField(typeSize.isAccessibilitySize ? "Comment…" : "Add a comment…", text: $text, axis: .vertical)
+                    .accessibilityLabel("Add a comment")
                     .lineLimit(1...3)
                     .focused($composing)
                     .padding(.horizontal, 14)
@@ -102,11 +94,66 @@ struct CommentsSheet: View {
             do { try await Task.sleep(for: .seconds(8)) } catch { return }
             couldNotLoad = true
         }
+        .alert("Delete your comment?", isPresented: $confirmingDelete, presenting: commentToDelete) { comment in
+            Button("Delete", role: .destructive) {
+                withAnimation { store.deleteComment(comment, from: reelID) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("It will be removed for everyone. This can't be undone.")
+        }
+        .sheet(item: $commentToReport) { comment in
+            if let reel = store.reel(id: reelID) { ReportReelSheet(reel: reel, comment: comment) }
+        }
         // Dark text on the cream sheet in dark mode too (QA-F02 check 12).
         .foregroundStyle(WafferTheme.ink)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
+    }
+
+    private func commentRow(_ comment: ReelComment) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(String(comment.author.prefix(1)).uppercased())
+                .font(.subheadline.weight(.bold))
+                .frame(width: avatarSize, height: avatarSize)
+                .background(WafferTheme.beige, in: .circle)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                // At accessibility text sizes the time goes under the name,
+                // so the name keeps the whole width (bug #86).
+                nameLine {
+                    Text(comment.author).font(.caption.weight(.bold))
+                    Text(comment.date.formatted(.relative(presentation: .named)))
+                        .font(.caption2).foregroundStyle(WafferTheme.muted)
+                }
+                Text(comment.text).font(.subheadline)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Delete on the customer's own comment, Report on anyone else's.
+    /// One-word labels: the menu is narrow and broke "Report comment" inside a word.
+    private func optionsMenu(_ comment: ReelComment) -> some View {
+        Menu {
+            if store.isOwnComment(comment, on: reelID) {
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    commentToDelete = comment
+                    confirmingDelete = true
+                }
+            } else {
+                Button("Report", systemImage: "flag") { commentToReport = comment }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.subheadline.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)       // stays inside its button
+                .foregroundStyle(WafferTheme.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("Options for \(comment.author)'s comment")
     }
 
     /// Name and time side by side, or stacked at accessibility text sizes (bug #86).
@@ -236,21 +283,25 @@ struct ShareReelSheet: View {
 
 // MARK: - 2.5 Report Reel and 2.6 Report Sent
 
+/// Reports a reel, or one comment on it when `comment` is set.
 struct ReportReelSheet: View {
     @Environment(ModerationStore.self) private var moderation
     @Environment(\.dismiss) private var dismiss
     let reel: Reel
+    var comment: ReelComment?
 
     @State private var reason: ReportReason?
     @State private var details = ""
     @State private var showingSent = false
+
+    private var reasons: [ReportReason] { comment == nil ? ReportReason.forReels : ReportReason.forComments }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 // 1 Close
                 HStack {
-                    Text("Report this reel").font(.title3.weight(.bold))
+                    Text(comment == nil ? "Report this reel" : "Report this comment").font(.title3.weight(.bold))
                     Spacer()
                     Button("Close") { dismiss() }
                         .fontWeight(.semibold)
@@ -261,9 +312,17 @@ struct ReportReelSheet: View {
                     .font(.subheadline)
                     .foregroundStyle(WafferTheme.muted)
 
+                if let comment {
+                    Text("“\(comment.text)”")
+                        .font(.subheadline)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
+                }
+
                 // 3 Reason options – one must be chosen
                 VStack(spacing: 0) {
-                    ForEach(Array(ReportReason.allCases.enumerated()), id: \.element) { index, option in
+                    ForEach(Array(reasons.enumerated()), id: \.element) { index, option in
                         Button { reason = option } label: {
                             HStack {
                                 Text(option.rawValue)
@@ -281,7 +340,7 @@ struct ReportReelSheet: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(reason == option ? .isSelected : [])
-                        if index < ReportReason.allCases.count - 1 { Divider() }
+                        if index < reasons.count - 1 { Divider() }
                     }
                 }
                 .background(WafferTheme.card, in: .rect(cornerRadius: WafferTheme.cornerRadius))
@@ -291,7 +350,8 @@ struct ReportReelSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(reason == .other ? "Details (required for Other)" : "Details (optional)")
                         .font(.subheadline.weight(.semibold))
-                    TextField("e.g. Price in the video is BD 2, menu says BD 3", text: $details, axis: .vertical)
+                    TextField(comment == nil ? "e.g. Price in the video is BD 2, menu says BD 3" : "Tell us more",
+                              text: $details, axis: .vertical)
                         .lineLimit(2...4)
                         .padding(12)
                         .background(WafferTheme.beige, in: .rect(cornerRadius: 12))
@@ -300,7 +360,7 @@ struct ReportReelSheet: View {
                 // 5 Submit
                 Button("Submit report") {
                     guard let reason else { return }
-                    moderation.submitReport(reason: reason, details: details, about: reel)
+                    moderation.submitReport(reason: reason, details: details, about: reel, comment: comment)
                     showingSent = true
                 }
                 .buttonStyle(.wafferPrimary)
@@ -316,7 +376,7 @@ struct ReportReelSheet: View {
         .alert("Report sent", isPresented: $showingSent) {
             Button("OK") { dismiss() }
         } message: {
-            Text("Thanks for letting us know. Our team will review this reel and hide it if it breaks Waffer's rules.")
+            Text("Thanks for letting us know. Our team will review this \(comment == nil ? "reel" : "comment") and hide it if it breaks Waffer's rules.")
         }
     }
 
@@ -330,6 +390,7 @@ struct ReportReelSheet: View {
 
 struct SavedReelsView: View {
     @Environment(ReelStore.self) private var store
+    @Environment(DiscoveryStore.self) private var discovery
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -350,7 +411,7 @@ struct SavedReelsView: View {
                                         .clipShape(.rect(cornerRadius: 14))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(reel.business.name).font(.caption.weight(.bold))
-                                        Text(reel.offerChip).font(.caption2)
+                                        Text(discovery.offerEnded(for: reel) ? "Offer ended" : reel.offerChip).font(.caption2)
                                     }
                                     .foregroundStyle(.white)
                                     .padding(10)

@@ -215,7 +215,9 @@ struct SignInView: View {
             VStack(alignment: .leading, spacing: 18) {
                 AuthHeader(title: "Welcome back",
                            subtitle: "Sign in to keep supporting home businesses and earning points.")
-                AuthField(label: "Email or mobile", placeholder: "ahmed@example.com or 3312 4821", text: $email,
+                // With Firebase (BE-1) accounts sign in with their email; the mobile is a profile field.
+                AuthField(label: account.isLive ? "Email" : "Email or mobile",
+                          placeholder: account.isLive ? "name@example.com" : "ahmed@example.com or 3312 4821", text: $email,
                           keyboard: .emailAddress, contentType: .username, autocapitalize: .never)
                 AuthField(label: "Password", placeholder: "Enter your password", text: $password,
                           isSecure: true, error: error, contentType: .password)
@@ -231,7 +233,9 @@ struct SignInView: View {
                     .buttonStyle(.wafferPrimary)
                     .disabled(email.isEmpty || password.isEmpty || isWorking)
                 #if DEBUG
-                InfoNote(text: "Demo account: ahmed@example.com · waffer123")
+                if !account.isLive {
+                    InfoNote(text: "Demo account: ahmed@example.com · waffer123")
+                }
                 #endif
 
                 if SignInProviders.isConfigured {
@@ -263,16 +267,18 @@ struct SignInView: View {
 
     private func signIn() {
         guard AccountValidation.isValidEmail(email)
-                || AccountValidation.isValidMobile(AccountValidation.digits(email)) else {
-            error = "Enter a valid email address or Bahrain mobile number."
+                || (!account.isLive && AccountValidation.isValidMobile(AccountValidation.digits(email))) else {
+            error = account.isLive ? "Enter a valid email address." : "Enter a valid email address or Bahrain mobile number."
             return
         }
         isWorking = true
-        defer { isWorking = false }
-        do {
-            try account.signIn(emailOrMobile: email, password: password)
-        } catch {
-            self.error = (error as? LocalizedError)?.errorDescription
+        Task {
+            defer { isWorking = false }
+            do {
+                try await account.signIn(emailOrMobile: email, password: password)
+            } catch {
+                self.error = (error as? LocalizedError)?.errorDescription
+            }
         }
     }
 
@@ -310,6 +316,7 @@ struct CreateAccountView: View {
     @State private var acceptedTerms = false
     @State private var submitted = false
     @State private var serverError: String?
+    @State private var isWorking = false
 
     private var errors: [String: String] {
         var errors: [String: String] = [:]
@@ -347,8 +354,9 @@ struct CreateAccountView: View {
                     ErrorText("Please agree to the Terms and Privacy Policy.")
                 }
 
-                Button("Create account", action: create)
+                Button(isWorking ? "Creating account…" : "Create account", action: create)
                     .buttonStyle(.wafferPrimary)
+                    .disabled(isWorking)
 
                 if SignInProviders.isConfigured {
                     OrDivider(text: "or sign up with")
@@ -374,12 +382,16 @@ struct CreateAccountView: View {
     private func create() {
         submitted = true
         guard errors.isEmpty, acceptedTerms else { return }
-        do {
-            try account.startSignUp(PendingSignUp(fullName: fullName, email: email, mobile: mobile,
-                                                  password: password, provider: .email))
-            path.append(.verify)
-        } catch {
-            serverError = (error as? LocalizedError)?.errorDescription
+        isWorking = true
+        Task {
+            defer { isWorking = false }
+            do {
+                try await account.startSignUp(PendingSignUp(fullName: fullName, email: email, mobile: mobile,
+                                                            password: password, provider: .email))
+                path.append(.verify)
+            } catch {
+                serverError = (error as? LocalizedError)?.errorDescription
+            }
         }
     }
 
@@ -399,6 +411,7 @@ struct VerifyView: View {
 
     @State private var code = ""
     @State private var error: String?
+    @State private var isWorking = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -462,9 +475,9 @@ struct VerifyView: View {
                     }
                 }
 
-                Button("Verify and continue", action: verify)
+                Button(isWorking ? "Creating your account…" : "Verify and continue", action: verify)
                     .buttonStyle(.wafferPrimary)
-                    .disabled(code.count != 6)
+                    .disabled(code.count != 6 || isWorking)
 
                 HStack(spacing: 4) {
                     Text("Wrong number?").foregroundStyle(WafferTheme.muted)
@@ -486,10 +499,16 @@ struct VerifyView: View {
     }
 
     private func verify() {
-        do {
-            try account.verify(code: code)
-        } catch {
-            self.error = (error as? LocalizedError)?.errorDescription
+        // Typing the 6th digit and tapping the button can both call this; only one runs.
+        guard !isWorking else { return }
+        isWorking = true
+        Task {
+            defer { isWorking = false }
+            do {
+                try await account.verify(code: code)
+            } catch {
+                self.error = (error as? LocalizedError)?.errorDescription
+            }
         }
     }
 }
@@ -503,26 +522,33 @@ struct ForgotPasswordView: View {
     /// Set when opened from Account Management (already signed in): closes the sheet.
     var finishPasswordReset: (() -> Void)?
     @State private var error: String?
+    @State private var isWorking = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 AuthHeader(title: "Reset your password",
-                           subtitle: "Enter the email you use for Waffer and we'll send you a code to reset your password.",
+                           subtitle: account.resetsByEmailLink
+                               ? "Enter the email you use for Waffer and we'll send you a link to reset your password."
+                               : "Enter the email you use for Waffer and we'll send you a code to reset your password.",
                            icon: "lock")
                 AuthField(label: "Email", placeholder: "name@example.com", text: $email, error: error,
                           keyboard: .emailAddress, contentType: .emailAddress, autocapitalize: .never)
-                Button("Send reset code") {
+                Button(isWorking ? "Sending…" : (account.resetsByEmailLink ? "Send reset link" : "Send reset code")) {
                     guard AccountValidation.isValidEmail(email) else { error = "Enter a valid email address."; return }
-                    do {
-                        try account.requestPasswordReset(email: email)
-                        path.append(.checkEmail(email))
-                    } catch {
-                        self.error = (error as? LocalizedError)?.errorDescription
+                    isWorking = true
+                    Task {
+                        defer { isWorking = false }
+                        do {
+                            try await account.requestPasswordReset(email: email)
+                            path.append(.checkEmail(email))
+                        } catch {
+                            self.error = (error as? LocalizedError)?.errorDescription
+                        }
                     }
                 }
                 .buttonStyle(.wafferPrimary)
-                .disabled(email.isEmpty)
+                .disabled(email.isEmpty || isWorking)
                 Button("Back to sign in") { backToSignIn() }
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
@@ -546,8 +572,60 @@ struct CheckEmailView: View {
 
     @State private var code = ""
     @State private var error: String?
+    @State private var resent = false
 
     var body: some View {
+        if account.resetsByEmailLink { linkSent } else { codeEntry }
+    }
+
+    /// With Firebase: the email has a link that opens Firebase's page to set a new password.
+    private var linkSent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                AuthHeader(title: "Check your email",
+                           subtitle: "If \(email) has a Waffer account, we've sent it a link to set a new password. Open the link, choose a new password, then come back and sign in.",
+                           icon: "envelope")
+                if let error { ErrorText(error) }
+                if resent {
+                    Label("Link sent again", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.green)
+                }
+                Button(finishPasswordReset == nil ? "Back to sign in" : "Done") {
+                    if let finishPasswordReset { finishPasswordReset() } else { path = [.signIn] }
+                }
+                .buttonStyle(.wafferPrimary)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let wait = account.secondsUntilResend(now: context.date)
+                    HStack(spacing: 4) {
+                        Text("Didn't get it? Check spam, or")
+                        if wait > 0 {
+                            Text("resend in \(wait)s.")
+                        } else {
+                            Button("resend it") {
+                                Task {
+                                    do {
+                                        try await account.requestPasswordReset(email: email)
+                                        error = nil
+                                        withAnimation { resent = true }
+                                    } catch {
+                                        self.error = (error as? LocalizedError)?.errorDescription
+                                    }
+                                }
+                            }
+                            .fontWeight(.semibold)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(WafferTheme.muted)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(20)
+        }
+        .wafferScreen("")
+    }
+
+    private var codeEntry: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 AuthHeader(title: "Check your email",
@@ -701,11 +779,13 @@ struct FinishSignUpView: View {
                     var signUp = pending
                     signUp.fullName = fullName
                     signUp.mobile = mobile
-                    do {
-                        try account.startSignUp(signUp)
-                        path.append(.verify)
-                    } catch {
-                        serverError = (error as? LocalizedError)?.errorDescription
+                    Task {
+                        do {
+                            try await account.startSignUp(signUp)
+                            path.append(.verify)
+                        } catch {
+                            serverError = (error as? LocalizedError)?.errorDescription
+                        }
                     }
                 }
                 .buttonStyle(.wafferPrimary)

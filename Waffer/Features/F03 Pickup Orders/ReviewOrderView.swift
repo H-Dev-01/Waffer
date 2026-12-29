@@ -118,15 +118,17 @@ struct ReviewOrderView: View {
                 priceLine
             }
             if !isLargeText { Spacer(minLength: 0) }
-            QuantityStepper(value: $quantity, range: 1...maxQuantity)
+            // Never more than the offer has left ("Only 6 left").
+            QuantityStepper(value: $quantity, range: 1...max(1, min(maxQuantity, offer.quantityLeft ?? maxQuantity)))
                 .fixedSize()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .wafferCard()
     }
 
-    /// The offer price and the crossed-out original price. Next to the stepper the line
-    /// keeps its size so "BD 10.200" never breaks; when stacked, the two prices may wrap.
+    /// The offer price and the crossed-out original price, on one line when there's room,
+    /// otherwise on two lines. A price never breaks ("BD 10.200"), and the row never grows
+    /// wider than the phone: forcing one line next to the stepper did that at large text.
     @ViewBuilder
     private var priceLine: some View {
         let prices = HStack(spacing: 6) {
@@ -139,20 +141,17 @@ struct ReviewOrderView: View {
         .font(.subheadline)
         .lineLimit(1)
 
-        if isLargeText {
-            ViewThatFits(in: .horizontal) {
-                prices
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(offer.offerPrice.bd).fontWeight(.bold).foregroundStyle(WafferTheme.red)
-                    if offer.discountPercent > 0 {
-                        Text(offer.originalPrice.bd).strikethrough()
-                            .font(.caption).foregroundStyle(WafferTheme.muted)
-                    }
+        ViewThatFits(in: .horizontal) {
+            prices
+            VStack(alignment: .leading, spacing: 2) {
+                Text(offer.offerPrice.bd).fontWeight(.bold).foregroundStyle(WafferTheme.red)
+                if offer.discountPercent > 0 {
+                    Text(offer.originalPrice.bd).strikethrough()
+                        .font(.caption).foregroundStyle(WafferTheme.muted)
                 }
-                .font(.subheadline)
             }
-        } else {
-            prices.fixedSize()
+            .font(.subheadline)
+            .lineLimit(1)
         }
     }
 
@@ -318,7 +317,7 @@ struct ReviewOrderView: View {
     /// Why the slot list is empty: the offer ends before the business's next pickup
     /// time, or the business has no pickup times right now.
     private var noSlotsMessage: String {
-        store.slots(for: offer.business).isEmpty
+        store.slots(for: offer.business, noticeDays: offer.noticeDays).isEmpty
             ? "No pickup times are available right now. Please try again later."
             : "No pickup times are left before this offer ends."
     }

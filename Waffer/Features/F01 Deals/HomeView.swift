@@ -85,7 +85,7 @@ struct HomeView: View {
                 Text("Your location").font(.caption).foregroundStyle(WafferTheme.muted)
                 HStack(spacing: 4) {
                     Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
-                    Text(discovery.selectedArea.name).font(.headline)
+                    Text(LocalizedStringKey(discovery.selectedArea.name)).font(.headline)
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .foregroundStyle(WafferTheme.ink)
@@ -106,7 +106,8 @@ struct HomeView: View {
                 .background(WafferTheme.beige, in: .circle)
                 .overlay(alignment: .topTrailing) {
                     if !discovery.endingSoonOffers().isEmpty {
-                        Circle().fill(WafferTheme.red).frame(width: 9, height: 9).offset(x: -10, y: 10)
+                        Circle().fill(WafferTheme.red).frame(width: 9, height: 9)
+                            .padding([.top, .trailing], 10)   // padding, not offset, so it mirrors in Arabic
                     }
                 }
         }
@@ -135,7 +136,7 @@ struct HomeView: View {
 
     private var greeting: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(firstName.isEmpty ? "Craving something homemade?"
+            Text(firstName.isEmpty ? LocalizedStringKey("Craving something homemade?")
                                    : "Craving something homemade, \(firstName.split(separator: " ").first ?? "")?")
                 .wafferHeadlineFont(30)
                 .foregroundStyle(WafferTheme.ink)
@@ -220,8 +221,9 @@ struct HomeView: View {
         let deals = demoEmptyFeed ? [] : discovery.homeFeed(category: feedCategory, from: reference)
         return VStack(alignment: .leading, spacing: 14) {
             // "you" only when the distances really come from the customer's location.
-            let place = discovery.usesLocation(of: location.location) ? "you" : discovery.selectedArea.name
-            SectionHeader(title: "Deals near \(place)") {
+            let nearYou = discovery.usesLocation(of: location.location)
+            SectionHeader(title: nearYou ? LocalizedStringKey("Deals near you")
+                                         : "Deals near \(Text(LocalizedStringKey(discovery.selectedArea.name)))") {
                 Button {
                     openMap()
                 } label: {
@@ -253,8 +255,14 @@ struct HomeView: View {
                     VStack(spacing: 8) {
                         Image(systemName: feedCategory?.symbol ?? "tag")
                             .font(.title).foregroundStyle(WafferTheme.red)
-                        Text("No \(feedCategory?.rawValue.lowercased() ?? "") offers right now")
-                            .font(.headline)
+                        Group {
+                            if let feedCategory {
+                                Text("No \(Text(LocalizedStringKey(feedCategory.rawValue))) offers right now")
+                            } else {
+                                Text("No offers right now")
+                            }
+                        }
+                        .font(.headline)
                         Button("Show all offers") {
                             feedCategory = nil
                             demoEmptyFeed = false
@@ -294,6 +302,8 @@ struct BannerCarousel: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
+    /// The app's direction. The carousel itself always scrolls left to right (see `body`).
+    @Environment(\.layoutDirection) private var direction
 
     @State private var currentID: UUID?
     @State private var isInteracting = false
@@ -315,6 +325,7 @@ struct BannerCarousel: View {
                 HStack(spacing: 12) {
                     ForEach(offers) { offer in
                         banner(offer)
+                            .environment(\.layoutDirection, direction)   // Arabic text stays right to left
                             .containerRelativeFrame(.horizontal) { width, _ in width - 48 }
                             .id(offer.id)
                     }
@@ -338,6 +349,9 @@ struct BannerCarousel: View {
             .animation(.snappy, value: currentID)
             .accessibilityHidden(true)
         }
+        // RTL-1: with `scrollPosition` and `.viewAligned`, a right-to-left carousel froze the app
+        // in Arabic, so it scrolls left to right in both languages; each banner keeps the app's direction.
+        .environment(\.layoutDirection, .leftToRight)
         // Stays still with Reduce Motion or VoiceOver on, so the banner doesn't change under the user (#92).
         .task(id: AutoScrollKey(offerIDs: offers.map(\.id), isPaused: reduceMotion || voiceOverOn)) {
             guard !reduceMotion, !voiceOverOn else { return }

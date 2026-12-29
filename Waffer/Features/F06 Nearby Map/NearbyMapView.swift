@@ -14,6 +14,7 @@ struct NearbyMapView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(LocationService.self) private var location
     @Environment(AppRouter.self) private var router
+    @Environment(PickupSettingsStore.self) private var pickupSettings
     @Environment(\.dismiss) private var dismiss
 
     @State private var category: BusinessCategory?
@@ -22,17 +23,24 @@ struct NearbyMapView: View {
     @State private var keepCamera = false        // true while the app (not a swipe) changes the card
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
+    @State private var now = Date.now            // for "accepting orders now"
     @ScaledMetric(relativeTo: .body) private var scaledButtonSize = 44.0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var direction   // RTL-1: see businessCards
 
     /// Round buttons grow with the text, but not so much that they squeeze the area field.
     private var buttonSize: CGFloat { min(scaledButtonSize, 56) }
 
     private var reference: CLLocation { discovery.referenceLocation(user: location.location) }
 
-    /// What VoiceOver reads for a pin: the business and its offer.
+    /// What VoiceOver reads for a pin: the business, its offer and whether it takes orders.
     private func pinLabel(_ business: Business) -> String {
-        "\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now")"
+        "\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now"), "
+            + (isAccepting(business) ? "accepting orders now" : "not taking orders now")
+    }
+
+    private func isAccepting(_ business: Business) -> Bool {
+        business.isAcceptingOrders(with: pickupSettings.settings(for: business), at: now)
     }
 
     /// Businesses of the chosen type, nearest first.
@@ -60,7 +68,8 @@ struct NearbyMapView: View {
                     Button { select(business) } label: {
                         BusinessPin(business: business,
                                     badge: discovery.currentOffer(for: business)?.badge,
-                                    isFocused: business.id == focusedID)
+                                    isFocused: business.id == focusedID,
+                                    isAccepting: isAccepting(business))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(pinLabel(business))
@@ -79,6 +88,12 @@ struct NearbyMapView: View {
             location.refresh()
             centre(on: reference.coordinate, animated: false)   // the chosen area if one was picked here
             selectFirstCard()   // selects the nearest card without zooming in
+        }
+        .task {
+            while !Task.isCancelled {
+                now = .now
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
         .onChange(of: discovery.selectedArea) { _, area in
             centre(on: area.coordinate)
@@ -188,12 +203,13 @@ struct NearbyMapView: View {
             // first card's height and cut longer offers on later cards).
             HStack(spacing: 12) {
                 ForEach(businesses) { business in
-                    Button { router.push(.business(business)) } label: {
-                        BusinessMapCard(business: business,
-                                        offer: discovery.currentOffer(for: business),
-                                        distance: DiscoveryStore.distanceText(discovery.distance(to: business, from: reference)))
-                    }
-                    .buttonStyle(.plain)
+                    BusinessMapCard(business: business,
+                                    offer: discovery.currentOffer(for: business),
+                                    distance: DiscoveryStore.distanceText(discovery.distance(to: business, from: reference)),
+                                    travelTime: DrivingEstimate.text(straightLine: discovery.distance(to: business, from: reference)),
+                                    isAccepting: isAccepting(business),
+                                    open: { router.push(.business(business)) })
+                    .environment(\.layoutDirection, direction)   // Arabic text stays right to left
                     .containerRelativeFrame(.horizontal) { width, _ in width - 56 }
                     .id(business.id)
                 }
@@ -206,10 +222,16 @@ struct NearbyMapView: View {
         // where a swipe leaves it. With the default anchor the card stopped off by about
         // 30 pt, and the next swipe could snap a card half off screen.
         .scrollPosition(id: $focusedID, anchor: .leading)
+        // A new type or area gives a new list. Start the strip afresh, or it keeps its old
+        // offset and shows a different card from the selected pin.
+        .id("\(category?.rawValue ?? "all") \(discovery.selectedArea.id) \(discovery.usesChosenArea)")
         // A ScrollView takes all the height it is offered. Without this the card strip
         // filled the screen, the map itself was 0 points tall, and every camera change
         // fell back to showing the whole world.
         .fixedSize(horizontal: false, vertical: true)
+        // RTL-1: `scrollPosition` on a right-to-left strip froze Home's carousel in Arabic,
+        // so this strip scrolls left to right in both languages too.
+        .environment(\.layoutDirection, .leftToRight)
         .padding(.bottom, 8)
         // The cards float over the map: past this size one card covered half the screen.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -302,9 +324,23 @@ private struct BusinessPin: View {
     let business: Business
     let badge: String?
     let isFocused: Bool
+    let isAccepting: Bool
 
     var body: some View {
         VStack(spacing: 0) {
+            // Above the pill, so it covers neither the offer nor the point on the map.
+            if isFocused {
+                Text(isAccepting ? "Accepting orders now" : "Not taking orders now")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(isAccepting ? WafferTheme.green : WafferTheme.muted)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(WafferTheme.card, in: .capsule)
+                    .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+                    .fixedSize()
+                    .padding(.bottom, 6)
+            }
+
             HStack(spacing: 6) {
                 ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 13, symbolScale: 0.5)
                     .frame(width: 26, height: 26)
@@ -313,6 +349,13 @@ private struct BusinessPin: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(isFocused ? WafferTheme.white : WafferTheme.ink)
                     .fixedSize()
+                // A green dot marks a business accepting orders now; the selected pin says it.
+                if isAccepting {
+                    Circle()
+                        .fill(WafferTheme.green)
+                        .frame(width: 9, height: 9)
+                        .overlay(Circle().stroke(WafferTheme.white, lineWidth: 1.5))
+                }
             }
             .padding(.leading, 4)
             .padding(.trailing, 10)
@@ -338,8 +381,37 @@ private struct BusinessMapCard: View {
     let business: Business
     let offer: Offer?
     let distance: String
+    let travelTime: String
+    let isAccepting: Bool
+    let open: () -> Void
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Two buttons side by side in the card, not one inside the other.
+            Button(action: open) { summary }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the business page")
+
+            // At large text sizes the button moves under the status.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    status.fixedSize()
+                    Spacer(minLength: 0)
+                    directionsButton
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    status
+                    directionsButton
+                }
+            }
+        }
+        .padding(12)
+        .background(WafferTheme.card, in: .rect(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+    }
+
+    private var summary: some View {
         HStack(spacing: 12) {
             ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 12)
                 .frame(width: 84, height: 84)
@@ -351,17 +423,35 @@ private struct BusinessMapCard: View {
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
                     .lineLimit(3)
                 // One Text, so at large sizes the line wraps with the star kept next to the rating.
-                Text("\(Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)) \(business.ratingText) · \(business.area.name) · \(distance)")
+                Text("\(Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)) \(business.ratingText) · \(business.area.name) · \(distance) · \(travelTime)")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
-        .background(WafferTheme.card, in: .rect(cornerRadius: 20))
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the business page")
+        .contentShape(.rect)
+    }
+
+    private var status: some View {
+        Text(isAccepting ? "Accepting orders now" : "Not taking orders now")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isAccepting ? WafferTheme.green : WafferTheme.muted)
+    }
+
+    private var directionsButton: some View {
+        Button {
+            if let url = business.drivingDirectionsURL { openURL(url) }
+        } label: {
+            Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(WafferTheme.white)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(WafferTheme.red, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Directions to \(business.name)")
+        .accessibilityHint("Opens Google Maps")
     }
 }
 
@@ -370,4 +460,5 @@ private struct BusinessMapCard: View {
         .environment(DiscoveryStore())
         .environment(LocationService())
         .environment(AppRouter())
+        .environment(PickupSettingsStore())
 }

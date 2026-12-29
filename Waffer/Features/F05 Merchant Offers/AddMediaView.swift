@@ -96,7 +96,7 @@ struct AddMediaView: View {
     @State private var mediaError: MediaError?
     @State private var player: AVPlayer?
 
-    private var offer: MerchantOffer? { store.offer(id: offerID) }
+    private var offer: MerchantOffer? { store.editableOffer(id: offerID) }
 
     var body: some View {
         // Worked out here, on the main actor: the picker's label closure is nonisolated,
@@ -208,7 +208,7 @@ struct AddMediaView: View {
         defer { isLoading = false }
         do {
             let media = try await MediaLoader.load(item)
-            store.updateMedia(media, for: offerID)
+            store.attachMedia(media, for: offerID)
             preparePlayer()
         } catch let error as MediaError {
             mediaError = error
@@ -254,7 +254,7 @@ struct OfferSubmittedView: View {
                     .background(WafferTheme.red, in: .circle)
                     .accessibilityHidden(true)
                 Text("Sent for review").wafferHeadlineFont().multilineTextAlignment(.center)
-                Text("A Waffer admin checks every offer before it goes live. We'll notify you when it's approved or if anything needs changing — usually within 24 hours.")
+                Text("A Waffer admin checks every offer before it goes live. My offers shows when it's approved or if anything needs changing, usually within 24 hours.")
                     .font(.subheadline)
                     .foregroundStyle(WafferTheme.muted)
                     .multilineTextAlignment(.center)
