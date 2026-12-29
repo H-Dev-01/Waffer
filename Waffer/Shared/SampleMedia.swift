@@ -15,7 +15,8 @@
 //  always wins: ArtworkView only falls back to these when there is none.
 //
 //  Credits (also in README.md):
-//  • Balaleet – Mohamed Toorani, via Wikimedia Commons.
+//  • Balaleet – Mohamed Toorani, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/),
+//    via Wikimedia Commons; resized, otherwise unchanged.
 //  • Sadu textile – Rhodapenmarck, CC0, via Wikimedia Commons.
 //  • Other photos and the six reel videos – free stock libraries (Pexels,
 //    Unsplash, Pixabay); karak is a frame from the karak reel.
@@ -40,8 +41,9 @@ enum SampleMedia {
     static func reelMedia(for id: UUID) -> (video: URL, poster: URL)? {
         guard let path = reelVideos[id] else { return nil }
         let video = URL(string: videoBase + path + ".mp4")!
-        // Cloudinary makes a JPEG of the first frame when .mp4 becomes .jpg.
-        let poster = URL(string: videoBase + path + ".jpg")!
+        // Cloudinary makes a JPEG when .mp4 becomes .jpg; so_0 takes the first frame, so the
+        // picture doesn't jump when the video starts (by default it's a frame from the middle).
+        let poster = URL(string: posterBase + path + ".jpg")!
         return (video, poster)
     }
 
@@ -50,6 +52,7 @@ enum SampleMedia {
     private static let imageBase = "https://res.cloudinary.com/\(CloudinaryUploader.cloudName)/image/upload/"
     /// Videos are served at 720 px wide at most, so a reel streams quickly on mobile data.
     private static let videoBase = "https://res.cloudinary.com/\(CloudinaryUploader.cloudName)/video/upload/w_720,c_limit,q_auto/"
+    private static let posterBase = "https://res.cloudinary.com/\(CloudinaryUploader.cloudName)/video/upload/so_0,w_720,c_limit/"
 
     private static func cloud(_ path: String) -> Photo {
         .remote(URL(string: imageBase + path + ".jpg")!)

@@ -51,7 +51,7 @@ replaces the sample one.
 
 Credits:
 
-- Balaleet: Mohamed Toorani, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Homemade_Balaleet,_2023.jpg).
+- Balaleet: "Homemade Balaleet, 2023" by Mohamed Toorani, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Homemade_Balaleet,_2023.jpg). Resized, otherwise unchanged.
 - Sadu textile: Rhodapenmarck, CC0, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Textile_Al_Sadu,_Egypte,_collection_privée_de_Ariane_Mawaffo.jpg).
 - The other photos and the six reel videos come from free stock libraries (Pexels,
   Unsplash and Pixabay), whose licences allow use in an app without credit. The karak

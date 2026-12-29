@@ -43,12 +43,16 @@ struct ArtworkView: View {
                             Color.clear
                         }
                     }
+                    // Clipping hides a tall photo's overflow but doesn't stop it taking taps meant
+                    // for the card above or below. The artwork behind it keeps the photo tappable.
+                    .allowsHitTesting(false)
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
                 } else if let name = bundledPhotoName {
                     Image(name)
                         .resizable()
                         .scaledToFill()
+                        .allowsHitTesting(false)   // same as the photo above (Ali's review of #152)
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .clipped()
                 }

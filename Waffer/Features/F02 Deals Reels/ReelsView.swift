@@ -114,7 +114,7 @@ struct ReelPager: View {
     let reels: [Reel]
     @Binding var currentID: UUID?
     /// On the Reels tab, the next reel would show through the see-through tab bar.
-    /// The saved reels player has no tab bar, and clipping there cut off the Shop button.
+    /// The saved reels player isn't clipped: there, clipping cut off the Shop button.
     var clipsUnderTabBar = false
 
     @State private var commentsReel: Reel?
@@ -166,9 +166,12 @@ struct ReelPager: View {
 /// VideoPlayer can't do either: it always fits the video and draws its own black bars.
 private struct ReelVideoView: UIViewRepresentable {
     let player: AVPlayer
+    /// Told when the first frame of the video is on screen (true), or isn't any more (false).
+    var onShowingChange: (Bool) -> Void = { _ in }
 
     func makeUIView(context: Context) -> PlayerView {
         let view = PlayerView()
+        view.onShowingChange = onShowingChange
         view.isUserInteractionEnabled = false    // taps go to the reel (pause, double-tap like)
         view.accessibilityElementsHidden = true
         view.player = player
@@ -176,6 +179,7 @@ private struct ReelVideoView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: PlayerView, context: Context) {
+        view.onShowingChange = onShowingChange
         if view.player !== player { view.player = player }
     }
 
@@ -185,6 +189,7 @@ private struct ReelVideoView: UIViewRepresentable {
         private var readyObservation: NSKeyValueObservation?
 
         private var sizeObservation: NSKeyValueObservation?
+        var onShowingChange: (Bool) -> Void = { _ in }
 
         var player: AVPlayer? {
             get { playerLayer.player }
@@ -193,8 +198,12 @@ private struct ReelVideoView: UIViewRepresentable {
                 playerLayer.videoGravity = .resizeAspect
                 // The video's size is known once its first frame is ready. The looping player
                 // can get its item after that, so its size is watched too.
-                readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] _, _ in
-                    DispatchQueue.main.async { self?.updateGravity() }
+                readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
+                    let ready = layer.isReadyForDisplay
+                    DispatchQueue.main.async {
+                        self?.updateGravity()
+                        self?.onShowingChange(ready)
+                    }
                 }
                 sizeObservation = newValue?.observe(\.currentItem?.presentationSize, options: [.initial, .new]) { [weak self] _, _ in
                     DispatchQueue.main.async { self?.updateGravity() }
@@ -275,6 +284,7 @@ struct ReelPage: View {
     let onReport: () -> Void
 
     @State private var isPaused = false
+    @State private var videoIsShowing = false
     @State private var showHeart = false
     @State private var player: AVQueuePlayer?
     @State private var looper: AVPlayerLooper?
@@ -293,10 +303,15 @@ struct ReelPage: View {
                 .accessibilityAction { togglePause() }
                 .accessibilityAction(named: "Like") { store.like(reel) }
 
-            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
+            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom)
                 .allowsHitTesting(false)
             // Keeps "For you / Following" and the back button readable on a light video.
-            LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2))
+            LinearGradient(colors: [.black.opacity(0.65), .black.opacity(0.3), .clear],
+                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.25))
+                .allowsHitTesting(false)
+            // And the like, comment, save and share buttons on the side.
+            LinearGradient(colors: [.clear, .black.opacity(0.45)],
+                           startPoint: UnitPoint(x: 0.6, y: 0.5), endPoint: .trailing)
                 .allowsHitTesting(false)
 
             HStack(alignment: .bottom, spacing: 12) {
@@ -344,7 +359,14 @@ struct ReelPage: View {
             Color.black
                 // A landscape video is shown whole, on a blurred copy of its first frame.
                 .overlay { BlurredBackdrop(reel: reel) }
-                .overlay { ReelVideoView(player: player) }
+                .overlay { ReelVideoView(player: player) { videoIsShowing = $0 } }
+                // The sharp poster stays until the video has a frame, so the reel doesn't flash
+                // the blur or black first. With no connection the poster simply stays.
+                .overlay {
+                    if !videoIsShowing, let photo = reel.photoURL {
+                        RemotePhoto(url: photo, width: 1080).allowsHitTesting(false)
+                    }
+                }
                 .clipped()
         } else if let data = reel.imageData, let image = UIImage(data: data) {
             Color.black.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
@@ -369,6 +391,7 @@ struct ReelPage: View {
         player?.pause()
         player = nil
         looper = nil
+        videoIsShowing = false
     }
 
     private func togglePause() {
