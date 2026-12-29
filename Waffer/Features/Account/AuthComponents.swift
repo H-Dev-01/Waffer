@@ -101,6 +101,10 @@ struct MobileField: View {
     var label = "Mobile number"
     @Binding var digits: String
     var error: String?
+    /// What the field shows. The TextField writes here directly, like the other fields. It used to
+    /// add the space through a computed binding while you typed, and on an iPad the digits didn't
+    /// show until you left the field (#156). Now the space is added when you leave it.
+    @State private var text = ""
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -111,9 +115,7 @@ struct MobileField: View {
             AdaptiveStack(spacing: 10) { _ in
                 Text("+973").foregroundStyle(WafferTheme.muted)
                     .accessibilityHidden(true)
-                TextField("3312 4821", text: Binding(
-                    get: { digits.count > 4 ? "\(digits.prefix(4)) \(digits.dropFirst(4))" : digits },
-                    set: { digits = AccountValidation.digits($0) }))
+                TextField("3312 4821", text: $text)
                     .keyboardType(.numberPad)
                     .textContentType(.telephoneNumber)
                     .focused($focused)
@@ -128,6 +130,25 @@ struct MobileField: View {
                         lineWidth: error != nil || focused ? 1.5 : 1))
             if let error { ErrorText(error) }
         }
+        .onChange(of: text) { _, typed in
+            let number = AccountValidation.digits(typed)
+            if number != digits { digits = number }
+            // The typed text is only changed when something has to go: a 9th digit, a letter or a pasted +973.
+            let hasExtra = typed.contains { !$0.isNumber && $0 != " " } || typed.filter(\.isNumber).count > 8
+            if hasExtra { text = Self.grouped(number) }
+        }
+        // Filled in from outside, e.g. Edit profile or going back to change the number.
+        .onChange(of: digits, initial: true) { _, number in
+            if AccountValidation.digits(text) != number { text = Self.grouped(number) }
+        }
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused { text = Self.grouped(digits) }
+        }
+    }
+
+    /// "33124821" → "3312 4821"
+    private static func grouped(_ digits: String) -> String {
+        digits.count > 4 ? "\(digits.prefix(4)) \(digits.dropFirst(4))" : digits
     }
 }
 

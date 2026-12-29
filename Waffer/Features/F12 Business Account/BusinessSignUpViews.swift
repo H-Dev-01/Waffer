@@ -578,7 +578,7 @@ struct VerifyBusinessStepView: View {
                         .focused($focused)
                         .opacity(0.02)
                         .onChange(of: code) { _, value in
-                            let digits = String(value.filter(\.isNumber).prefix(6))
+                            let digits = String(value.compactMap(\.wholeNumberValue).map(String.init).joined().prefix(6))
                             if digits != value { code = digits }
                             error = nil
                             if digits.count == 6 { verify() }
