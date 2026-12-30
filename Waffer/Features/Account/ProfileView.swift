@@ -203,7 +203,7 @@ struct ProfileView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text("Settings").sectionLabel()
             VStack(spacing: 0) {
-                SettingsRow(symbol: "bag", title: "My orders", value: active > 0 ? "\(active) active" : nil,
+                SettingsRow(symbol: "bag", title: "My orders", value: active > 0 ? AppText.string("\(active) active") : nil,
                             route: .myOrders)
                 Divider().padding(.leading, 52)
                 SettingsRow(symbol: "bookmark", title: "Saved offers", value: saved > 0 ? "\(saved)" : nil,
