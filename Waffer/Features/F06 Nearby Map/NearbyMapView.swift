@@ -21,6 +21,7 @@ struct NearbyMapView: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var focusedID: UUID?          // the business card in view
     @State private var keepCamera = false        // true while the app (not a swipe) changes the card
+    @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag: CGFloat = 0
     @State private var showingAreaPicker = false
     @State private var showingLocationOff = false
     @State private var now = Date.now            // for "accepting orders now"
@@ -138,7 +139,7 @@ struct NearbyMapView: View {
                 // Largest sizes: the area field gets its own full-width row, so the title isn't cut.
                 VStack(spacing: 8) {
                     HStack {
-                        roundButton("chevron.left", label: "Back") { dismiss() }
+                        roundButton("chevron.backward", label: "Back") { dismiss() }
                         Spacer()
                         roundButton("location", label: "Show my location") { locateMe() }
                     }
@@ -147,7 +148,7 @@ struct NearbyMapView: View {
                 .padding(.horizontal, 16)
             } else {
                 HStack(spacing: 10) {
-                    roundButton("chevron.left", label: "Back") { dismiss() }
+                    roundButton("chevron.backward", label: "Back") { dismiss() }
                     areaField
                     roundButton("location", label: "Show my location") { locateMe() }
                 }
@@ -200,20 +201,50 @@ struct NearbyMapView: View {
     // MARK: 7 Business cards (the list view)
 
     private var businessCards: some View {
+        Group {
+            if direction == .rightToLeft {
+                swipedCards
+            } else {
+                scrolledCards
+            }
+        }
+        // RTL-1: `scrollPosition` on a right-to-left strip froze Home's carousel in Arabic,
+        // so this strip goes left to right in both languages.
+        .environment(\.layoutDirection, .leftToRight)
+        .padding(.bottom, 8)
+        // The cards float over the map: past this size one card covered half the screen.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .overlay {
+            if businesses.isEmpty {
+                // The list covers all of Bahrain, so the message doesn't mention the area.
+                Text(category.map { AppText.string("No \(AppText.translated($0.rawValue).lowercased()) businesses yet") }
+                     ?? AppText.string("No businesses yet"))
+                    .font(.subheadline.weight(.semibold))
+                    .padding()
+                    .background(WafferTheme.card, in: .capsule)
+            }
+        }
+    }
+
+    private func card(_ business: Business) -> some View {
+        BusinessMapCard(business: business,
+                        offer: discovery.currentOffer(for: business),
+                        distance: DiscoveryStore.distanceText(discovery.distance(to: business, from: reference)),
+                        travelTime: DrivingEstimate.text(straightLine: discovery.distance(to: business, from: reference)),
+                        isAccepting: isAccepting(business),
+                        open: { router.push(.business(business)) })
+        .environment(\.layoutDirection, direction)   // Arabic text stays right to left
+    }
+
+    private var scrolledCards: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             // A plain HStack, so the strip is as tall as its tallest card (a LazyHStack took the
             // first card's height and cut longer offers on later cards).
             HStack(spacing: 12) {
                 ForEach(businesses) { business in
-                    BusinessMapCard(business: business,
-                                    offer: discovery.currentOffer(for: business),
-                                    distance: DiscoveryStore.distanceText(discovery.distance(to: business, from: reference)),
-                                    travelTime: DrivingEstimate.text(straightLine: discovery.distance(to: business, from: reference)),
-                                    isAccepting: isAccepting(business),
-                                    open: { router.push(.business(business)) })
-                    .environment(\.layoutDirection, direction)   // Arabic text stays right to left
-                    .containerRelativeFrame(.horizontal) { width, _ in width - 56 }
-                    .id(business.id)
+                    card(business)
+                        .containerRelativeFrame(.horizontal) { width, _ in width - 56 }
+                        .id(business.id)
                 }
             }
             .scrollTargetLayout()
@@ -231,22 +262,44 @@ struct NearbyMapView: View {
         // filled the screen, the map itself was 0 points tall, and every camera change
         // fell back to showing the whole world.
         .fixedSize(horizontal: false, vertical: true)
-        // RTL-1: `scrollPosition` on a right-to-left strip froze Home's carousel in Arabic,
-        // so this strip scrolls left to right in both languages too.
-        .environment(\.layoutDirection, .leftToRight)
-        .padding(.bottom, 8)
-        // The cards float over the map: past this size one card covered half the screen.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .overlay {
-            if businesses.isEmpty {
-                // The list covers all of Bahrain, so the message doesn't mention the area.
-                Text(category.map { AppText.string("No \(AppText.translated($0.rawValue).lowercased()) businesses yet") }
-                     ?? AppText.string("No businesses yet"))
-                    .font(.subheadline.weight(.semibold))
-                    .padding()
-                    .background(WafferTheme.card, in: .capsule)
-            }
+    }
+
+    /// The same strip for Arabic, moved by our own swipe. With a ScrollView, the first pin tap or
+    /// swipe after opening the map in Arabic jumped to the last card.
+    private var swipedCards: some View {
+        CardStripLayout(position: CGFloat(focusedIndex), drag: dragOffset, margin: Self.cardMargin) {
+            ForEach(businesses) { card($0) }
         }
+        .contentShape(.rect)
+        // High priority, so a swipe that starts on a card doesn't also open it.
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 12)
+                .updating($drag) { value, drag, _ in drag = value.translation.width }
+                .onEnded { value in
+                    let swipe = value.predictedEndTranslation.width
+                    guard abs(swipe) > 80, abs(value.translation.width) > abs(value.translation.height) else { return }
+                    moveCard(by: swipe < 0 ? 1 : -1)
+                }
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityScrollAction { edge in
+            if edge == .trailing { moveCard(by: 1) }
+            if edge == .leading { moveCard(by: -1) }
+        }
+    }
+
+    private var focusedIndex: Int { businesses.firstIndex { $0.id == focusedID } ?? 0 }
+
+    /// How far the finger has pulled the strip; it gives less past the first and last card.
+    private var dragOffset: CGFloat {
+        let isPastTheEnd = (drag > 0 && focusedIndex == 0) || (drag < 0 && focusedIndex >= businesses.count - 1)
+        return isPastTheEnd ? drag / 3 : drag
+    }
+
+    private func moveCard(by step: Int) {
+        let index = focusedIndex + step
+        guard businesses.indices.contains(index) else { return }
+        select(businesses[index])
     }
 
     /// Space before the first card; a swipe leaves each card this far from the left edge.
@@ -316,6 +369,38 @@ struct NearbyMapView: View {
         } else {
             // Outside Bahrain (e.g. the simulator): fall back to the chosen area.
             centre(on: discovery.selectedArea.coordinate)
+        }
+    }
+}
+
+// MARK: - Card strip for Arabic
+
+/// Cards side by side, the same width as in the scrolling strip, with card number `position`
+/// at the left margin. The strip is as tall as its tallest card.
+nonisolated private struct CardStripLayout: Layout {
+    var position: CGFloat
+    var drag: CGFloat
+    let margin: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(position, drag) }
+        set { (position, drag) = (newValue.first, newValue.second) }
+    }
+
+    private func cardWidth(in width: CGFloat) -> CGFloat { max(width - 2 * margin - 56, 0) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let card = ProposedViewSize(width: cardWidth(in: width), height: nil)
+        return CGSize(width: width, height: subviews.map { $0.sizeThatFits(card).height }.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = cardWidth(in: bounds.width)
+        for (index, subview) in subviews.enumerated() {
+            let x = bounds.minX + margin + (CGFloat(index) - position) * (width + 12) + drag
+            subview.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                          proposal: ProposedViewSize(width: width, height: nil))
         }
     }
 }

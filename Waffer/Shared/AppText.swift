@@ -15,8 +15,12 @@ nonisolated enum AppText {
     /// The same key and value as `AppLanguage` (Account), which is main-actor.
     static var isArabic: Bool { UserDefaults.standard.string(forKey: "app.language") == "ar" }
 
-    /// For dates and lists built in code. Arabic keeps Western digits; English follows the device.
-    static var locale: Locale { isArabic ? Locale(identifier: "ar@numbers=latn") : .current }
+    /// For dates and lists built in code. Arabic keeps Western digits. English follows the device,
+    /// unless the device isn't in English: an Arabic one gave "٦:٣٠ م" in the English app.
+    static var locale: Locale {
+        if isArabic { return Locale(identifier: "ar@numbers=latn") }
+        return Locale.current.language.languageCode == .english ? .current : Locale(identifier: "en_BH")
+    }
 
     /// Looks "…" up in Localizable.xcstrings: `AppText.string("Only \(left) left")`.
     static func string(_ text: String.LocalizationValue) -> String {
@@ -34,8 +38,7 @@ nonisolated enum AppText {
 
     /// "6:30 PM", or "6:30 م" in Arabic.
     static func time(_ date: Date) -> String {
-        isArabic ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
-                 : date.formatted(date: .omitted, time: .shortened)
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
     }
 
     /// A count with its noun in Arabic, which has its own words for one and two, a plural for
