@@ -17,5 +17,16 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Launch screen: the Waffer logo on the red brand colour (Assets: LaunchLogo,
+	     LaunchBackground). SplashView continues it with a short animation. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchLogo</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
+	</dict>
 </dict>
 </plist>
