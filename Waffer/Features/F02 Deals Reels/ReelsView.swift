@@ -81,7 +81,7 @@ struct ReelsView: View {
                             .font(.headline)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .foregroundStyle(feed == option ? Color.white : Color.white.opacity(0.6))
+                            .foregroundStyle(feed == option ? Color.white : Color.white.opacity(0.85))
                         Capsule()
                             .fill(feed == option ? Color.white : .clear)
                             .frame(width: 22, height: 3)
@@ -198,15 +198,11 @@ private struct ReelVideoView: UIViewRepresentable {
                 playerLayer.videoGravity = .resizeAspect
                 // The video's size is known once its first frame is ready. The looping player
                 // can get its item after that, so its size is watched too.
-                readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
-                    let ready = layer.isReadyForDisplay
-                    DispatchQueue.main.async {
-                        self?.updateGravity()
-                        self?.onShowingChange(ready)
-                    }
+                readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] _, _ in
+                    DispatchQueue.main.async { self?.update() }
                 }
                 sizeObservation = newValue?.observe(\.currentItem?.presentationSize, options: [.initial, .new]) { [weak self] _, _ in
-                    DispatchQueue.main.async { self?.updateGravity() }
+                    DispatchQueue.main.async { self?.update() }
                 }
             }
         }
@@ -216,17 +212,89 @@ private struct ReelVideoView: UIViewRepresentable {
             updateGravity()    // the page changed size (rotation, iPad split view)
         }
 
-        /// Fill the page when at least 60% of the video stays in view, otherwise show it whole.
-        /// A vertical video fills a phone or an iPad; a landscape one is shown whole.
-        private func updateGravity() {
+        /// Fill or fit by `ReelFit`, the same rule as the poster. Without an animation, so the
+        /// picture doesn't change size on screen. Returns false while the size isn't known yet.
+        @discardableResult
+        private func updateGravity() -> Bool {
             guard let size = playerLayer.player?.currentItem?.presentationSize,
-                  size.width > 0, size.height > 0, bounds.width > 0, bounds.height > 0 else { return }
-            let video = size.width / size.height
-            let page = bounds.width / bounds.height
-            let shownWhenFilled = min(video, page) / max(video, page)
-            let gravity: AVLayerVideoGravity = shownWhenFilled >= 0.6 ? .resizeAspectFill : .resizeAspect
-            if playerLayer.videoGravity != gravity { playerLayer.videoGravity = gravity }
+                  size.width > 0, size.height > 0, bounds.width > 0, bounds.height > 0 else { return false }
+            let gravity: AVLayerVideoGravity = ReelFit.fills(size, in: bounds.size) ? .resizeAspectFill : .resizeAspect
+            if playerLayer.videoGravity != gravity {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                playerLayer.videoGravity = gravity
+                CATransaction.commit()
+            }
+            return true
         }
+
+        /// The video counts as showing once it has a frame and its fill or fit is set.
+        private func update() {
+            let hasGravity = updateGravity()
+            onShowingChange(playerLayer.isReadyForDisplay && hasGravity)
+        }
+    }
+}
+
+/// When a reel's picture fills the page and when it's shown whole: it fills when at least 60%
+/// of it stays in view. A vertical video fills a phone or an iPad; a landscape one is shown whole.
+/// The poster and the video use the same rule, so the picture doesn't jump when the video starts.
+enum ReelFit {
+    static func fills(_ media: CGSize, in page: CGSize) -> Bool {
+        guard media.width > 0, media.height > 0, page.width > 0, page.height > 0 else { return true }
+        let picture = media.width / media.height
+        let screen = page.width / page.height
+        return min(picture, screen) / max(picture, screen) >= 0.6
+    }
+}
+
+/// The reel's first frame before the video plays: filled, or whole on its blurred copy.
+private struct ReelStill: View {
+    let reel: Reel
+
+    var body: some View {
+        if let url = reel.photoURL {
+            ReelPoster(url: url, reel: reel)
+        }
+    }
+}
+
+/// Loads the poster itself (not AsyncImage), so its size is known for `ReelFit`, and keeps it
+/// for the session, so a reel seen once still shows its picture with no connection.
+private struct ReelPoster: View {
+    let url: URL
+    let reel: Reel
+    @State private var image: UIImage?
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let image {
+                let fills = ReelFit.fills(image.size, in: proxy.size)
+                ZStack {
+                    if !fills { BlurredBackdrop(reel: reel) }
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: fills ? .fill : .fit)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                }
+            }
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: url) { image = await Self.load(url) }
+    }
+
+    private static var cache: [URL: UIImage] = [:]
+
+    private static func load(_ url: URL) async -> UIImage? {
+        if let saved = cache[url] { return saved }
+        let request = URLRequest(url: CloudinaryUploader.resized(url, width: 1080),
+                                 cachePolicy: .returnCacheDataElseLoad)
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let image = UIImage(data: data) else { return nil }
+        cache[url] = image
+        return image
     }
 }
 
@@ -307,8 +375,9 @@ struct ReelPage: View {
             LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom)
                 .allowsHitTesting(false)
             // Keeps "For you / Following" and the back button readable on a light video.
-            LinearGradient(colors: [.black.opacity(0.65), .black.opacity(0.3), .clear],
-                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.25))
+            // It reaches lower than the tabs, which sit further down on an iPad (tab bar at the top).
+            LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.45), .clear],
+                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.34))
                 .allowsHitTesting(false)
             // And the like, comment, save and share buttons on the side.
             LinearGradient(colors: [.clear, .black.opacity(0.45)],
@@ -357,23 +426,19 @@ struct ReelPage: View {
     private var media: some View {
         if let player {
             // In an overlay, so a wide video can't push the caption and buttons off the screen.
-            Color.black
-                // A landscape video is shown whole, on a blurred copy of its first frame.
-                .overlay { BlurredBackdrop(reel: reel) }
+            // The reel's artwork is underneath, so with no connection it shows instead of black.
+            AnimatedArtwork(symbol: reel.symbol, isPlaying: isActive && !isPaused && !videoIsShowing)
+                // The poster stays until the video has a frame, so the reel doesn't flash first.
+                // Poster and video fill or fit by the same rule (ReelFit), so nothing jumps.
+                .overlay { if !videoIsShowing { ReelStill(reel: reel) } }
+                .overlay { if videoIsShowing { BlurredBackdrop(reel: reel) } }
                 .overlay { ReelVideoView(player: player) { videoIsShowing = $0 } }
-                // The sharp poster stays until the video has a frame, so the reel doesn't flash
-                // the blur or black first. With no connection the poster simply stays.
-                .overlay {
-                    if !videoIsShowing, let photo = reel.photoURL {
-                        RemotePhoto(url: photo, width: 1080).allowsHitTesting(false)
-                    }
-                }
                 .clipped()
         } else if let data = reel.imageData, let image = UIImage(data: data) {
             Color.black.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
         } else {
             AnimatedArtwork(symbol: reel.symbol, isPlaying: isActive && !isPaused)
-                .overlay { if let photo = reel.photoURL { RemotePhoto(url: photo, width: 1080) } }
+                .overlay { ReelStill(reel: reel) }
         }
     }
 
