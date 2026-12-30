@@ -122,6 +122,16 @@
         }
       }
     },
+    "%@ of %@ points": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ من %2$@ نقطة"
+          }
+        }
+      }
+    },
     "%@ of %@ points earned for Gold": {
       "localizations": {
         "ar": {
@@ -1232,6 +1242,16 @@
         }
       }
     },
+    "Check your connection and try again. This play wasn't used.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحقق من اتصالك وحاول مرة أخرى. لم تُحتسب هذه المحاولة."
+          }
+        }
+      }
+    },
     "Check your email": {
       "localizations": {
         "ar": {
@@ -1688,6 +1708,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر إرسال طلبك"
+          }
+        }
+      }
+    },
+    "Couldn't start the game": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر بدء اللعبة"
           }
         }
       }
@@ -3622,6 +3652,16 @@
         }
       }
     },
+    "Member QR code": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز QR للعضوية"
+          }
+        }
+      }
+    },
     "Member since": {
       "localizations": {
         "ar": {
@@ -5378,6 +5418,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم تحديث الملف الشخصي"
+          }
+        }
+      }
+    },
+    "Progress to Gold": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التقدّم نحو الذهبية"
           }
         }
       }
@@ -7668,6 +7718,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تذكير بانتهاء القسائم"
+          }
+        }
+      }
+    },
+    "Voucher QR code": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز QR للقسيمة"
           }
         }
       }
