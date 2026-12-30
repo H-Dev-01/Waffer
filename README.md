@@ -85,13 +85,7 @@ Tutor: Haetham Alhaddad.
 - macOS with **Xcode 27** (the project was created with Xcode 27.0).
 - iOS **27.0** or later. Runs on iPhone and iPad simulators (tested on iPhone 18 Pro and iPad).
 - An internet connection the first time, so Xcode can download the Firebase package. The app itself also works offline in demo mode.
-
-## Before you run it
-
-- Xcode 27, with an iPhone or iPad simulator on iOS 27 or later. The first build downloads Firebase, so it needs the internet.
-- **Real data:** the app uses our Firebase project and Cloudinary. Create an account on the welcome page to use it.
-- **Demo mode (no internet or account needed):** in Xcode choose **Product > Scheme > Edit Scheme > Run > Arguments** and add `-waffer.backend.demoMode YES`. The app then uses only the sample data, and the demo sign-ins are shown on the sign-in screens.
-- **Arabic:** Profile > Language. Names, offers and descriptions that businesses write stay in the language they were written in.
+- **Real data:** the app uses our Firebase project and Cloudinary. Create an account on the welcome page, or use the test accounts below.
 
 ## Running the app
 
@@ -205,7 +199,7 @@ Stores listen with snapshot listeners, so a change on one phone (a new order, an
 - The app icon and launch screen show the khatam (eight-point) star with the W. The splash continues the launch screen and opens the app through the star.
 - iPhone and iPad: layouts adapt to the screen size and text size (grids change their column count at large text sizes, reels and forms keep a readable width on iPad), in portrait and landscape.
 - Apple's Human Interface Guidelines: system navigation and controls, Dynamic Type up to the largest accessibility sizes, VoiceOver labels, hints and announcements, 44-point tap targets and Reduce Motion support (REL-2).
-- English and Arabic (RTL-1): all customer text is in `Localizable.xcstrings`; in Arabic the layout is mirrored and numbers and prices follow the app's language.
+- English and Arabic (RTL-1, Profile › Language): all customer text is in `Localizable.xcstrings`; in Arabic the layout is mirrored and numbers and prices follow the app's language. Names, offers and descriptions that businesses write stay in the language they were written in.
 
 ## Libraries, frameworks and references
 
