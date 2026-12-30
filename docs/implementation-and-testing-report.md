@@ -4,15 +4,15 @@ IT8108 Mobile Programming, group project · REL-3 ([#54](https://github.com/H-De
 
 Written by Mohamed Aswad · Tester of this report: Abbas Naser · Reviewer: Hussain Mohammed
 
-Status on 30 December 2026, `main` at `14b5319`
+Status on 30 December 2026, `main` at `6b56c28`
 
 ## 1. Summary
 
 Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Bahrain, watch deal reels, order for pickup and earn rewards. Sellers and administrators each have their own part of the app.
 
 - **All ten planned features (F01–F10) are built and in `main`.** So are accounts (AUTH), the business account (F12), merchant posts (F13) and Arabic (RTL-1). So are the basket and checkout (F11), Arabic for every customer screen ([#159](https://github.com/H-Dev-01/Waffer/issues/159)), the app icon ([#148](https://github.com/H-Dev-01/Waffer/issues/148)) and the launch screen ([#161](https://github.com/H-Dev-01/Waffer/issues/161)).
-- **Every feature was tested by a team member who did not write it.** Testers opened 23 bug issues. 21 are closed and two are open: [#138](https://github.com/H-Dev-01/Waffer/issues/138) is fixed and waits to be closed, and [#156](https://github.com/H-Dev-01/Waffer/issues/156) has a fix in review ([#163](https://github.com/H-Dev-01/Waffer/issues/163)).
-- **One test card is still open.** F09 ([#49](https://github.com/H-Dev-01/Waffer/issues/49)) passed and was approved, but its VoiceOver swipe check was not run. F04 ([#46](https://github.com/H-Dev-01/Waffer/issues/46)) passed its final test on 30 December and is closed.
+- **Every feature was tested by a team member who did not write it.** Testers opened 23 bug issues. 22 are closed and one is open: [#156](https://github.com/H-Dev-01/Waffer/issues/156), with a fix in review ([#163](https://github.com/H-Dev-01/Waffer/issues/163)).
+- **All ten test cards are closed.** F04 ([#46](https://github.com/H-Dev-01/Waffer/issues/46)) passed its final test on 30 December. F09 ([#49](https://github.com/H-Dev-01/Waffer/issues/49)) passed the same day; its VoiceOver swipe check was not run, and the team agreed to close the card with that written here.
 - **The seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) and the accessibility pass ([#154](https://github.com/H-Dev-01/Waffer/issues/154)) passed their tests** and are in `main`.
 - **The end-to-end pass ([#53](https://github.com/H-Dev-01/Waffer/issues/53)) ran on 30 December on a clean install, and every step works.** It found one bug: in demo mode, the customer lost the points of an order after log out. It was fixed in [#147](https://github.com/H-Dev-01/Waffer/issues/147) and passed the retest the same day. Section 6 has the result.
 
@@ -23,21 +23,21 @@ Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Ba
 | F03 Pickup orders | Husain Jaafar | Abbas Naser | Passed, 5 Dec | [#45](https://github.com/H-Dev-01/Waffer/issues/45), closed |
 | F04 Rewards and games | Abbas Naser | Mohamed Aswad | Passed, 30 Dec | [#46](https://github.com/H-Dev-01/Waffer/issues/46), closed |
 | F05 Merchant offers | Mohamed Aswad | Ali Khalifa | Passed, 26 Dec | [#39](https://github.com/H-Dev-01/Waffer/issues/39), closed |
-| F06 Nearby map | Ali Khalifa | Hussain Mohammed | Passed, 23 Dec | [#47](https://github.com/H-Dev-01/Waffer/issues/47), closed |
+| F06 Nearby map | Ali Khalifa | Hussain Mohammed | Passed, 23 Dec; Arabic map 30 Dec | [#47](https://github.com/H-Dev-01/Waffer/issues/47), closed |
 | F07 Admin review | Hasan Abbas | Abbas Naser | Passed; review approved 21 Dec | [#48](https://github.com/H-Dev-01/Waffer/issues/48), closed |
 | F08 Saved offers | Husain Jaafar | Mohamed Aswad | Passed, 21 Dec | [#52](https://github.com/H-Dev-01/Waffer/issues/52), closed |
-| F09 Merchant orders | Abbas Naser | Ali Khalifa | Passed, 30 Dec; VoiceOver swipe check not run | [#49](https://github.com/H-Dev-01/Waffer/issues/49), open |
+| F09 Merchant orders | Abbas Naser | Ali Khalifa | Passed, 30 Dec; VoiceOver swipe check not run | [#49](https://github.com/H-Dev-01/Waffer/issues/49), closed |
 | F10 Reward campaigns | Mohamed Aswad | Hasan Abbas | Passed, 20 Dec | [#50](https://github.com/H-Dev-01/Waffer/issues/50), closed |
 
 ## 2. Implementation
 
 | Part | What we used |
 |---|---|
-| App | SwiftUI, Swift 5 language mode, Xcode 27, iOS 27; 104 Swift files, about 28,200 lines |
+| App | SwiftUI, Swift 5 language mode, Xcode 27, iOS 27; 104 Swift files, about 28,400 lines |
 | Structure | One folder per feature in `Waffer/Features`, shared models and theme in `Waffer/Shared` |
 | Backend | Firebase Authentication and Cloud Firestore; Cloudinary for photos and videos |
 | Demo mode | The app also runs with sample data and no Firebase connection |
-| Teamwork | GitHub board, one branch per task, 68 pull requests (63 closed, 5 open) |
+| Teamwork | GitHub board, one branch per task, 68 pull requests (66 closed, 2 open) |
 
 Each task had a developer, a tester and a reviewer. The tester followed the test guide on the card, recorded pass or fail, and opened a bug issue for each problem. After the fix, the same tester tested again.
 
@@ -77,6 +77,7 @@ Full-screen reels with like, comment, save, share, report and a link to the offe
 | 10 and 14 Dec | Dark mode passed. New large-text bugs [#83](https://github.com/H-Dev-01/Waffer/issues/83), [#85](https://github.com/H-Dev-01/Waffer/issues/85) and [#86](https://github.com/H-Dev-01/Waffer/issues/86) |
 | 15 Dec | All checks pass, no open F02 bugs |
 | 24 Dec, iPad | Largest text and VoiceOver passed on the Firestore version ([#126](https://github.com/H-Dev-01/Waffer/issues/126)) |
+| 30 Dec, [#160](https://github.com/H-Dev-01/Waffer/issues/160), iPad | Reels with sample videos passed: no size change when a video starts, and no black screen without a connection |
 
 ### F03 Pickup orders
 
@@ -145,6 +146,7 @@ A map shows businesses with their offers. Customers can use their location or ch
 |---|---|
 | 11 Dec, [#80](https://github.com/H-Dev-01/Waffer/issues/80) | 11 of 11 passed |
 | 23 Dec, `main` | 11 of 11 passed, plus dark mode, largest text and VoiceOver on the phone |
+| 30 Dec, [#164](https://github.com/H-Dev-01/Waffer/issues/164), iPhone 11 | Passed in Arabic and English: a pin tap opens its own card, a swipe moves one card, and the back arrow points right |
 
 The empty state could not be tested, because every category has a business in the sample data. Driving time and directions ([#136](https://github.com/H-Dev-01/Waffer/issues/136)) were added after this run and are not part of this result.
 
@@ -273,7 +275,7 @@ Developer: Abbas Naser. Hussain Mohammed tested [#149](https://github.com/H-Dev-
 | Run | Result |
 |---|---|
 | 30 Dec, [#159](https://github.com/H-Dev-01/Waffer/issues/159), iPhone 11 | Hussain Mohammed: map, area search, all customer screens and the offer code passed in Arabic. Home and the map passed in English |
-| 30 Dec, [#159](https://github.com/H-Dev-01/Waffer/issues/159), iPad | Ali Khalifa, the developer: a full order in Arabic passed, also at the largest text size. On the map, the first tap in Arabic opens the wrong card; the fix is in [#164](https://github.com/H-Dev-01/Waffer/issues/164) |
+| 30 Dec, [#159](https://github.com/H-Dev-01/Waffer/issues/159), iPad | Ali Khalifa, the developer: a full order in Arabic passed, also at the largest text size. On the map, the first tap in Arabic opened the wrong card. [#164](https://github.com/H-Dev-01/Waffer/issues/164) fixed it, and his retest on the iPad passed |
 | 30 Dec, [#157](https://github.com/H-Dev-01/Waffer/issues/157), iPad | Ali Khalifa: the Arabic name, prices and digits passed in both languages |
 
 ## 5. Backend
@@ -299,7 +301,7 @@ Developer: Abbas Naser. Hussain Mohammed tested [#149](https://github.com/H-Dev-
 | Accessibility pass ([#51](https://github.com/H-Dev-01/Waffer/issues/51)) | [#154](https://github.com/H-Dev-01/Waffer/issues/154) is merged. VoiceOver in the basket, checkout and admin screens was not tested |
 | Seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) | Merged. Two devices at once and the new rules are not tested. A like and a comment stayed after every approval, but not every case of the likes fix was tested |
 | Security rules ([#140](https://github.com/H-Dev-01/Waffer/issues/140)) | Merged. [#150](https://github.com/H-Dev-01/Waffer/issues/150) is merged, so they can be published. Then they need a test with two devices |
-| Open pull requests | Approved and tested: [#160](https://github.com/H-Dev-01/Waffer/issues/160) reels, [#165](https://github.com/H-Dev-01/Waffer/issues/165) a build warning in the splash. Waiting for their test: [#163](https://github.com/H-Dev-01/Waffer/issues/163) mobile number on an Arabic iPad, [#164](https://github.com/H-Dev-01/Waffer/issues/164) Arabic map |
+| Open pull request ([#163](https://github.com/H-Dev-01/Waffer/issues/163)) | The fix for the mobile number on an Arabic iPad waits for its test |
 
 On 29 December, Mohamed Aswad merged the ten pull requests that were open into one local copy of `main`. Only [#147](https://github.com/H-Dev-01/Waffer/issues/147) had a conflict, in `WafferApp.swift`. The app built with no errors and ran in demo mode on the iPhone 18 Pro simulator. With the two lines for [#138](https://github.com/H-Dev-01/Waffer/issues/138), each account kept its own points after log out. This copy was not pushed.
 
@@ -324,13 +326,14 @@ The launch screen ([#161](https://github.com/H-Dev-01/Waffer/issues/161)) also p
 - In demo mode, orders, the wallet and saved offers are shared between accounts on the same phone. The team accepted this as a limit of demo mode ([#138](https://github.com/H-Dev-01/Waffer/issues/138)). If two customers order before the handover, the points go to the one who logged out last ([#147](https://github.com/H-Dev-01/Waffer/issues/147)).
 - [#159](https://github.com/H-Dev-01/Waffer/issues/159) hides the reel of a reported offer that staff hide, and of an offer that has not started. Both were checked in the code only, not on a device.
 - When a hidden offer is approved again, its reel stays hidden ([#159](https://github.com/H-Dev-01/Waffer/issues/159)).
+- On some reels, the red artwork shows for one frame before the video starts. On the white karak reel, "For you" and "Following" are partly under the 4.5:1 contrast target ([#160](https://github.com/H-Dev-01/Waffer/issues/160)).
 - When the app starts slowly, the splash animation can be cut short ([#161](https://github.com/H-Dev-01/Waffer/issues/161)).
 - At the largest text size, a label overlaps the drawing on Add media ([#39](https://github.com/H-Dev-01/Waffer/issues/39)), and some words split on the seller's Orders screen ([#125](https://github.com/H-Dev-01/Waffer/issues/125)).
 - After logging out with no connection, offers and reels may not update until the app is opened again ([#139](https://github.com/H-Dev-01/Waffer/issues/139)).
 - Three colours are a little under the 4.5:1 contrast target: grey text in light mode (3.9:1), white on red buttons in dark mode (4.1:1) and red text on dark cards (4.3:1). They come from the Figma design, so the team kept them ([#154](https://github.com/H-Dev-01/Waffer/issues/154)).
 - On an iPad set to Arabic, the mobile number does not show while typing ([#156](https://github.com/H-Dev-01/Waffer/issues/156)). [#154](https://github.com/H-Dev-01/Waffer/issues/154) did not fix it. The new fix is in [#163](https://github.com/H-Dev-01/Waffer/issues/163) and waits for its test. Other number fields, such as the seller's pickup code and prices, may have the same problem.
 - In Arabic, the daily check-in shows 20+ instead of +20 ([#149](https://github.com/H-Dev-01/Waffer/issues/149)).
-- On an iPad in Arabic, the first tap on a map pin opens the last card. With the app in English on a device set to Arabic, opening hours, pickup times and voucher dates show Arabic digits. [#164](https://github.com/H-Dev-01/Waffer/issues/164) fixes both.
+- On the map, going back from a business page selects the first card again, not the business that was open ([#164](https://github.com/H-Dev-01/Waffer/issues/164)).
 - On an iPad, a page sits too high, under the tab bar, after going back from a business page ([#164](https://github.com/H-Dev-01/Waffer/issues/164)).
 - The offer page still says "Taking orders" while the seller has paused pickup. The Review order screen does say that no times are available ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
 - There is no push notification when an order is accepted or ready, only the status in the app ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
@@ -342,7 +345,7 @@ The launch screen ([#161](https://github.com/H-Dev-01/Waffer/issues/161)) also p
 - Two customers ordering at the same moment from two devices.
 - A real reminder arriving, and an offer ending while Saved offers is open.
 - VoiceOver on the basket, checkout and business application screens on a real device, and the swipe check on the seller's order screens (F09).
-- A campaign, order or seller journey on two devices at once with the new security rules.
+- A campaign, order or seller journey on two devices at once with the new security rules. This includes the daily play limit of a game on two phones at once ([#106](https://github.com/H-Dev-01/Waffer/issues/106)).
 
 ## 7. Future work
 
