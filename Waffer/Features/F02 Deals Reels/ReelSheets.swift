@@ -504,6 +504,7 @@ struct SavedReelPlayerView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
+                    .contentShape(.rect)   // or a tap beside the arrow pauses the video
                     .shadow(color: .black.opacity(0.4), radius: 4)
             }
             .accessibilityLabel("Back")
