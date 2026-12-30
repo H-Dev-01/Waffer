@@ -63,7 +63,7 @@ private struct OfferReportSheet: View {
                     ForEach(reasons) { option in
                         Button { reason = option } label: {
                             HStack {
-                                Text(option.rawValue)
+                                Text(LocalizedStringKey(option.rawValue))
                                     .font(.subheadline.weight(reason == option ? .semibold : .regular))
                                     .foregroundStyle(WafferTheme.ink)
                                 Spacer()

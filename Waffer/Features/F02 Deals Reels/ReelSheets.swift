@@ -325,7 +325,7 @@ struct ReportReelSheet: View {
                     ForEach(Array(reasons.enumerated()), id: \.element) { index, option in
                         Button { reason = option } label: {
                             HStack {
-                                Text(option.rawValue)
+                                Text(LocalizedStringKey(option.rawValue))
                                     .font(.subheadline.weight(reason == option ? .semibold : .regular))
                                     .foregroundStyle(WafferTheme.ink)
                                 Spacer()
@@ -376,7 +376,10 @@ struct ReportReelSheet: View {
         .alert("Report sent", isPresented: $showingSent) {
             Button("OK") { dismiss() }
         } message: {
-            Text("Thanks for letting us know. Our team will review this \(comment == nil ? "reel" : "comment") and hide it if it breaks Waffer's rules.")
+            // Two whole sentences, so each one can be translated.
+            Text(comment == nil
+                 ? "Thanks for letting us know. Our team will review this reel and hide it if it breaks Waffer's rules."
+                 : "Thanks for letting us know. Our team will review this comment and hide it if it breaks Waffer's rules.")
         }
     }
 
