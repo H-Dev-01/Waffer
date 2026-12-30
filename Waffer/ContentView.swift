@@ -20,6 +20,8 @@ struct ContentView: View {
     @Environment(BusinessAccountStore.self) private var business
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
+    /// The splash after the launch screen, once per launch (SplashView).
+    @State private var showsSplash = true
 
     var body: some View {
         Group {
@@ -30,6 +32,10 @@ struct ContentView: View {
             }
         }
         .syncPersonalisedOffers()   // AUTH: Privacy › Personalised offers, also after a restart
+        // The branded splash, continuing the launch screen (Info.plist › UILaunchScreen).
+        .overlay {
+            if showsSplash { SplashView { showsSplash = false } }
+        }
         .transition(.opacity)
         .animation(.default, value: mode)
         // AUTH-3: Profile › Appearance (System, Light or Dark) applies to the whole app.
