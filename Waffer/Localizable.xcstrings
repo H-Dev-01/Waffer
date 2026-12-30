@@ -432,6 +432,16 @@
         }
       }
     },
+    "Close": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق"
+          }
+        }
+      }
+    },
     "Comments": {
       "localizations": {
         "ar": {
@@ -582,6 +592,36 @@
         }
       }
     },
+    "Details": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التفاصيل"
+          }
+        }
+      }
+    },
+    "Details (optional)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التفاصيل (اختياري)"
+          }
+        }
+      }
+    },
+    "Details (required for Other)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التفاصيل (مطلوبة عند اختيار «أخرى»)"
+          }
+        }
+      }
+    },
     "Discover more in For you": {
       "localizations": {
         "ar": {
@@ -608,6 +648,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "اضغط مرتين للإيقاف أو التشغيل."
+          }
+        }
+      }
+    },
+    "e.g. Price in the video is BD 2, menu says BD 3": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثال: السعر في المقطع 2 د.ب وفي القائمة 3 د.ب"
+          }
+        }
+      }
+    },
+    "e.g. The price at pickup was higher": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثال: كان السعر عند الاستلام أعلى"
           }
         }
       }
@@ -902,6 +962,16 @@
         }
       }
     },
+    "Inappropriate content": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محتوى غير لائق"
+          }
+        }
+      }
+    },
     "Invite": {
       "localizations": {
         "ar": {
@@ -1042,6 +1112,16 @@
         }
       }
     },
+    "Misleading price or terms": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سعر أو شروط مضللة"
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "ar": {
@@ -1122,6 +1202,16 @@
         }
       }
     },
+    "Not a real home business": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليس مشروعًا منزليًا حقيقيًا"
+          }
+        }
+      }
+    },
     "Not enough points": {
       "localizations": {
         "ar": {
@@ -1188,6 +1278,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "انتهى العرض. افتح صفحة المشروع"
+          }
+        }
+      }
+    },
+    "Offer has expired": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهى العرض"
           }
         }
       }
@@ -1268,6 +1368,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "اطلب بعرض"
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أخرى"
           }
         }
       }
@@ -1462,12 +1572,72 @@
         }
       }
     },
+    "Report offer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإبلاغ عن العرض"
+          }
+        }
+      }
+    },
+    "Report offer: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإبلاغ عن العرض: %@"
+          }
+        }
+      }
+    },
     "Report reel": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الإبلاغ عن المقطع"
+          }
+        }
+      }
+    },
+    "Report sent": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم إرسال البلاغ"
+          }
+        }
+      }
+    },
+    "Report this comment": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإبلاغ عن هذا التعليق"
+          }
+        }
+      }
+    },
+    "Report this offer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإبلاغ عن هذا العرض"
+          }
+        }
+      }
+    },
+    "Report this reel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإبلاغ عن هذا المقطع"
           }
         }
       }
@@ -1488,6 +1658,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الرفاع"
+          }
+        }
+      }
+    },
+    "Rude or bullying": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إساءة أو تنمّر"
           }
         }
       }
@@ -1682,12 +1862,32 @@
         }
       }
     },
+    "Spam or advertising": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رسائل مزعجة أو إعلانات"
+          }
+        }
+      }
+    },
     "Spin & win": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لف واربح"
+          }
+        }
+      }
+    },
+    "Submit report": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال البلاغ"
           }
         }
       }
@@ -1748,6 +1948,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "اضغط على القلب في أي مشروع منزلي ليظهر هنا."
+          }
+        }
+      }
+    },
+    "Tell us more": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أخبرنا المزيد"
+          }
+        }
+      }
+    },
+    "Tell us what's wrong with “%@”. Reports are anonymous and reviewed by the Waffer team within 24 hours.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أخبرنا ما المشكلة في «%@». البلاغات مجهولة المصدر ويراجعها فريق وفّر خلال 24 ساعة."
+          }
+        }
+      }
+    },
+    "Tell us what's wrong. Reports are anonymous and reviewed by the Waffer team within 24 hours.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أخبرنا ما المشكلة. البلاغات مجهولة المصدر ويراجعها فريق وفّر خلال 24 ساعة."
+          }
+        }
+      }
+    },
+    "Thanks for letting us know. Our team will review this comment and hide it if it breaks Waffer's rules.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شكرًا لإبلاغنا. سيراجع فريقنا هذا التعليق ويخفيه إذا خالف قواعد وفّر."
+          }
+        }
+      }
+    },
+    "Thanks for letting us know. Our team will review this offer and hide it if it breaks Waffer's rules.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شكرًا لإبلاغنا. سيراجع فريقنا هذا العرض ويخفيه إذا خالف قواعد وفّر."
+          }
+        }
+      }
+    },
+    "Thanks for letting us know. Our team will review this reel and hide it if it breaks Waffer's rules.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شكرًا لإبلاغنا. سيراجع فريقنا هذا المقطع ويخفيه إذا خالف قواعد وفّر."
           }
         }
       }
