@@ -252,6 +252,26 @@ extension View {
     func wafferScreen(_ title: String, trailing: AnyView? = nil) -> some View {
         modifier(WafferScreenModifier(title: title, trailing: trailing))
     }
+
+    /// For tab pages that draw their own top. On an iPad the tab bar is at the top, and a page that
+    /// hid the navigation bar slid under it after going back from a page that shows one. So there
+    /// the bar stays, empty and clear.
+    func withoutNavigationBar() -> some View {
+        modifier(WithoutNavigationBarModifier())
+    }
+}
+
+private struct WithoutNavigationBarModifier: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        let isUnderTabBar = UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+        content
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden()
+            .toolbarBackgroundVisibility(isUnderTabBar ? .hidden : .automatic, for: .navigationBar)
+            .toolbarVisibility(isUnderTabBar ? .visible : .hidden, for: .navigationBar)
+    }
 }
 
 private struct WafferScreenModifier: ViewModifier {

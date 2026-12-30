@@ -67,7 +67,7 @@ struct RewardsView: View {
         }
         .foregroundStyle(WafferTheme.ink)   // readable in dark mode too
         .background(WafferTheme.cream.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
+        .withoutNavigationBar()
         .onAppear { rewards.startFollowingIfNeeded() }   // BE-5: points and history from Firestore
         .sheet(item: $sheet) { item in
             switch item {

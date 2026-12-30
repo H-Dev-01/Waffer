@@ -52,7 +52,7 @@ struct HomeView: View {
             .padding(.vertical, 8)
         }
         .background(WafferTheme.cream.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
+        .withoutNavigationBar()
         .refreshable { location.refresh() }
         .sheet(isPresented: $showingAreaPicker) {
             ChooseAreaSheet()

@@ -57,7 +57,7 @@ struct SearchView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .background(WafferTheme.cream.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
+        .withoutNavigationBar()
         .onAppear {
             guard !didFocusOnce else { return }
             didFocusOnce = true
