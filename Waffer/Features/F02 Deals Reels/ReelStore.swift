@@ -371,7 +371,7 @@ final class ReelStore {
                   let business = businesses[businessID],
                   let id = UUID(uuidString: entry.id) else { return nil }
             return entry.record.reel(id: entry.id, business: business, comments: liveComments[id] ?? [])
-                .map(Self.withSampleMedia)
+                .map { Self.withSampleMedia($0) }
         }
     }
 
@@ -567,7 +567,7 @@ final class ReelStore {
 
     /// The sample reels, with their videos and poster frames from SampleMedia.
     static func sampleReels() -> [Reel] {
-        sampleReelsWithoutMedia().map(withSampleMedia)
+        sampleReelsWithoutMedia().map { withSampleMedia($0) }
     }
 
     private static func sampleReelsWithoutMedia() -> [Reel] {
