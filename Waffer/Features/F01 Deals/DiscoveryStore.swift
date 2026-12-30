@@ -301,8 +301,9 @@ final class DiscoveryStore {
     }
 
     static func distanceText(_ meters: CLLocationDistance) -> String {
-        if meters < 1000 { return "\(Int((meters / 10).rounded()) * 10) m" }
-        return (meters / 1000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en"))) + " km"
+        let isArabic = AppText.isArabic
+        if meters < 1000 { return "\(Int((meters / 10).rounded()) * 10) \(isArabic ? "م" : "m")" }
+        return (meters / 1000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en"))) + (isArabic ? " كم" : " km")
     }
 
     // MARK: Personalised Home feed (BE-2)

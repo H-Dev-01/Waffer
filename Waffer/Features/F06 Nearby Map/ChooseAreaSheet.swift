@@ -27,7 +27,10 @@ struct ChooseAreaSheet: View {
         let trimmed = search.trimmingCharacters(in: .whitespaces)
         let list = Area.all.sorted { discovery.businessCount(in: $0) > discovery.businessCount(in: $1) }
         guard !trimmed.isEmpty else { return list }
-        return list.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+        return list.filter {
+            $0.name.localizedCaseInsensitiveContains(trimmed)
+                || AppText.translated($0.name).localizedCaseInsensitiveContains(trimmed)
+        }
     }
 
     var body: some View {
@@ -81,13 +84,20 @@ struct ChooseAreaSheet: View {
         .presentationBackground(WafferTheme.cream)
     }
 
+    private func countText(_ count: Int) -> String {
+        guard AppText.isArabic else { return "\(count) home business\(count == 1 ? "" : "es")" }
+        return count == 0 ? "لا توجد مشاريع منزلية"
+            : AppText.arabicCount(count, one: "مشروع منزلي واحد", two: "مشروعان منزليان",
+                                  few: "مشاريع منزلية", many: "مشروعًا منزليًا")
+    }
+
     private func row(_ area: Area) -> some View {
         let isSelected = area.id == (draft ?? discovery.selectedArea).id
         let count = discovery.businessCount(in: area)
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(area.name).font(.body.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                Text("\(count) home business\(count == 1 ? "" : "es")")
+                Text(LocalizedStringKey(area.name)).font(.body.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                Text(countText(count))
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
             Spacer()

@@ -23,9 +23,21 @@ enum DrivingEstimate {
     /// "about 8 min drive", "about 1 h 5 min drive".
     static func text(straightLine metres: CLLocationDistance) -> String {
         let minutes = Int((metres * roadFactor / metresPerMinute + extraMinutes).rounded())
+        if AppText.isArabic { return arabicText(minutes: minutes).replacingOccurrences(of: " ", with: "\u{00A0}") }
         let time = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
         // Non-breaking spaces, so a card's line never splits the time.
         return "about \(time) drive".replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+
+    /// "نحو 8 دقائق بالسيارة", "نحو ساعة و5 دقائق بالسيارة".
+    private static func arabicText(minutes: Int) -> String {
+        let hours = minutes / 60, rest = minutes % 60
+        var parts: [String] = []
+        if hours > 0 { parts.append(AppText.arabicCount(hours, one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة")) }
+        if rest > 0 || hours == 0 {
+            parts.append(AppText.arabicCount(rest, one: "دقيقة", two: "دقيقتين", few: "دقائق", many: "دقيقة"))
+        }
+        return "نحو \(parts.joined(separator: " و")) بالسيارة"
     }
 }
 

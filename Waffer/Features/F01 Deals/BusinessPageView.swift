@@ -118,8 +118,8 @@ struct BusinessPageView: View {
     }
 
     private var shareText: String {
-        if let offer { return "\(offer.title) at \(business.name) on Waffer" }
-        return "\(business.name) on Waffer – homemade in \(business.area.name)"
+        if let offer { return AppText.string("\(offer.title) at \(business.name) on Waffer") }
+        return AppText.string("\(business.name) on Waffer – homemade in \(AppText.translated(business.area.name))")
     }
 
     // MARK: 3–6 Details
@@ -127,7 +127,7 @@ struct BusinessPageView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                Pill(text: business.category.rawValue, foreground: WafferTheme.red, background: WafferTheme.redSoft)
+                Pill(text: AppText.translated(business.category.rawValue), foreground: WafferTheme.red, background: WafferTheme.redSoft)
                 Text(business.isTakingOrders ? "Taking orders" : "Not taking orders today")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(business.isTakingOrders ? WafferTheme.green : WafferTheme.muted)
@@ -141,12 +141,12 @@ struct BusinessPageView: View {
                 // Stacked at the largest text sizes so the line doesn't break letter by letter (#91).
                 AdaptiveStack(spacing: 6) { _ in
                     StarRating(rating: business.rating)
-                    Text("\(business.ratingText) (\(business.reviewCountText) reviews) · \(business.area.name)")
+                    Text("\(business.ratingText) (\(business.reviewCountText) reviews) · \(Text(LocalizedStringKey(business.area.name)))")
                         .font(.subheadline).foregroundStyle(WafferTheme.muted)
                 }
                 // Stars and text read once, as one line.
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(business.ratingText) out of 5 stars, \(business.reviewCount) reviews, \(business.area.name)")
+                .accessibilityLabel("\(business.ratingText) out of 5 stars, \(business.reviewCount) reviews, \(Text(LocalizedStringKey(business.area.name)))")
             }
 
             // 4 Registered home business badge
@@ -163,7 +163,7 @@ struct BusinessPageView: View {
             // 5 Fulfilment options (wrap onto a second line when the text is large, #91)
             FlowStack(spacing: 8) {
                 ForEach(Fulfilment.allCases.filter { business.fulfilment.contains($0) }, id: \.self) { option in
-                    Label(option.rawValue, systemImage: option.symbol)
+                    Label(LocalizedStringKey(option.rawValue), systemImage: option.symbol)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(WafferTheme.ink)
                         .labelStyle(FulfilmentLabelStyle())
@@ -222,7 +222,7 @@ struct BusinessPageView: View {
             .wafferCard()
         } else {
             if offers.count > 1 {
-                Text("\(offers.count) offers").font(.title3.weight(.bold)).padding(.top, 6)
+                Text(offerCountText(offers.count)).font(.title3.weight(.bold)).padding(.top, 6)
             }
             ForEach(offers) { item in
                 VStack(alignment: .leading, spacing: 0) {
@@ -234,12 +234,17 @@ struct BusinessPageView: View {
         }
     }
 
+    private func offerCountText(_ count: Int) -> String {
+        AppText.isArabic ? AppText.arabicCount(count, one: "عرض واحد", two: "عرضان", few: "عروض", many: "عرضًا")
+                         : "\(count) offers"
+    }
+
     private func offerBox(_ offer: Offer, canChoose: Bool) -> some View {
         let isChosen = offer.id == self.offer?.id
         return TimelineView(.periodic(from: .now, by: 30)) { context in
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
-                    Text(offer.badge)
+                    Text(offer.badgeText)
                         .font(.caption.weight(.heavy))
                         .foregroundStyle(WafferTheme.white)
                         .padding(.horizontal, 8)
@@ -299,7 +304,7 @@ struct BusinessPageView: View {
                     ForEach(hours) { day in
                         // Stacked at the largest text sizes (#91).
                         AdaptiveStack(spacing: 4) { isStacked in
-                            Text(day.title).fontWeight(.semibold)
+                            Text(LocalizedStringKey(day.title)).fontWeight(.semibold)
                             if !isStacked { Spacer() }
                             Text(day.summary).foregroundStyle(WafferTheme.muted)
                         }
@@ -316,7 +321,7 @@ struct BusinessPageView: View {
     /// "Ends in 3h 11m · Only 6 left"
     private func urgencyText(_ offer: Offer, now: Date) -> String {
         var text = offer.countdownText(at: now)
-        if let left = offer.quantityLeft, left <= 10 { text += " · Only \(left) left" }
+        if let left = offer.quantityLeft, left <= 10 { text += " · " + AppText.string("Only \(left) left") }
         return text
     }
 

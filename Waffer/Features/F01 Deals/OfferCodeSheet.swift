@@ -48,7 +48,7 @@ struct OfferCodeSheet: View {
                     // 1 Offer title
                     VStack(spacing: 4) {
                         Text(offer.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
-                        Text(hasEnded ? offer.business.name : "\(offer.business.name). Show this code at pickup.")
+                        Text(hasEnded ? offer.business.name : AppText.string("\(offer.business.name). Show this code at pickup."))
                             .font(.subheadline).foregroundStyle(WafferTheme.muted)
                     }
 
@@ -137,8 +137,7 @@ struct ItemSheet: View {
                     if !isStacked { Spacer() }
                     Text(item.price.bd).font(.headline).foregroundStyle(WafferTheme.red)
                 }
-                Text(item.details + " Made at home by \(item.business.name)."
-                     + (offer != nil ? " Show your Waffer code at pickup or to the driver to use today's offer." : ""))
+                Text(details(hasOffer: offer != nil))
                     .font(.subheadline)
                     .foregroundStyle(WafferTheme.muted)
                 AdaptiveStack(spacing: 12) { _ in
@@ -178,6 +177,15 @@ struct ItemSheet: View {
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(480)])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
+    }
+
+    /// The seller's own words, then who makes it and how to use today's offer.
+    private func details(hasOffer: Bool) -> String {
+        var sentences = [item.details, AppText.string("Made at home by \(item.business.name).")]
+        if hasOffer {
+            sentences.append(AppText.string("Show your Waffer code at pickup or to the driver to use today's offer."))
+        }
+        return sentences.filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 

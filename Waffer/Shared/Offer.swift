@@ -181,6 +181,17 @@ struct Offer: Identifiable, Hashable {
     /// Price of one item with the offer: the seller's exact price when set, otherwise worked out from the percent.
     var offerPrice: Double { exactOfferPrice ?? originalPrice * Double(100 - discountPercent) / 100 }
 
+    /// The badge as customers see it: "20% OFF" and "FREE" have Arabic, a seller's own words stay as written.
+    var badgeText: String {
+        guard AppText.isArabic else { return badge }
+        return switch badge {
+        case "\(discountPercent)% OFF": "خصم \(discountPercent)%"
+        case "FREE": "مجانًا"
+        case "OFFER": "عرض"
+        default: badge
+        }
+    }
+
     func isExpired(at now: Date = .now) -> Bool { endsAt <= now }
 
     func hasStarted(at now: Date = .now) -> Bool { startsAt.map { $0 <= now } ?? true }
@@ -201,6 +212,7 @@ struct Offer: Identifiable, Hashable {
 
     /// "Ends in 5 hours", "Ends in 2 days", "Expired 15 Nov".
     func expiryText(at now: Date = .now) -> String {
+        if AppText.isArabic { return arabicExpiryText(at: now) }
         if isExpired(at: now) {
             return "Expired " + lastMoment.formatted(.dateTime.day().month(.abbreviated))
         }
@@ -215,14 +227,31 @@ struct Offer: Identifiable, Hashable {
         return "Ends in \(days) day\(days == 1 ? "" : "s")"
     }
 
+    /// `expiryText` in Arabic, with the same rounding: "ينتهي خلال 5 ساعات".
+    private func arabicExpiryText(at now: Date) -> String {
+        if isExpired(at: now) {
+            return "انتهى في " + lastMoment.formatted(.dateTime.day().month(.wide).locale(AppText.language.locale))
+        }
+        let seconds = endsAt.timeIntervalSince(now)
+        let hours = Int(seconds / 3600)
+        let left = if hours < 1 {
+            AppText.arabicCount(max(1, Int(seconds / 60)), one: "دقيقة", two: "دقيقتين", few: "دقائق", many: "دقيقة")
+        } else if hours < 24 {
+            AppText.arabicCount(hours, one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة")
+        } else {
+            AppText.arabicCount(Int((seconds / 86_400).rounded(.up)), one: "يوم", two: "يومين", few: "أيام", many: "يومًا")
+        }
+        return "ينتهي خلال " + left
+    }
+
     /// Precise countdown for the offer box: "Ends in 3h 11m", "Ends in 2d 4h".
     func countdownText(at now: Date = .now) -> String {
-        guard !isExpired(at: now) else { return "Offer ended" }
+        guard !isExpired(at: now) else { return AppText.string("Offer ended") }
         let total = Int(endsAt.timeIntervalSince(now))
         let days = total / 86_400, hours = (total % 86_400) / 3600, minutes = (total % 3600) / 60
-        if days > 0 { return "Ends in \(days)d \(hours)h" }
-        if hours > 0 { return "Ends in \(hours)h \(minutes)m" }
-        return "Ends in \(max(minutes, 1))m"
+        if days > 0 { return AppText.string("Ends in \(days)d \(hours)h") }
+        if hours > 0 { return AppText.string("Ends in \(hours)h \(minutes)m") }
+        return AppText.string("Ends in \(max(minutes, 1))m")
     }
 }
 

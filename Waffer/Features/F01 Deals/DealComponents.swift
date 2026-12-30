@@ -109,7 +109,7 @@ struct DealCard: View {
             ArtworkView(symbol: offer.symbol, photoID: offer.id, cornerRadius: 0, symbolScale: 0.28)
                 .frame(height: 150)
                 .overlay(alignment: .topLeading) {
-                    Text(offer.badge)
+                    Text(offer.badgeText)
                         .font(.caption.weight(.bold))
                         .foregroundStyle(WafferTheme.white)
                         .padding(.horizontal, 10)
