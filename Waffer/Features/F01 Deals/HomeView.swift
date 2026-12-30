@@ -196,7 +196,8 @@ struct HomeView: View {
                     .foregroundStyle(WafferTheme.red)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
+                // A plain HStack: in Arabic the lazy one jumped to its far end while Home scrolled.
+                HStack(alignment: .top, spacing: 12) {
                     // Cards get wider and names wrap at the largest text sizes, instead of "Math…".
                     let isLarge = typeSize.isAccessibilitySize
                     let cardWidth: CGFloat = isLarge ? 260 : 148
