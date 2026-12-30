@@ -69,6 +69,9 @@ struct WafferApp: App {
                         ExpiryReminderScheduler.reschedule(savedOffers: items)
                     }
                     ExpiryReminderScheduler.reschedule(savedOffers: savedOffersStore.items)
+                    // F04: in demo mode, each account keeps its own rewards (#138).
+                    accountStore.onUserChange = { rewardsStore.switchAccount(to: $0?.id) }
+                    rewardsStore.switchAccount(to: accountStore.currentUser?.id)   // once at launch
                 }
                 // F13: My posts and their reels follow the seller's offers and the admin's decisions.
                 .onChange(of: merchantOfferStore.offers, initial: true) {
@@ -86,6 +89,8 @@ struct WafferApp: App {
                 .task(id: accountStore.currentUser?.uid) { await savedOffersStore.follow() }
                 // BE-6: Play & Win campaigns. The seller's offers and posts are followed in MerchantRootView.
                 .task(id: accountStore.currentUser?.uid) { await campaignStore.follow() }
+                // BE-5: points follow Firestore from launch, so Profile is right after a handover.
+                .task { rewardsStore.startFollowingIfNeeded() }
         }
     }
 }

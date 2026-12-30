@@ -347,7 +347,7 @@ struct RewardsView: View {
             VStack(spacing: 0) {
                 let ways: [(symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey, points: Int)] = [
                     ("calendar", "Daily check-in", "Every day", RewardsStore.checkInPoints),
-                    ("bag", "Order with an offer", "From any Waffer home business", 50),
+                    ("bag", "Order with an offer", "For every BD 1 you spend", 10),
                     ("person.2", "Invite a friend", "When they redeem their first deal", 100),
                     ("flame", "7-day streak bonus", "Check in 7 days in a row", RewardsStore.streakBonus),
                 ]
