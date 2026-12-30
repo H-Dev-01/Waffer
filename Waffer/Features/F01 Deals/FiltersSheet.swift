@@ -55,7 +55,7 @@ struct FiltersSheet: View {
                         Button {
                             if selected { draft.categories.remove(category) } else { draft.categories.insert(category) }
                         } label: {
-                            Text(category.rawValue)
+                            Text(LocalizedStringKey(category.rawValue))
                                 .font(.subheadline.weight(selected ? .semibold : .regular))
                                 .foregroundStyle(selected ? WafferTheme.white : WafferTheme.ink)
                                 .padding(.horizontal, 14)
@@ -81,7 +81,7 @@ struct FiltersSheet: View {
                 // 6 Sort control
                 Text("Sort by").sectionLabel()
                 Picker("Sort by", selection: $draft.sort) {
-                    ForEach(DealSort.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(DealSort.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.segmented)
 
@@ -106,7 +106,7 @@ struct FiltersSheet: View {
         .presentationBackground(WafferTheme.cream)
     }
 
-    private func toggleRow(_ title: String, detail: String, isOn: Binding<Bool>) -> some View {
+    private func toggleRow(_ title: LocalizedStringKey, detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))

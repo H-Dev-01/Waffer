@@ -24,7 +24,7 @@ struct VoucherCodeSheet: View {
                 // 1 Voucher title
                 VStack(spacing: 4) {
                     Text(voucher.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
-                    Text("\(voucher.businessName ?? "Any home business"). Pick it in Review order; it comes off at pickup.")
+                    Text("\(voucher.businessName ?? AppText.string("Any home business")). Pick it in Review order; it comes off at pickup.")
                         .font(.subheadline).foregroundStyle(WafferTheme.muted)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -60,12 +60,15 @@ struct VoucherCodeSheet: View {
     }
 
     private var validityText: String {
-        guard let expiresAt = voucher.expiresAt else { return "In your wallet · worth \(voucher.amount.bd)" }
+        guard let expiresAt = voucher.expiresAt else { return AppText.string("In your wallet · worth \(voucher.amount.bd)") }
         // Whole calendar days, so a voucher redeemed just now shows 30, not 29.
         let calendar = Calendar.current
         let days = max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: .now),
                                                   to: calendar.startOfDay(for: expiresAt)).day ?? 0)
-        return "Valid for \(days) more day\(days == 1 ? "" : "s") · in your wallet · worth \(voucher.amount.bd)"
+        let daysText = AppText.isArabic
+            ? AppText.arabicCount(days, one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا")
+            : "\(days) more day\(days == 1 ? "" : "s")"
+        return AppText.string("Valid for \(daysText) · in your wallet · worth \(voucher.amount.bd)")
     }
 }
 
@@ -142,12 +145,12 @@ struct MembershipTiersSheet: View {
         let isCurrent = rewards.tier == tier
         let unlocked = tier == .silver || rewards.tier == .gold
         return VStack(alignment: .leading, spacing: 10) {
-            Pill(text: "\(tier.rawValue) tier",
+            Pill(text: AppText.string("\(AppText.translated(tier.rawValue)) tier"),
                  foreground: tier == .silver ? WafferTheme.red : WafferTheme.gold,
                  background: tier == .silver ? WafferTheme.redSoft : WafferTheme.goldSoft)
             ForEach(tier.benefits, id: \.self) { benefit in
                 Label {
-                    Text(benefit).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(benefit)).font(.caption).fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: unlocked ? "checkmark" : "lock")
                         .foregroundStyle(unlocked ? WafferTheme.green : WafferTheme.muted)

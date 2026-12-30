@@ -110,7 +110,7 @@ struct ReviewOrderView: View {
 
     private var itemCard: some View {
         rowLayout {
-            OfferThumbnail(symbol: offer.symbol, size: 64)
+            OfferThumbnail(symbol: offer.symbol, photoID: offer.id, size: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text(offer.itemName).font(.headline)
                 Text("\(offer.business.name) · \(offerShortLabel)")
@@ -161,13 +161,13 @@ struct ReviewOrderView: View {
 
     /// Under the item name: "10% off", or the badge the business page shows ("FREE").
     private var offerShortLabel: String {
-        isPercentOffer ? "\(offer.discountPercent)% off" : offer.badge
+        isPercentOffer ? AppText.string("\(offer.discountPercent)% off") : offer.badgeText
     }
 
     /// In the price summary: "10% off", or the offer itself ("Free karak with any breakfast
     /// tray"), so it matches the offer card the customer tapped on the business page.
     private var offerSummaryLabel: String {
-        isPercentOffer ? "\(offer.discountPercent)% off" : offer.title
+        isPercentOffer ? AppText.string("\(offer.discountPercent)% off") : offer.title
     }
 
     // MARK: 3–4 Pickup time slots
@@ -206,15 +206,16 @@ struct ReviewOrderView: View {
     private func dayTag(for slot: PickupSlot) -> String? {
         guard let first = slots.first?.time,
               !Calendar.current.isDate(slot.time, inSameDayAs: first) else { return nil }
-        return Calendar.current.isDateInTomorrow(slot.time) ? "Tomorrow" : slot.time.formatted(.dateTime.weekday(.abbreviated))
+        return Calendar.current.isDateInTomorrow(slot.time) ? AppText.string("Tomorrow")
+            : slot.time.formatted(.dateTime.weekday(.abbreviated).locale(AppText.locale))
     }
 
     /// "Today", or "Tomorrow" late in the evening when the next slots fall after midnight.
     private var slotDayLabel: String {
-        guard let first = slots.first?.time else { return "Today" }
-        if Calendar.current.isDateInToday(first) { return "Today" }
-        if Calendar.current.isDateInTomorrow(first) { return "Tomorrow" }
-        return first.formatted(.dateTime.weekday(.wide))
+        guard let first = slots.first?.time else { return AppText.string("Today") }
+        if Calendar.current.isDateInToday(first) { return AppText.string("Today") }
+        if Calendar.current.isDateInTomorrow(first) { return AppText.string("Tomorrow") }
+        return first.formatted(.dateTime.weekday(.wide).locale(AppText.locale))
     }
 
     // MARK: 5 Pickup location
@@ -274,8 +275,8 @@ struct ReviewOrderView: View {
     private var walletIsEmpty: Bool { store.usableVouchers().isEmpty }
 
     private var voucherTitle: String {
-        if let selectedVoucher { return "\(selectedVoucher.title) · from your wallet" }
-        return walletIsEmpty ? "No vouchers in your wallet" : "Add a voucher from your wallet"
+        if let selectedVoucher { return AppText.string("\(selectedVoucher.title) · from your wallet") }
+        return walletIsEmpty ? AppText.string("No vouchers in your wallet") : AppText.string("Add a voucher from your wallet")
     }
 
     // MARK: 7 Price summary
@@ -284,7 +285,7 @@ struct ReviewOrderView: View {
         VStack(spacing: 10) {
             DetailRow(label: "Subtotal", value: price.subtotal.bd)
             if price.offerDiscount > 0 {
-                DetailRow(label: "Today's offer (\(offerSummaryLabel))",
+                DetailRow(label: AppText.string("Today's offer (\(offerSummaryLabel))"),
                           value: "− " + price.offerDiscount.bd, valueColor: WafferTheme.green)
             }
             DetailRow(label: "Voucher",
@@ -318,8 +319,8 @@ struct ReviewOrderView: View {
     /// time, or the business has no pickup times right now.
     private var noSlotsMessage: String {
         store.slots(for: offer.business, noticeDays: offer.noticeDays).isEmpty
-            ? "No pickup times are available right now. Please try again later."
-            : "No pickup times are left before this offer ends."
+            ? AppText.string("No pickup times are available right now. Please try again later.")
+            : AppText.string("No pickup times are left before this offer ends.")
     }
 
     /// A voucher handed in by F04 ("Use in a pickup order") is replaced by the wallet's own
@@ -391,7 +392,7 @@ private struct SlotChip: View {
     private var title: String {
         var parts = [slot.label]
         if let dayTag { parts.append(dayTag) }
-        if isFull { parts.append("Full") }
+        if isFull { parts.append(AppText.string("Full")) }
         return parts.joined(separator: " · ")
     }
 
@@ -463,7 +464,7 @@ private struct VoucherPickerView: View {
                         selected = nil
                         dismiss()
                     } label: {
-                        row(title: "Don't use a voucher", isSelected: selected == nil)
+                        row(title: AppText.string("Don't use a voucher"), isSelected: selected == nil)
                     }
                     .listRowBackground(WafferTheme.card)
                 }
@@ -503,7 +504,7 @@ private struct VoucherPickerView: View {
     /// "Lugaimat · until 12 Dec", or nil for a voucher with no limits.
     private func details(_ voucher: Voucher) -> String? {
         let parts = [voucher.businessName,
-                     voucher.expiresAt.map { "until \($0.formatted(.dateTime.day().month(.abbreviated)))" }]
+                     voucher.expiresAt.map { AppText.string("until \($0.formatted(.dateTime.day().month(.abbreviated).locale(AppText.locale)))") }]
             .compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

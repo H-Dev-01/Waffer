@@ -22,8 +22,8 @@ enum AccountNotifications {
         Task {
             guard await isAllowed(center) else { return }
             let content = UNMutableNotificationContent()
-            content.title = "This week on Waffer"
-            content.body = "Fresh offers from home businesses near you. Take a look before the weekend."
+            content.title = AppText.string("This week on Waffer")
+            content.body = AppText.string("Fresh offers from home businesses near you. Take a look before the weekend.")
             content.sound = .default
             var date = DateComponents()
             date.weekday = 5          // Thursday
@@ -41,8 +41,8 @@ enum AccountNotifications {
         Task {
             guard await isAllowed(center) else { return }
             let content = UNMutableNotificationContent()
-            content.title = "You earned \(points) points"
-            content.body = "\(reason). Spend them on vouchers in Rewards."
+            content.title = AppText.string("You earned \(points) points")
+            content.body = AppText.string("\(reason). Spend them on vouchers in Rewards.")
             content.sound = .default
             let request = UNNotificationRequest(identifier: "waffer.points.\(UUID().uuidString)", content: content,
                                                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false))

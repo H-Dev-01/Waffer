@@ -124,7 +124,7 @@ struct CommentsSheet: View {
                 // so the name keeps the whole width (bug #86).
                 nameLine {
                     Text(comment.author).font(.caption.weight(.bold))
-                    Text(comment.date.formatted(.relative(presentation: .named)))
+                    Text(comment.date.formatted(.relative(presentation: .named).locale(AppText.locale)))
                         .font(.caption2).foregroundStyle(WafferTheme.muted)
                 }
                 Text(comment.text).font(.subheadline)
@@ -254,13 +254,13 @@ struct ShareReelSheet: View {
         .sensoryFeedback(.success, trigger: copied)
     }
 
-    private func option(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+    private func option(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) { optionLabel(symbol, title) }
             .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .center)
     }
 
     @ViewBuilder
-    private func optionLabel(_ symbol: String, _ title: String) -> some View {
+    private func optionLabel(_ symbol: String, _ title: LocalizedStringKey) -> some View {
         let icon = Image(systemName: symbol)
             .font(.title3)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)       // the round icon keeps its size
@@ -409,7 +409,7 @@ struct SavedReelsView: View {
                             // Tap plays the reel (S.5, element 2)
                             Button { router.push(.savedReel(reel.id)) } label: {
                                 ZStack(alignment: .bottomLeading) {
-                                    ReelThumbnail(reel: reel)
+                                    ReelThumbnail(reel: reel).allowsHitTesting(false)
                                     LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
                                         .clipShape(.rect(cornerRadius: 14))
                                     VStack(alignment: .leading, spacing: 2) {
@@ -420,12 +420,10 @@ struct SavedReelsView: View {
                                     .padding(10)
                                 }
                                 .aspectRatio(9 / 16, contentMode: .fit)
+                                .contentShape(.rect(cornerRadius: 14))   // a wide picture stays inside the tile
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint("Plays the reel")
-                            .contextMenu {
-                                Button("Remove from saved", systemImage: "bookmark.slash") { store.toggleSave(reel) }
-                            }
 
                             // Visible remove button, so it isn't only in the long-press menu
                             Button {
@@ -434,11 +432,21 @@ struct SavedReelsView: View {
                                 Image(systemName: "bookmark.fill")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.white)
-                                    .frame(width: 36, height: 36)
-                                    .background(.black.opacity(0.45), in: .circle)
+                                    // The circle grows with the icon, so it stays visible on a white picture.
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .frame(minWidth: 36, minHeight: 36)
+                                    .background(.black.opacity(0.55), in: .circle)
+                                    .padding(6)
+                                    .contentShape(.rect)
                             }
-                            .padding(6)
+                            .buttonStyle(.plain)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                             .accessibilityLabel("Remove \(reel.business.name) reel from saved")
+                        }
+                        // On the whole tile. While it was on the play button, a tap on the bookmark played the reel on an iPad.
+                        .contextMenu {
+                            Button("Remove from saved", systemImage: "bookmark.slash") { store.toggleSave(reel) }
                         }
                     }
                 }
@@ -450,7 +458,8 @@ struct SavedReelsView: View {
 }
 
 /// The reel's photo or video frame, or its artwork when it has no media.
-private struct ReelThumbnail: View {
+/// Used by Saved reels and by Profile.
+struct ReelThumbnail: View {
     let reel: Reel
 
     var body: some View {

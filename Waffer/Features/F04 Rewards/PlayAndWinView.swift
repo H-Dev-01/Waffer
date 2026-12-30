@@ -25,7 +25,7 @@ struct PlayAndWinView: View {
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
 
                 // 3 Plays left
-                Label("\(left) play\(left == 1 ? "" : "s") left today", systemImage: "flame")
+                Label("\(PlayAvailability.playsText(left)) left today", systemImage: "flame")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(WafferTheme.gold)
                     .padding(.horizontal, 12)
@@ -61,11 +61,12 @@ struct PlayAndWinView: View {
 
     private func availability(_ campaign: RewardCampaign) -> PlayAvailability {
         switch campaign.status() {
-        case .paused: return .locked("Paused by the business", detail: "Check back soon")
+        case .paused: return .locked(AppText.string("Paused by the business"), detail: AppText.string("Check back soon"))
         case .ended:
             return campaign.effectiveEndReason() == .capReached
-                ? .locked("All \(campaign.winnersCap) prizes have been claimed", detail: "Check back next week")
-                : .locked("This game has ended", detail: "Ended \((campaign.endedAt ?? campaign.validUntil).formatted(.dateTime.day().month(.abbreviated)))")
+                ? .locked(AppText.string("All \(campaign.winnersCap) prizes have been claimed"), detail: AppText.string("Check back next week"))
+                : .locked(AppText.string("This game has ended"),
+                          detail: AppText.string("Ended \((campaign.endedAt ?? campaign.validUntil).formatted(.dateTime.day().month(.abbreviated).locale(AppText.locale)))"))
         case .live:
             let left = rewards.playsLeft(in: campaign)
             return left > 0 ? .playable(playsLeft: left) : .noPlaysToday
@@ -77,6 +78,12 @@ enum PlayAvailability: Hashable {
     case playable(playsLeft: Int)
     case noPlaysToday
     case locked(String, detail: String)
+
+    /// "1 play", "3 plays".
+    static func playsText(_ count: Int) -> String {
+        AppText.isArabic ? AppText.arabicCount(count, one: "محاولة واحدة", two: "محاولتان", few: "محاولات", many: "محاولة")
+                         : "\(count) play\(count == 1 ? "" : "s")"
+    }
 
     var isLocked: Bool { if case .locked = self { true } else { false } }
 }
@@ -92,11 +99,11 @@ private struct CampaignPlayCard: View {
         let row = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                           : AnyLayout(HStackLayout(spacing: 12))
         return row {
-            ArtworkView(symbol: campaign.business?.symbol ?? "gift", cornerRadius: 12)
+            ArtworkView(symbol: campaign.business?.symbol ?? "gift", photoID: campaign.business?.id, cornerRadius: 12)
                 .frame(width: 64, height: 64)
                 .saturation(state.isLocked ? 0 : 1)
             VStack(alignment: .leading, spacing: 3) {
-                Text("\(campaign.gameType.cardName) at \(campaign.business?.name ?? "a home business")")
+                Text("\(AppText.translated(campaign.gameType.cardName)) at \(campaign.business?.name ?? AppText.string("a home business"))")
                     .font(.subheadline.weight(.bold))
                     .multilineTextAlignment(.leading)
                 switch state {
@@ -105,7 +112,7 @@ private struct CampaignPlayCard: View {
                     Text(detail).font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.muted)
                 default:
                     Text(prizeLine).font(.caption).foregroundStyle(WafferTheme.muted)
-                    Text("Ends \(campaign.validUntil.formatted(.dateTime.day().month(.abbreviated)))")
+                    Text("Ends \(campaign.validUntil.formatted(.dateTime.day().month(.abbreviated).locale(AppText.locale)))")
                         .font(.caption.weight(.semibold)).foregroundStyle(WafferTheme.gold)
                 }
             }
@@ -128,8 +135,8 @@ private struct CampaignPlayCard: View {
 
     private var prizeLine: String {
         campaign.topPrizePercent == 100
-            ? "Win a \(campaign.linkedOfferTitle.lowercased())"
-            : "Win up to \(campaign.topPrizePercent)% off · \(campaign.linkedOfferTitle.lowercased())"
+            ? AppText.string("Win a \(campaign.linkedOfferTitle.lowercased())")
+            : AppText.string("Win up to \(campaign.topPrizePercent)% off · \(campaign.linkedOfferTitle.lowercased())")
     }
 }
 

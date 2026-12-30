@@ -29,14 +29,21 @@ struct HomeView: View {
 
     private var reference: CLLocation { discovery.referenceLocation(user: location.location) }
 
+    /// The area at the top: the one distances are measured from.
+    private var shownArea: Area { discovery.shownArea(user: location.location) }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 greeting
                 searchBar
-                BannerCarousel(offers: discovery.featuredOffers()) { offer in
-                    router.push(.offerDetail(offer))
+                // Left out when no banner offer is live, or it leaves an empty space.
+                let featured = discovery.featuredOffers()
+                if !featured.isEmpty {
+                    BannerCarousel(offers: featured) { offer in
+                        router.push(.offerDetail(offer))
+                    }
                 }
                 ornament
                 favourites
@@ -85,14 +92,14 @@ struct HomeView: View {
                 Text("Your location").font(.caption).foregroundStyle(WafferTheme.muted)
                 HStack(spacing: 4) {
                     Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
-                    Text(LocalizedStringKey(discovery.selectedArea.name)).font(.headline)
+                    Text(LocalizedStringKey(shownArea.name)).font(.headline)
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .foregroundStyle(WafferTheme.ink)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Area, \(discovery.selectedArea.name)")
+        .accessibilityLabel("Area, \(Text(LocalizedStringKey(shownArea.name)))")
         .accessibilityHint("Choose another area")
     }
 
@@ -189,7 +196,8 @@ struct HomeView: View {
                     .foregroundStyle(WafferTheme.red)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
+                // A plain HStack: in Arabic the lazy one jumped to its far end while Home scrolled.
+                HStack(alignment: .top, spacing: 12) {
                     // Cards get wider and names wrap at the largest text sizes, instead of "Math…".
                     let isLarge = typeSize.isAccessibilitySize
                     let cardWidth: CGFloat = isLarge ? 260 : 148
@@ -372,7 +380,7 @@ struct BannerCarousel: View {
                     .padding(18)
                 VStack(alignment: .leading, spacing: 10) {
                     if let tag = offer.featuredTag {
-                        Text(tag)
+                        Text(AppText.translated(tag))
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(WafferTheme.white)
                             .padding(.horizontal, 8)
@@ -441,7 +449,7 @@ struct InboxSheet: View {
                     Section("Ending soon") {
                         ForEach(ending) { offer in
                             HStack(spacing: 12) {
-                                OfferThumbnail(symbol: offer.symbol, size: 40)
+                                OfferThumbnail(symbol: offer.symbol, photoID: offer.id, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(offer.title).font(.subheadline.weight(.semibold))
                                     Text("\(offer.business.name) · \(offer.expiryText())")

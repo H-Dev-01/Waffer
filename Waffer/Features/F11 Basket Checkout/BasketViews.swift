@@ -35,7 +35,7 @@ struct AddToBasketSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ArtworkView(symbol: item.symbol, cornerRadius: 16)
+                ArtworkView(symbol: item.symbol, photoID: item.id, cornerRadius: 16)
                     .frame(height: typeSize.isAccessibilitySize ? 120 : 200)
                 // The price goes under the name at the largest text sizes, and never breaks inside
                 // "BD 3.600" (Ali's note on #144).
@@ -76,13 +76,13 @@ struct AddToBasketSheet: View {
             // Nothing more to do here, so the sheet closes too (Ali's note on #144).
             Button("Keep current basket", role: .cancel) { dismiss() }
         } message: {
-            Text("Your basket has items from \(basket.business?.name ?? "another home business"). A basket can only hold items from one home business.")
+            Text("Your basket has items from \(basket.business?.name ?? AppText.string("another home business")). A basket can only hold items from one home business.")
         }
     }
 
     private var description: String {
-        var text = "Made at home by \(item.business.name). \(item.details)"
-        if hasOffer, let offer { text += " Today's \(offer.discountPercent)% off is already applied." }
+        var text = AppText.string("Made at home by \(item.business.name).") + " " + item.details
+        if hasOffer, let offer { text += " " + AppText.string("Today's \(offer.discountPercent)% off is already applied.") }
         return text
     }
 
@@ -136,7 +136,7 @@ struct BasketBar: View {
             .background(WafferTheme.red, in: .rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("View basket, \(basket.itemCount == 1 ? "1 item" : "\(basket.itemCount) items"), \(basket.total.bd)")
+        .accessibilityLabel("View basket, \(BasketStore.itemCountText(basket.itemCount)), \(basket.total.bd)")
     }
 }
 
@@ -174,12 +174,12 @@ struct BasketView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // Business ("View menu" goes under the name at the largest text sizes)
                 AdaptiveStack(spacing: 12) { isStacked in
-                    ArtworkView(symbol: business.symbol, cornerRadius: 22, symbolScale: 0.45)
+                    ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 22, symbolScale: 0.45)
                         .frame(width: 44, height: 44)
                         .clipShape(.circle)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(business.name).font(.subheadline.weight(.semibold))
-                        Text("Home business · \(business.area.name)").font(.caption).foregroundStyle(WafferTheme.muted)
+                        Text("Home business · \(AppText.translated(business.area.name))").font(.caption).foregroundStyle(WafferTheme.muted)
                     }
                     if !isStacked { Spacer() }
                     Button("View menu") { router.push(.business(business)) }
@@ -188,7 +188,7 @@ struct BasketView: View {
                 }
                 .wafferCard(padding: 12)
 
-                Text("Your order · \(basket.itemCount) \(basket.itemCount == 1 ? "item" : "items")").sectionLabel()
+                Text("Your order · \(BasketStore.itemCountText(basket.itemCount))").sectionLabel()
 
                 VStack(spacing: 0) {
                     ForEach(basket.lines) { line in
@@ -286,11 +286,11 @@ private struct BasketLineRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         layout {
-            ArtworkView(symbol: item.symbol, cornerRadius: 10)
+            ArtworkView(symbol: item.symbol, photoID: item.id, cornerRadius: 10)
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.subheadline.weight(.semibold))
-                Text(basket.liveOffer(for: line) != nil || line.quantity == 1 ? shortDetails(item) : "\(item.price.bd) each")
+                Text(basket.liveOffer(for: line) != nil || line.quantity == 1 ? shortDetails(item) : AppText.string("\(item.price.bd) each"))
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
@@ -356,7 +356,7 @@ struct BasketTotals: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            DetailRow(label: "Subtotal (\(itemCount) \(itemCount == 1 ? "item" : "items"))", value: subtotal.bd)
+            DetailRow(label: AppText.string("Subtotal (\(BasketStore.itemCountText(itemCount)))"), value: subtotal.bd)
             if offerDiscount > 0 {
                 DetailRow(label: offerLabel, value: "− " + offerDiscount.bd,
                           valueColor: WafferTheme.green)

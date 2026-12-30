@@ -35,15 +35,12 @@ struct OfferCodeSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let offer: Offer
 
-    @State private var isRedeemed = false
-
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let code = RedemptionCode.code(for: offer, at: context.date)
             let remaining = RedemptionCode.secondsUntilRefresh(at: context.date)
             // No code once the offer ends, even if the sheet was already open (#96).
-            // A code the seller has already scanned keeps showing as redeemed.
-            let hasEnded = !isRedeemed && offer.isExpired(at: context.date)
+            let hasEnded = offer.isExpired(at: context.date)
 
             // Scrolls when the text is too big for the sheet, so nothing is cut off (#91).
             ScrollView {
@@ -51,7 +48,7 @@ struct OfferCodeSheet: View {
                     // 1 Offer title
                     VStack(spacing: 4) {
                         Text(offer.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
-                        Text(hasEnded ? offer.business.name : "\(offer.business.name). Show this code at pickup.")
+                        Text(hasEnded ? offer.business.name : AppText.string("\(offer.business.name). Show this code at pickup."))
                             .font(.subheadline).foregroundStyle(WafferTheme.muted)
                     }
 
@@ -74,14 +71,6 @@ struct OfferCodeSheet: View {
                             .padding(8)
                             .background(WafferTheme.card, in: .rect(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(WafferTheme.border))
-                            .opacity(isRedeemed ? 0.3 : 1)
-                            .overlay {
-                                if isRedeemed {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.system(size: 56))
-                                        .foregroundStyle(WafferTheme.green)
-                                }
-                            }
 
                         // 3 Text code and timer
                         Text(code)
@@ -93,38 +82,24 @@ struct OfferCodeSheet: View {
                             .contentTransition(.numericText())
                             .animation(.default, value: code)
                             .accessibilityLabel("Code \(code.map(String.init).joined(separator: " "))")
-                        Text("Code refreshes in \(remaining / 60):\(String(format: "%02d", remaining % 60))")
+                        // The time is one piece, or Arabic shows its two halves the wrong way round.
+                        let time = "\(remaining / 60):\(String(format: "%02d", remaining % 60))"
+                        Text("Code refreshes in \(time)")
                             .font(.caption).foregroundStyle(WafferTheme.muted)
                             .monospacedDigit()
 
-                        // 4 Waiting status
-                        HStack(spacing: 8) {
-                            if isRedeemed {
-                                Image(systemName: "checkmark.seal.fill").foregroundStyle(WafferTheme.green)
-                                Text("Redeemed").foregroundStyle(WafferTheme.green)
-                            } else {
-                                ProgressView().controlSize(.small).tint(WafferTheme.red)
-                                Text("Waiting for the seller to scan…").foregroundStyle(WafferTheme.muted)
-                            }
-                        }
-                        .font(.subheadline.weight(.semibold))
+                        // 4 What happens next. The seller side has no scanner, so the sheet doesn't
+                        // say it is waiting for a scan (the same decision as for vouchers, #106).
+                        Label("The seller checks this code before you pay", systemImage: "checkmark.shield")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(WafferTheme.muted)
+                            .multilineTextAlignment(.center)
                     }
 
                     // 5 Done
                     Button("Done") { dismiss() }
                         .buttonStyle(.wafferPrimary)
                         .padding(.top, 4)
-
-                    #if DEBUG
-                    // Until the merchant app scans codes, the tester can play the seller.
-                    if !isRedeemed, !hasEnded {
-                        Button("Demo: simulate seller scan") {
-                            withAnimation { isRedeemed = true }
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(WafferTheme.red)
-                    }
-                    #endif
                 }
                 .padding(20)
                 .padding(.top, 8)
@@ -134,7 +109,6 @@ struct OfferCodeSheet: View {
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(580)])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
-        .sensoryFeedback(.success, trigger: isRedeemed)
     }
 }
 
@@ -165,8 +139,7 @@ struct ItemSheet: View {
                     if !isStacked { Spacer() }
                     Text(item.price.bd).font(.headline).foregroundStyle(WafferTheme.red)
                 }
-                Text(item.details + " Made at home by \(item.business.name)."
-                     + (offer != nil ? " Show your Waffer code at pickup or to the driver to use today's offer." : ""))
+                Text(details(hasOffer: offer != nil))
                     .font(.subheadline)
                     .foregroundStyle(WafferTheme.muted)
                 AdaptiveStack(spacing: 12) { _ in
@@ -206,6 +179,15 @@ struct ItemSheet: View {
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(480)])
         .presentationDragIndicator(.visible)
         .presentationBackground(WafferTheme.cream)
+    }
+
+    /// The seller's own words, then who makes it and how to use today's offer.
+    private func details(hasOffer: Bool) -> String {
+        var sentences = [item.details, AppText.string("Made at home by \(item.business.name).")]
+        if hasOffer {
+            sentences.append(AppText.string("Show your Waffer code at pickup or to the driver to use today's offer."))
+        }
+        return sentences.filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 

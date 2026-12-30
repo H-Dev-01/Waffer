@@ -212,8 +212,8 @@ final class DiscoveryStore {
         let itemResults = items
             .filter { matches([$0.name, $0.details, $0.business.name]) }
             .filter { item in
-                let offer = live.filter { $0.business.id == item.business.id }.min { $0.endsAt < $1.endsAt }
-                return passesFilters(item.business, offer: filters.endingToday ? offer : nil)
+                // The item's own offer, not whichever offer of the business ends first.
+                passesFilters(item.business, offer: filters.endingToday ? self.offer(for: item, now: now) : nil)
             }
             .sorted { distance(to: $0.business, from: reference) < distance(to: $1.business, from: reference) }
 
@@ -281,6 +281,16 @@ final class DiscoveryStore {
         return CLLocation(latitude: selectedArea.latitude, longitude: selectedArea.longitude)
     }
 
+    /// The area named at the top of Home. While distances come from the customer's own location
+    /// it is the area nearest to them, so it can't still name an area they chose before.
+    func shownArea(user: CLLocation?) -> Area {
+        guard let user, usesLocation(of: user) else { return selectedArea }
+        func distance(_ area: Area) -> CLLocationDistance {
+            user.distance(from: CLLocation(latitude: area.latitude, longitude: area.longitude))
+        }
+        return Area.all.min { distance($0) < distance($1) } ?? selectedArea
+    }
+
     static func isInBahrain(_ location: CLLocation) -> Bool {
         (25.5...26.4).contains(location.coordinate.latitude)
             && (50.3...50.9).contains(location.coordinate.longitude)
@@ -291,8 +301,9 @@ final class DiscoveryStore {
     }
 
     static func distanceText(_ meters: CLLocationDistance) -> String {
-        if meters < 1000 { return "\(Int((meters / 10).rounded()) * 10) m" }
-        return (meters / 1000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en"))) + " km"
+        let isArabic = AppText.isArabic
+        if meters < 1000 { return "\(Int((meters / 10).rounded()) * 10) \(isArabic ? "م" : "m")" }
+        return (meters / 1000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en"))) + (isArabic ? " كم" : " km")
     }
 
     // MARK: Personalised Home feed (BE-2)

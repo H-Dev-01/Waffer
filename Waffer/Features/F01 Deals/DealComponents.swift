@@ -135,7 +135,7 @@ struct DealCard: View {
             ArtworkView(symbol: offer.symbol, photoID: offer.id, cornerRadius: 0, symbolScale: 0.28)
                 .frame(height: 150)
                 .overlay(alignment: .topLeading) {
-                    Text(offer.badge)
+                    Text(offer.badgeText)
                         .font(.caption.weight(.bold))
                         .foregroundStyle(WafferTheme.white)
                         .padding(.horizontal, 10)
@@ -170,7 +170,10 @@ struct DealCard: View {
                     } else {
                         HStack(spacing: 6) {
                             Label(LocalizedStringKey(offer.business.area.name), systemImage: "mappin.and.ellipse")
-                            if let distance { Text("· \(distance)") }
+                            if let distance {
+                                Text(verbatim: "·")   // on its own, so it stays between the two in Arabic
+                                Text(distance)
+                            }
                         }
                     }
                     if !isStacked { Spacer() }
