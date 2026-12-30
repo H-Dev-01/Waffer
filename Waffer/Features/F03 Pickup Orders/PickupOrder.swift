@@ -164,7 +164,7 @@ nonisolated enum VoucherIssue: Hashable {
         case .otherBusiness(let name): "Only for orders from \(name)."
         // Same format as `Double.bd` ("BD 5.000"), written out because `bd` is main-actor.
         case .belowMinimum(let amount):
-            "For orders of BD \(amount.formatted(.number.precision(.fractionLength(3)))) or more."
+            "For orders of BD \(amount.formatted(.number.precision(.fractionLength(3)).locale(Locale(identifier: "en")))) or more."
         }
     }
 }

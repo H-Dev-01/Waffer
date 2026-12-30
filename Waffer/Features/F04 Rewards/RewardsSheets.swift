@@ -120,7 +120,7 @@ struct MembershipTiersSheet: View {
                     tierCard(.gold)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("\(rewards.lifetimePoints.formatted()) of \(MembershipTier.goldThreshold.formatted()) points earned for Gold")
+                    Text("\(rewards.lifetimePoints.formatted(.number.locale(Locale(identifier: "en")))) of \(MembershipTier.goldThreshold.formatted(.number.locale(Locale(identifier: "en")))) points earned for Gold")
                         .font(.caption).foregroundStyle(WafferTheme.muted)
                     CapProgressBar(progress: rewards.progressToGold)
                 }

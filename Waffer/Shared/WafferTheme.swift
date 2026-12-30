@@ -80,8 +80,13 @@ enum WafferTheme {
 }
 
 extension Double {
-    /// Bahraini dinar uses three decimal places, e.g. "BD 4.800".
-    var bd: String { "BD " + formatted(.number.precision(.fractionLength(3))) }
+    /// Bahraini dinar uses three decimal places: "BD 4.800", or "4.800 د.ب" in Arabic.
+    /// Western digits in both, and the app's language rather than the iPad's (RTL-1).
+    var bd: String {
+        let amount = formatted(.number.precision(.fractionLength(3)).locale(Locale(identifier: "en")))
+        let isArabic = UserDefaults.standard.string(forKey: AppLanguage.storageKey) == AppLanguage.arabic.rawValue
+        return isArabic ? "\(amount) د.ب" : "BD \(amount)"
+    }
 }
 
 // MARK: - Typography
