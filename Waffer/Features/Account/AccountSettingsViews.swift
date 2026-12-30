@@ -23,7 +23,7 @@ struct AccountManagementView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         DetailRow(label: "Signed in with", value: user.provider.title)
                         DetailRow(label: "Mobile", value: user.formattedMobile)
-                        DetailRow(label: "Member since", value: user.createdAt.formatted(.dateTime.month(.wide).year()))
+                        DetailRow(label: "Member since", value: user.createdAt.formatted(.dateTime.month(.wide).year().locale(AppText.locale)))
                     }
                     .font(.subheadline)
                     .wafferCard()
@@ -42,7 +42,7 @@ struct AccountManagementView: View {
                 .overlay(RoundedRectangle(cornerRadius: WafferTheme.cornerRadius).stroke(WafferTheme.border))
 
                 if !account.canChangePassword, let provider = account.currentUser?.provider {
-                    InfoNote(text: "You sign in with \(provider.title), so there's no Waffer password to change.")
+                    InfoNote(text: AppText.string("You sign in with \(provider.title), so there's no Waffer password to change."))
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -352,8 +352,8 @@ struct PrivacyView: View {
         Toggle(isOn: isOn) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(setting.title).font(.subheadline.weight(.semibold))
-                    Text(setting.detail).font(.caption).foregroundStyle(WafferTheme.muted)
+                    Text(LocalizedStringKey(setting.title)).font(.subheadline.weight(.semibold))
+                    Text(LocalizedStringKey(setting.detail)).font(.caption).foregroundStyle(WafferTheme.muted)
                 }
             } icon: {
                 Image(systemName: setting.symbol).foregroundStyle(WafferTheme.red)

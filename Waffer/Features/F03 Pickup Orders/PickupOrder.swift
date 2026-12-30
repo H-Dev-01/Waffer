@@ -69,12 +69,12 @@ enum OrderStatus: String, CaseIterable, Hashable {
 
     var explanation: String {
         switch self {
-        case .placed: "Waiting for the seller to accept your order."
-        case .accepted: "The seller is preparing your order."
-        case .ready: "Your order is ready. Show your pickup code at the door."
-        case .collected: "Collected. Enjoy!"
-        case .rejected: "The seller couldn't take this order."
-        case .cancelled: "You cancelled this order."
+        case .placed: AppText.string("Waiting for the seller to accept your order.")
+        case .accepted: AppText.string("The seller is preparing your order.")
+        case .ready: AppText.string("Your order is ready. Show your pickup code at the door.")
+        case .collected: AppText.string("Collected. Enjoy!")
+        case .rejected: AppText.string("The seller couldn't take this order.")
+        case .cancelled: AppText.string("You cancelled this order.")
         }
     }
 }
@@ -84,7 +84,7 @@ struct PickupSlot: Identifiable, Hashable {
     let time: Date
     var isFull: Bool
 
-    var label: String { time.formatted(date: .omitted, time: .shortened) }
+    var label: String { AppText.time(time) }
 
     /// A slot is the same slot whether or not it has filled up since it was picked,
     /// so equality and hashing use the time only (review fix).
@@ -142,7 +142,7 @@ struct Voucher: Identifiable, Hashable {
     func issue(for offer: Offer, orderAmount: Double, now: Date = .now) -> VoucherIssue? {
         if isExpired(at: now) { return .expired }
         if let businessID, businessID != offer.business.id {
-            return .otherBusiness(businessName ?? "another business")
+            return .otherBusiness(businessName ?? AppText.string("another business"))
         }
         // Compared in whole fils, so BD 5.000 made of several prices still counts as 5.000.
         if Self.fils(orderAmount) < Self.fils(minimumOrder) { return .belowMinimum(minimumOrder) }
@@ -160,11 +160,11 @@ nonisolated enum VoucherIssue: Hashable {
 
     var message: String {
         switch self {
-        case .expired: "This voucher has expired."
-        case .otherBusiness(let name): "Only for orders from \(name)."
+        case .expired: AppText.string("This voucher has expired.")
+        case .otherBusiness(let name): AppText.string("Only for orders from \(name).")
         // Same format as `Double.bd` ("BD 5.000"), written out because `bd` is main-actor.
         case .belowMinimum(let amount):
-            "For orders of BD \(amount.formatted(.number.precision(.fractionLength(3)).locale(Locale(identifier: "en")))) or more."
+            AppText.string("For orders of BD \(amount.formatted(.number.precision(.fractionLength(3)).locale(Locale(identifier: "en")))) or more.")
         }
     }
 }
@@ -308,14 +308,13 @@ struct PickupOrder: Identifiable, Hashable {
         if isPaid { return "Paid with BenefitPay" }
         return isDelivery ? "Pay on delivery" : "Pay at pickup"
     }
-    var pickupTimeText: String { pickupTime.formatted(date: .abbreviated, time: .shortened) }
 
     /// The status line on Order Status. A delivery gets delivery wording instead of pickup wording.
     var statusExplanation: String {
         guard isDelivery else { return status.explanation }
         switch status {
-        case .ready: return "On its way. Give your delivery code to the driver."
-        case .collected: return "Delivered. Enjoy!"
+        case .ready: return AppText.string("On its way. Give your delivery code to the driver.")
+        case .collected: return AppText.string("Delivered. Enjoy!")
         default: return status.explanation
         }
     }
@@ -326,8 +325,8 @@ struct PickupOrder: Identifiable, Hashable {
     /// What happens to the money when the order is cancelled or rejected. An order paid
     /// with BenefitPay is refunded; a cash order was never charged.
     var refundNote: String {
-        isPaid ? "Your BenefitPay payment of \(price.total.bd) will be refunded."
-               : "Nothing was charged."
+        isPaid ? AppText.string("Your BenefitPay payment of \(price.total.bd) will be refunded.")
+               : AppText.string("Nothing was charged.")
     }
 
     /// Cancelling is only possible before the seller accepts (screen 3.5, element 6).

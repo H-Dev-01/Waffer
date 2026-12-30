@@ -35,8 +35,8 @@ struct NearbyMapView: View {
 
     /// What VoiceOver reads for a pin: the business, its offer and whether it takes orders.
     private func pinLabel(_ business: Business) -> String {
-        "\(business.name), \(discovery.currentOffer(for: business)?.title ?? "no offer right now"), "
-            + (isAccepting(business) ? "accepting orders now" : "not taking orders now")
+        "\(business.name), \(discovery.currentOffer(for: business)?.title ?? AppText.string("No offer right now")), "
+            + (isAccepting(business) ? AppText.string("Accepting orders now") : AppText.string("Not taking orders now"))
     }
 
     private func isAccepting(_ business: Business) -> Bool {
@@ -67,7 +67,7 @@ struct NearbyMapView: View {
                 Annotation(pinLabel(business), coordinate: business.coordinate, anchor: .bottom) {
                     Button { select(business) } label: {
                         BusinessPin(business: business,
-                                    badge: discovery.currentOffer(for: business)?.badge,
+                                    badge: discovery.currentOffer(for: business)?.badgeText,
                                     isFocused: business.id == focusedID,
                                     isAccepting: isAccepting(business))
                     }
@@ -166,7 +166,9 @@ struct NearbyMapView: View {
         Button { showingAreaPicker = true } label: {
             HStack(spacing: 6) {
                 Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
-                Text("Home businesses near \(showsUserLocation && !discovery.usesChosenArea ? "you" : discovery.selectedArea.name)")
+                Text(showsUserLocation && !discovery.usesChosenArea
+                     ? LocalizedStringKey("Home businesses near you")
+                     : "Home businesses near \(Text(LocalizedStringKey(discovery.selectedArea.name)))")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(WafferTheme.ink)
                     .lineLimit(2)
@@ -183,7 +185,7 @@ struct NearbyMapView: View {
         .accessibilityHint("Choose another area")
     }
 
-    private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    private func roundButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
@@ -238,7 +240,8 @@ struct NearbyMapView: View {
         .overlay {
             if businesses.isEmpty {
                 // The list covers all of Bahrain, so the message doesn't mention the area.
-                Text(category.map { "No \($0.rawValue.lowercased()) businesses yet" } ?? "No businesses yet")
+                Text(category.map { AppText.string("No \(AppText.translated($0.rawValue).lowercased()) businesses yet") }
+                     ?? AppText.string("No businesses yet"))
                     .font(.subheadline.weight(.semibold))
                     .padding()
                     .background(WafferTheme.card, in: .capsule)
@@ -345,7 +348,7 @@ private struct BusinessPin: View {
                 ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 13, symbolScale: 0.5)
                     .frame(width: 26, height: 26)
                     .clipShape(.circle)
-                Text(badge ?? business.category.rawValue)
+                Text(badge ?? AppText.translated(business.category.rawValue))
                     .font(.caption.weight(.bold))
                     .foregroundStyle(isFocused ? WafferTheme.white : WafferTheme.ink)
                     .fixedSize()
@@ -418,12 +421,12 @@ private struct BusinessMapCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(business.name).font(.headline).foregroundStyle(WafferTheme.ink)
                     .lineLimit(2)
-                Text(offer?.title ?? "No offer right now")
+                Text(offer?.title ?? AppText.string("No offer right now"))
                     .font(.subheadline)
                     .foregroundStyle(offer == nil ? WafferTheme.muted : WafferTheme.red)
                     .lineLimit(3)
                 // One Text, so at large sizes the line wraps with the star kept next to the rating.
-                Text("\(Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)) \(business.ratingText) · \(business.area.name) · \(distance) · \(travelTime)")
+                Text("\(Text(Image(systemName: "star.fill")).foregroundStyle(WafferTheme.star)) \(business.ratingText) · \(AppText.translated(business.area.name)) · \(distance) · \(travelTime)")
                     .font(.caption)
                     .foregroundStyle(WafferTheme.muted)
             }

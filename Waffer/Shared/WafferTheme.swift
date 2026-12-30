@@ -375,19 +375,28 @@ extension ButtonStyle where Self == WafferButtonStyle {
 /// Rounded thumbnail standing in for the offer photo until real images are added.
 struct OfferThumbnail: View {
     let symbol: String
+    /// The offer or business whose photo is shown; nil shows the symbol only.
+    var photoID: UUID? = nil
     var size: CGFloat = 56
     var dimmed = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: WafferTheme.smallRadius)
-            .fill(dimmed ? WafferTheme.beige : WafferTheme.goldSoft)
-            .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.4))
-                    .foregroundStyle(dimmed ? WafferTheme.muted : WafferTheme.gold)
-            }
-            .accessibilityHidden(true)
+        if let photoID {
+            ArtworkView(symbol: symbol, photoID: photoID, cornerRadius: WafferTheme.smallRadius, symbolScale: 0.4)
+                .frame(width: size, height: size)
+                .saturation(dimmed ? 0 : 1)
+                .opacity(dimmed ? 0.6 : 1)
+        } else {
+            RoundedRectangle(cornerRadius: WafferTheme.smallRadius)
+                .fill(dimmed ? WafferTheme.beige : WafferTheme.goldSoft)
+                .frame(width: size, height: size)
+                .overlay {
+                    Image(systemName: symbol)
+                        .font(.system(size: size * 0.4))
+                        .foregroundStyle(dimmed ? WafferTheme.muted : WafferTheme.gold)
+                }
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -398,7 +407,7 @@ struct Pill: View {
     let background: Color
 
     var body: some View {
-        Text(text)
+        Text(AppText.translated(text))
             .wafferFont(.captionStrong)
             .foregroundStyle(foreground)
             .padding(.horizontal, 10)
@@ -415,7 +424,7 @@ struct ChoicePill: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(AppText.translated(title))
                 .wafferFont(.body)
                 .foregroundStyle(isOn ? WafferTheme.white : WafferTheme.ink)
                 .padding(.horizontal, 14)
@@ -441,11 +450,11 @@ struct DetailRow: View {
         let isStacked = typeSize.isAccessibilitySize
         let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
         layout {
-            Text(label)
+            Text(AppText.translated(label))
                 .fontWeight(bold ? .bold : .regular)
                 .foregroundStyle(bold ? WafferTheme.ink : WafferTheme.muted)
             if !isStacked { Spacer() }
-            Text(value)
+            Text(AppText.translated(value))
                 .fontWeight(bold ? .bold : .semibold)
                 .foregroundStyle(valueColor)
         }
@@ -471,16 +480,16 @@ struct WafferEmptyState: View {
                 .frame(width: 72, height: 72)
                 .background(WafferTheme.redSoft, in: .circle)
                 .accessibilityHidden(true)
-            Text(title)
+            Text(AppText.translated(title))
                 .wafferHeadlineFont(24)
                 .foregroundStyle(WafferTheme.ink)
                 .multilineTextAlignment(.center)
-            Text(message)
+            Text(AppText.translated(message))
                 .font(.subheadline)
                 .foregroundStyle(WafferTheme.muted)
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
+                Button(AppText.translated(actionTitle), action: action)
                     .buttonStyle(.wafferPrimary)
                     .padding(.top, 4)
             }

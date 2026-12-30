@@ -25,7 +25,7 @@ struct MyOrdersView: View {
             VStack(spacing: 20) {
                 // 2 Active / Past switch
                 Picker("Orders", selection: $tab) {
-                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.segmented)
 
@@ -79,16 +79,18 @@ private struct OrderRow: View {
 
     private var subtitle: String {
         switch order.status {
-        case .collected: "#\(order.number) · Collected"
-        case .rejected: "#\(order.number) · \(order.rejectionReason ?? "Rejected")"
-        case .cancelled: "#\(order.number) · Cancelled"
+        case .collected: "#\(order.number) · \(AppText.translated("Collected"))"
+        case .rejected: "#\(order.number) · \(AppText.translated(order.rejectionReason ?? "Rejected"))"
+        case .cancelled: "#\(order.number) · \(AppText.translated("Cancelled"))"
         default: "#\(order.number) · \(order.friendlyPickupTime)"
         }
     }
 
     var body: some View {
         HStack(spacing: 12) {
-            OfferThumbnail(symbol: order.offer.symbol, size: 46, dimmed: !order.status.isActive)
+            // A basket order can hold several items, so it shows the business's photo.
+            OfferThumbnail(symbol: order.offer.symbol, photoID: order.lines.isEmpty ? order.offer.id : order.business.id,
+                           size: 46, dimmed: !order.status.isActive)
             VStack(alignment: .leading, spacing: 2) {
                 Text(order.business.name)
                     .font(.subheadline.weight(.semibold))

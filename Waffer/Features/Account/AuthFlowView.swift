@@ -256,6 +256,9 @@ struct SignInView: View {
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
+        // Return on the keyboard signs in, so the keyboard can't be in the way of the button.
+        .submitLabel(.go)
+        .onSubmit { if !email.isEmpty, !password.isEmpty, !isWorking { signIn() } }
         .wafferScreen("")
         .announces(error)
         .onChange(of: email) { error = nil }
@@ -430,7 +433,7 @@ struct VerifyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 AuthHeader(title: "Verify your number",
-                           subtitle: "Enter the 6-digit code we sent to \(AccountValidation.formatMobile(account.pendingSignUp?.mobile ?? "")).",
+                           subtitle: AppText.string("Enter the 6-digit code we sent to \(AccountValidation.formatMobile(account.pendingSignUp?.mobile ?? ""))."),
                            icon: "message")
 
                 // Six code boxes over one hidden text field (supports SMS autofill).
@@ -497,7 +500,7 @@ struct VerifyView: View {
 
                 #if DEBUG
                 if let code = account.verificationCode {
-                    InfoNote(text: "Demo: the code is also sent as a notification. Code: \(code)")
+                    InfoNote(text: AppText.string("Demo: the code is also sent as a notification. Code: \(code)"))
                 }
                 #endif
             }
@@ -598,7 +601,7 @@ struct CheckEmailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 AuthHeader(title: "Check your email",
-                           subtitle: "If \(email) has a Waffer account, we've sent it a link to set a new password. Open the link, choose a new password, then come back and sign in.",
+                           subtitle: AppText.string("If \(email) has a Waffer account, we've sent it a link to set a new password. Open the link, choose a new password, then come back and sign in."),
                            icon: "envelope")
                 if let error { ErrorText(error) }
                 if resent {
@@ -634,7 +637,7 @@ struct CheckEmailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 AuthHeader(title: "Check your email",
-                           subtitle: "We sent a 6-digit code to \(email). Enter it to set a new password. It expires in 10 minutes.",
+                           subtitle: AppText.string("We sent a 6-digit code to \(email). Enter it to set a new password. It expires in 10 minutes."),
                            icon: "envelope")
                 AuthField(label: "Reset code", placeholder: "6-digit code", text: $code, error: error,
                           keyboard: .numberPad, contentType: .oneTimeCode)
@@ -665,7 +668,7 @@ struct CheckEmailView: View {
                 }
                 #if DEBUG
                 if let code = account.verificationCode {
-                    InfoNote(text: "Demo: the code is also sent as a notification. Code: \(code)")
+                    InfoNote(text: AppText.string("Demo: the code is also sent as a notification. Code: \(code)"))
                 }
                 #endif
             }
@@ -720,7 +723,7 @@ struct ResetPasswordView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                AuthHeader(title: "Set a new password", subtitle: "For \(email).", icon: "key")
+                AuthHeader(title: "Set a new password", subtitle: AppText.string("For \(email)."), icon: "key")
                 VStack(alignment: .leading, spacing: 8) {
                     AuthField(label: "New password", placeholder: "Create a password", text: $password, isSecure: true,
                               error: submitted && !AccountValidation.isValidPassword(password) ? "Use at least 8 characters, including a number." : nil,
@@ -772,7 +775,7 @@ struct FinishSignUpView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 AuthHeader(title: "Finish setting up",
-                           subtitle: "Your \(pending.provider.title) account is connected. Add your mobile number so home businesses can confirm your pickups.")
+                           subtitle: AppText.string("Your \(pending.provider.title) account is connected. Add your mobile number so home businesses can confirm your pickups."))
                 HStack(spacing: 12) {
                     Image(systemName: pending.provider == .apple ? "apple.logo" : "g.circle.fill")
                         .font(.title2)

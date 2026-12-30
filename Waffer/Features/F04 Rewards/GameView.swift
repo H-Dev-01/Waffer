@@ -80,8 +80,8 @@ struct GameView: View {
                     Button("OK") { resetScratch() }
                 } message: {
                     let remaining = rewards.playsLeft(in: campaign)
-                    Text(remaining > 0 ? "You have \(remaining) play\(remaining == 1 ? "" : "s") left today. Good luck!"
-                                       : "That was your last play today. Come back tomorrow.")
+                    Text(remaining > 0 ? AppText.string("You have \(PlayAvailability.playsText(remaining)) left today. Good luck!")
+                                       : AppText.string("That was your last play today. Come back tomorrow."))
                 }
                 // 4.8 Spin Result
                 .fullScreenCover(item: $wonVoucher) { voucher in
@@ -103,7 +103,7 @@ struct GameView: View {
 
     private func rulesBox(_ campaign: RewardCampaign) -> some View {
         Label {
-            Text("One \(campaign.gameType == .spinWheel ? "spin" : "card") uses one play. Prizes are set by \(campaign.business?.name ?? "the business") and are valid \(Self.validityText(campaign)) on pickup orders there.")
+            Text("One \(campaign.gameType == .spinWheel ? AppText.string("spin") : AppText.string("card")) uses one play. Prizes are set by \(campaign.business?.name ?? AppText.string("the business")) and are valid \(Self.validityText(campaign)) on pickup orders there.")
                 .font(.subheadline)
         } icon: {
             Image(systemName: "exclamationmark.circle").foregroundStyle(WafferTheme.muted)
@@ -118,14 +118,14 @@ struct GameView: View {
         let sevenDays = Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now
         return campaign.endOfValidity < sevenDays
             // validUntil is the last day the seller picked; endOfValidity is midnight after it.
-            ? "until \(campaign.validUntil.formatted(.dateTime.day().month(.abbreviated)))"
-            : "for 7 days"
+            ? AppText.string("until \(campaign.validUntil.formatted(.dateTime.day().month(.abbreviated).locale(AppText.locale)))")
+            : AppText.string("for 7 days")
     }
 
     private func buttonTitle(_ campaign: RewardCampaign) -> String {
-        if campaign.gameType == .spinWheel { return isPlaying ? "Spinning…" : "Spin" }
-        if scratchOutcome != nil && !scratchRevealed { return "Scratch the card" }
-        return "Get a card"
+        if campaign.gameType == .spinWheel { return isPlaying ? AppText.string("Spinning…") : AppText.string("Spin") }
+        if scratchOutcome != nil && !scratchRevealed { return AppText.string("Scratch the card") }
+        return AppText.string("Get a card")
     }
 
     // MARK: Playing
@@ -392,9 +392,9 @@ struct WinResultView: View {
                     Text(voucher.businessName ?? "").font(.caption).foregroundStyle(WafferTheme.gold)
                     Divider()
                     DetailRow(label: "Valid until",
-                              value: voucher.expiresAt?.formatted(.dateTime.day().month(.abbreviated).year()) ?? "–")
+                              value: voucher.expiresAt?.formatted(.dateTime.day().month(.abbreviated).year().locale(AppText.locale)) ?? "–")
                     DetailRow(label: "Use on", value: voucher.minimumOrder > 0
-                              ? "Pickup orders of \(voucher.minimumOrder.bd) or more · one use"
+                              ? AppText.string("Pickup orders of \(voucher.minimumOrder.bd) or more · one use")
                               : "Pickup orders · one use")
                     DetailRow(label: "Worth", value: voucher.amount.bd)
                     DetailRow(label: "Code", value: voucher.code)
@@ -425,7 +425,9 @@ struct WinResultView: View {
     }
 
     private var headline: String {
-        voucher.title.lowercased().hasPrefix("free") ? "You won a free treat!" : "You won \(voucher.title.components(separatedBy: " at ").first ?? "a prize")!"
+        voucher.title.lowercased().hasPrefix("free")
+            ? AppText.string("You won a free treat!")
+            : AppText.string("You won \(voucher.title.components(separatedBy: " at ").first ?? AppText.string("a prize"))!")
     }
 
     /// The campaign's offer, if customers can still order it for pickup.

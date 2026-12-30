@@ -123,8 +123,8 @@ enum ExpiryReminderScheduler {
                 guard fireDate > now else { continue }
 
                 let content = UNMutableNotificationContent()
-                content.title = "Ends tomorrow: \(saved.offer.title)"
-                content.body = "Your saved offer from \(saved.offer.business.name) ends in 24 hours."
+                content.title = AppText.string("Ends tomorrow: \(saved.offer.title)")
+                content.body = AppText.string("Your saved offer from \(saved.offer.business.name) ends in 24 hours.")
                 content.sound = .default
 
                 let components = Calendar.current.dateComponents(
@@ -141,8 +141,8 @@ enum ExpiryReminderScheduler {
     /// "Weekly digest": every Sunday at 9 AM (Figma: "Top offers every Sunday morning").
     private static func addWeeklyDigest(to center: UNUserNotificationCenter) async {
         let content = UNMutableNotificationContent()
-        content.title = "This week on Waffer"
-        content.body = "Top offers from home businesses near you, and saved offers that end soon."
+        content.title = AppText.string("This week on Waffer")
+        content.body = AppText.string("Top offers from home businesses near you, and saved offers that end soon.")
         content.sound = .default
 
         var sundayMorning = DateComponents()

@@ -45,13 +45,13 @@ struct ErrorText: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "exclamationmark.circle")
                 .accessibilityHidden(true)
-            Text(message)
+            Text(AppText.translated(message))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(.caption)
         .foregroundStyle(WafferTheme.red)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Error: \(message)")
+        .accessibilityLabel("Error: \(AppText.translated(message))")
     }
 }
 

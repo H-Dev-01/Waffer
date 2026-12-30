@@ -75,8 +75,14 @@ final class BasketStore {
     /// Label for the discount row: one offer by its percent, more than one together.
     var offerLabel: String {
         let offers = appliedOffers
-        if offers.count == 1, let offer = offers.first { return "Today's offer (\(offer.discountPercent)% off)" }
-        return "Today's offers (\(offers.count))"
+        if offers.count == 1, let offer = offers.first { return AppText.string("Today's offer (\(offer.discountPercent)% off)") }
+        return AppText.string("Today's offers (\(offers.count))")
+    }
+
+    /// "1 item", "3 items".
+    static func itemCountText(_ count: Int) -> String {
+        AppText.isArabic ? AppText.arabicCount(count, one: "صنف واحد", two: "صنفان", few: "أصناف", many: "صنفًا")
+                         : count == 1 ? "1 item" : "\(count) items"
     }
 
     var orderLines: [OrderLine] {
@@ -117,8 +123,8 @@ final class BasketStore {
     var stockProblem: String? {
         for line in lines {
             guard let left = line.offer?.quantityLeft, line.quantity > left else { continue }
-            return left == 0 ? "\(line.item.name) has sold out. Remove it to continue."
-                             : "Only \(left) \(line.item.name) left. Lower the quantity to continue."
+            return left == 0 ? AppText.string("\(line.item.name) has sold out. Remove it to continue.")
+                             : AppText.string("Only \(left) \(line.item.name) left. Lower the quantity to continue.")
         }
         return nil
     }

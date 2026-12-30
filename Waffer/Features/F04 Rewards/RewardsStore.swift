@@ -45,6 +45,19 @@ struct RewardsActivity: Identifiable, Hashable {
     let title: String
     let points: Int            // + earned, − spent
     let date: Date
+
+    /// The title is saved in English; its first word is shown in the app's language. The rest is
+    /// a voucher, a code or an order and its business, and stays as written.
+    var displayTitle: String {
+        if let voucher = rest(after: "Redeemed ") { return AppText.string("Redeemed \(voucher)") }
+        if let code = rest(after: "Promo code ") { return AppText.string("Promo code \(code)") }
+        if let order = rest(after: "Pickup ") { return AppText.string("Pickup \(order)") }
+        return AppText.translated(title)
+    }
+
+    private func rest(after prefix: String) -> String? {
+        title.hasPrefix(prefix) ? String(title.dropFirst(prefix.count)) : nil
+    }
 }
 
 /// What a spin or scratch card landed on.
@@ -54,8 +67,8 @@ enum GameOutcome: Hashable {
 
     var label: String {
         switch self {
-        case .prize(let percent): percent == 100 ? "Free item" : "\(percent)% off"
-        case .tryAgain: "Try again"
+        case .prize(let percent): percent == 100 ? AppText.string("Free item") : AppText.string("\(percent)% off")
+        case .tryAgain: AppText.string("Try again")
         }
     }
 }

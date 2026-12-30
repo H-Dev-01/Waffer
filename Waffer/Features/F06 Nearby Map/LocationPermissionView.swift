@@ -109,7 +109,7 @@ struct LocationPermissionView: View {
         .padding(16)
     }
 
-    private func usage(_ symbol: String, _ text: String) -> some View {
+    private func usage(_ symbol: String, _ text: LocalizedStringKey) -> some View {
         Label {
             Text(text).font(.subheadline).foregroundStyle(WafferTheme.ink)
         } icon: {

@@ -33,13 +33,13 @@ struct OrderStatusView: View {
                     }
                     .padding(16)
                 }
-                .wafferScreen("Order #\(order.number)", trailing: demoMenu(order))
+                .wafferScreen(AppText.string("Order #\(order.number)"), trailing: demoMenu(order))
                 .confirmationDialog("Cancel this order?", isPresented: $confirmingCancel, titleVisibility: .visible) {
                     Button("Cancel order", role: .destructive) { store.cancel(orderID: order.id) }
                     Button("Keep order", role: .cancel) {}
                 } message: {
                     Text(order.isPaid ? order.refundNote
-                                      : "Nothing has been charged. Any voucher you used goes back to your wallet.")
+                                      : AppText.string("Nothing has been charged. Any voucher you used goes back to your wallet."))
                 }
             } else {
                 ContentUnavailableView("Order not found", systemImage: "bag")
@@ -147,14 +147,14 @@ struct OrderStatusView: View {
     }
 
     private func bannerMessage(_ order: PickupOrder) -> String {
-        let reason = order.rejectionReason.map { "Reason: \($0) " } ?? ""
+        let reason = order.rejectionReason.map { AppText.string("Reason: \(AppText.translated($0))") + " " } ?? ""
         let charge: String
         if order.isPaid {
             charge = order.refundNote
         } else if order.voucher != nil {
-            charge = "Your voucher is back in your wallet and nothing was charged."
+            charge = AppText.string("Your voucher is back in your wallet and nothing was charged.")
         } else {
-            charge = "Nothing was charged."
+            charge = AppText.string("Nothing was charged.")
         }
         return reason + charge
     }
@@ -167,7 +167,7 @@ struct OrderStatusView: View {
         }
     }
 
-    private func note(_ text: String) -> some View {
+    private func note(_ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.circle")
             Text(text)
