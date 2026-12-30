@@ -216,7 +216,7 @@ struct BusinessPageView: View {
         if offers.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("No offer right now").font(.headline)
-                Text("Tap the heart to follow \(business.name) and hear about the next one.")
+                Text("Tap the heart to keep \(business.name) in your favourites.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
             .wafferCard()

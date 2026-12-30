@@ -29,14 +29,21 @@ struct HomeView: View {
 
     private var reference: CLLocation { discovery.referenceLocation(user: location.location) }
 
+    /// The area at the top: the one distances are measured from.
+    private var shownArea: Area { discovery.shownArea(user: location.location) }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 greeting
                 searchBar
-                BannerCarousel(offers: discovery.featuredOffers()) { offer in
-                    router.push(.offerDetail(offer))
+                // Left out when no banner offer is live, or it leaves an empty space.
+                let featured = discovery.featuredOffers()
+                if !featured.isEmpty {
+                    BannerCarousel(offers: featured) { offer in
+                        router.push(.offerDetail(offer))
+                    }
                 }
                 ornament
                 favourites
@@ -85,14 +92,14 @@ struct HomeView: View {
                 Text("Your location").font(.caption).foregroundStyle(WafferTheme.muted)
                 HStack(spacing: 4) {
                     Image(systemName: "mappin.circle").foregroundStyle(WafferTheme.red)
-                    Text(LocalizedStringKey(discovery.selectedArea.name)).font(.headline)
+                    Text(LocalizedStringKey(shownArea.name)).font(.headline)
                     Image(systemName: "chevron.down").font(.caption.weight(.bold))
                 }
                 .foregroundStyle(WafferTheme.ink)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Area, \(discovery.selectedArea.name)")
+        .accessibilityLabel("Area, \(Text(LocalizedStringKey(shownArea.name)))")
         .accessibilityHint("Choose another area")
     }
 
