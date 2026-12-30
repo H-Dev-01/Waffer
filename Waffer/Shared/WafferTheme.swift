@@ -240,6 +240,7 @@ extension View {
             .foregroundStyle(WafferTheme.muted)
             .textCase(.uppercase)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)   // VoiceOver can jump between sections (REL-2)
     }
 
     /// Screen background, the prototype's centred title and a round back button.
@@ -422,24 +423,30 @@ struct ChoicePill: View {
     }
 }
 
-/// Label / value row used in price summaries and order details.
+/// Label / value row used in price summaries and order details. At the largest text sizes the
+/// value goes under the label, so neither breaks inside a word; VoiceOver reads both together (REL-2).
 struct DetailRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let label: String
     let value: String
     var valueColor: Color = WafferTheme.ink
     var bold = false
 
     var body: some View {
-        HStack {
+        let isStacked = typeSize.isAccessibilitySize
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+        layout {
             Text(label)
                 .fontWeight(bold ? .bold : .regular)
                 .foregroundStyle(bold ? WafferTheme.ink : WafferTheme.muted)
-            Spacer()
+            if !isStacked { Spacer() }
             Text(value)
                 .fontWeight(bold ? .bold : .semibold)
                 .foregroundStyle(valueColor)
         }
         .font(bold ? .body : .subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

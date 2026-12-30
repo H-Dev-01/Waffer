@@ -14,7 +14,8 @@ import AVKit
 enum ListingQueue {
     /// Oldest first, so no seller waits longer than others.
     static func all(merchantOffers: MerchantOfferStore, moderation: ModerationStore) -> [PendingListing] {
-        let own = merchantOffers.offers(with: .pending).map {
+        // Live, the seller's offers are in Firestore like everyone else's (BE-6).
+        let own = Backend.isLive ? [] : merchantOffers.offers(with: .pending).map {
             PendingListing(offer: $0, business: merchantOffers.business, isFromMerchantStore: true)
         }
         // An offer that is on this phone and in Firestore is listed once.
@@ -144,6 +145,15 @@ struct ListingReviewView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         mediaPreview(listing.offer, photoURL: listing.photoURL)   // 2
+                        if listing.replacesOfferID != nil {
+                            Label("A change to an offer that is already live. Customers see the old version until you approve it.",
+                                  systemImage: "arrow.triangle.2.circlepath")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(WafferTheme.goldDark)
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(WafferTheme.goldSoft, in: .rect(cornerRadius: 12))
+                        }
                         offerDetails(listing.offer)                 // 3
                         sellerInfo(listing.business)                // 4
 

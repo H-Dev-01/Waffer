@@ -14,7 +14,8 @@
 //  and followed live: staff follow all of them, an applicant only their own (the rules in
 //  BE-7 allow nothing else, because applications hold emails and mobiles). The applicant
 //  gets a Firebase account (users/{uid}, role seller) and signs in with it on Business
-//  sign in. In demo mode applications stay on this device.
+//  sign in. Approving an application also creates the seller's own business in
+//  businesses/{id}. In demo mode applications stay on this device.
 //
 
 import Foundation
@@ -282,6 +283,39 @@ final class BusinessAccountStore {
         }
     }
 
+    /// Saves an approval together with the seller's own business in businesses/{id}: both are
+    /// saved or neither is. `ownerUID` is what lets the seller, and nobody else, manage it.
+    private func uploadApproval(_ id: UUID) {
+        guard isLive, let application = application(id: id) else { return }
+        guard let ownerUID = application.ownerUID else {
+            Backend.log.notice("Approved an application without an account: no business was created.")
+            upload(id)
+            return
+        }
+        let business = BusinessRecord(application.newBusiness(), ownerUID: ownerUID)
+        Backend.save("approved business") { batch in
+            try batch.setData(from: ApplicationRecord(application), forDocument: Self.applicationDocument(id))
+            try batch.setData(from: business, forDocument: Self.businessDocument(id))
+        }
+    }
+
+    /// Undo right after approving: back to pending, without the business it created.
+    private func uploadUndoneApproval(_ id: UUID) {
+        guard isLive, let application = application(id: id) else { return }
+        Backend.save("undone approval") { batch in
+            try batch.setData(from: ApplicationRecord(application), forDocument: Self.applicationDocument(id))
+            batch.deleteDocument(Self.businessDocument(id))
+        }
+    }
+
+    private static func applicationDocument(_ id: UUID) -> DocumentReference {
+        Backend.collection(FirestorePath.applications).document(id.uuidString)
+    }
+
+    private static func businessDocument(_ id: UUID) -> DocumentReference {
+        Backend.collection(FirestorePath.businesses).document(id.uuidString)
+    }
+
     /// Firebase errors in the applicant's words.
     private static func businessError(_ error: Error, fallback: BusinessError) -> BusinessError {
         if let known = error as? BusinessError { return known }
@@ -333,26 +367,32 @@ final class BusinessAccountStore {
 
     // MARK: Business sign in
 
-    /// Returns true for the demo seller (opens the seller app). For an applicant,
-    /// signs in to the application's status screen.
+    /// Returns true when the seller app should open: an approved applicant, the owner of a
+    /// business in Firebase, or the demo seller. For any other applicant, signs in to the
+    /// application's status screen and returns false.
     @discardableResult
     func signIn(email: String, password: String) async throws -> Bool {
         let normalised = email.trimmingCharacters(in: .whitespaces).lowercased()
-        #if DEBUG
-        // Demo seller shortcut (debug builds only): opens the seller app.
-        if normalised == Self.demoEmail,
-           AccountStore.hash(password, salt: Self.demoSalt) == Self.demoPasswordHash {
+        let isDemoSeller = Self.isDemoSeller(email: normalised, password: password)
+        if isDemoSeller, !isLive {
             setSellerSession(true)
             return true
         }
-        #endif
         if isLive {
-            // The applicant's Firebase account, then their application.
+            // The seller's Firebase account, then their application or business. The demo seller
+            // signs in to Firebase too: the rules (BE-7) only let the owner of Umm Ali's Kitchen
+            // manage it.
+            await AccountBackend.finishSigningOut()
             let uid: String
             do {
                 uid = try await Auth.auth().signIn(withEmail: normalised, password: password).user.uid
             } catch {
-                throw Self.businessError(error, fallback: .wrongCredentials)
+                let problem = Self.businessError(error, fallback: .wrongCredentials)
+                guard isDemoSeller, problem == .wrongCredentials else { throw problem }
+                // The demo seller's Firebase account isn't there yet: the seller app opens as before.
+                Backend.log.notice("The demo seller has no Firebase account, so the seller app isn't signed in.")
+                setSellerSession(true)
+                return true
             }
             // The list on this phone only has what this phone could read, so ask for the
             // applicant's own application now that they're signed in.
@@ -369,6 +409,14 @@ final class BusinessAccountStore {
             save()
             sessionVersion += 1
             guard let application = applications.first(where: { $0.ownerUID == uid }) else {
+                // An owner set in the Firebase console, like the demo seller, has no application.
+                var opensSellerApp = isDemoSeller
+                if !opensSellerApp { opensSellerApp = await Self.ownsBusiness(uid: uid) }
+                if opensSellerApp {
+                    await AccountBackend.addSellerProfileIfMissing()
+                    setSellerSession(true)
+                    return true
+                }
                 await AccountBackend.signOut()
                 sessionVersion += 1
                 throw own == nil ? BusinessError.network : BusinessError.noApplication
@@ -387,14 +435,33 @@ final class BusinessAccountStore {
         return false
     }
 
+    /// The demo seller, in debug builds only.
+    private static func isDemoSeller(email: String, password: String) -> Bool {
+        #if DEBUG
+        return email == demoEmail && AccountStore.hash(password, salt: demoSalt) == demoPasswordHash
+        #else
+        return false
+        #endif
+    }
+
+    /// Whether a business in Firestore belongs to this Firebase user.
+    private static func ownsBusiness(uid: String) async -> Bool {
+        let owned = try? await Backend.collection(FirestorePath.businesses)
+            .whereField("ownerUID", isEqualTo: uid).limit(to: 1).getDocuments(source: .server)
+        return owned?.documents.isEmpty == false
+    }
+
     func signOutApplicant() {
         setActive(nil)
         draft = BusinessDraft()
-        if isLive {
-            Task {
-                await AccountBackend.signOut()
-                sessionVersion += 1
-            }
+        endFirebaseSession()
+    }
+
+    private func endFirebaseSession() {
+        guard isLive else { return }
+        Task {
+            await AccountBackend.signOut()
+            sessionVersion += 1
         }
     }
 
@@ -443,6 +510,7 @@ final class BusinessAccountStore {
     private func createSellerAccount(now: Date) async throws -> String {
         let email = draft.email.trimmingCharacters(in: .whitespaces).lowercased()
         let name = draft.ownerName.trimmingCharacters(in: .whitespaces)
+        await AccountBackend.finishSigningOut()
         do {
             let user = try await Auth.auth().createUser(withEmail: email, password: draft.password).user
             let change = user.createProfileChangeRequest()
@@ -526,21 +594,27 @@ final class BusinessAccountStore {
         setActive(nil)
     }
 
-    /// The app is back on the customer side, so the seller session has ended.
+    /// The app is back on the customer side, so the seller session has ended. The shop's
+    /// account is signed out of Firebase too (Ali's review on #139).
     func endSellerSession() {
-        if hasSellerSession { setSellerSession(false) }
+        guard hasSellerSession else { return }
+        setSellerSession(false)
+        endFirebaseSession()
     }
 
     // MARK: Admin decisions
 
+    /// Approves the application. With Firebase this also creates the seller's own business.
     func approve(id: UUID, now: Date = .now) {
-        guard let index = applications.firstIndex(where: { $0.id == id }) else { return }
+        // Already approved (by another staff member): the seller may have changed their business.
+        guard let index = applications.firstIndex(where: { $0.id == id }),
+              applications[index].status != .approved else { return }
         applications[index].status = .approved
         applications[index].decidedAt = now
         applications[index].declineReason = nil
         applications[index].declineNote = nil
         save()
-        upload(id)
+        uploadApproval(id)
     }
 
     func decline(id: UUID, reason: DeclineReason, note: String?, now: Date = .now) {
@@ -557,12 +631,13 @@ final class BusinessAccountStore {
     /// Undo from the toast: back to the New tab.
     func undoDecision(id: UUID) {
         guard let index = applications.firstIndex(where: { $0.id == id }) else { return }
+        let wasApproved = applications[index].status == .approved
         applications[index].status = .pending
         applications[index].decidedAt = nil
         applications[index].declineReason = nil
         applications[index].declineNote = nil
         save()
-        upload(id)
+        if wasApproved { uploadUndoneApproval(id) } else { upload(id) }
     }
 
     // MARK: Private

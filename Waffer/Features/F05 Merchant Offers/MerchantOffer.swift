@@ -32,8 +32,11 @@ struct OfferMedia: Hashable {
     var kind: Kind
     /// JPEG data of the photo, or a frame from the video used as its thumbnail.
     var previewImageData: Data?
+    /// The video: a file on this phone, or its link on Cloudinary once it was sent (BE-6).
     var videoURL: URL?
     var duration: TimeInterval?
+    /// The photo, or a video's first frame, on Cloudinary (BE-6).
+    var photoURL: URL?
 
     var durationText: String? {
         guard let duration else { return nil }
@@ -43,7 +46,7 @@ struct OfferMedia: Hashable {
 }
 
 struct MerchantOffer: Identifiable, Hashable {
-    let id: UUID
+    private(set) var id: UUID
     var title: String = ""
     var category: BusinessCategory = .homeFood
     var originalPrice: Double?
@@ -61,7 +64,29 @@ struct MerchantOffer: Identifiable, Hashable {
     var views = 0
     var orders = 0
 
+    /// True while a change to this offer waits for review or was rejected, and customers still
+    /// see the approved version (BE-6). Never set in demo mode.
+    var hasLiveVersion = false
+
     init(id: UUID = UUID()) { self.id = id }
+
+    func withID(_ id: UUID) -> MerchantOffer {
+        var copy = self
+        copy.id = id
+        return copy
+    }
+
+    /// True when everything the seller can edit is the same. The status and the time it was sent
+    /// don't count, because Firestore and the admin change those.
+    func hasSameContent(as other: MerchantOffer) -> Bool {
+        let calendar = Calendar.current
+        let hasSameMedia = media == other.media || (media?.links != nil && media?.links == other.media?.links)
+        return title == other.title && category == other.category
+            && originalPrice == other.originalPrice && offerPrice == other.offerPrice
+            && calendar.isDate(startDate, inSameDayAs: other.startDate)
+            && calendar.isDate(endDate, inSameDayAs: other.endDate)
+            && terms == other.terms && pickupAvailable == other.pickupAvailable && hasSameMedia
+    }
 
     func status(at now: Date = .now) -> MerchantOfferStatus {
         if (storedStatus == .live || storedStatus == .pending), endOfEndDate <= now { return .expired }
@@ -151,14 +176,19 @@ struct MerchantOffer: Identifiable, Hashable {
         return validationErrors()[.prices]
     }
 
-    /// The customer-facing offer published once an admin approves it.
-    func customerOffer(business: Business) -> Offer {
-        Offer(id: id, title: title, itemName: title, business: business,
+    /// The customer-facing offer published once an admin approves it. `current` is the version
+    /// customers have now, if any: what the form doesn't ask for (the item's name, "Fresh today",
+    /// "Only 6 left", order a day ahead) is kept from it, so an approved change doesn't drop it.
+    func customerOffer(business: Business, replacing current: Offer? = nil) -> Offer {
+        // An offer made in the app uses its title as the item's name, so that one follows a new title.
+        let itemName = current.map { $0.itemName == $0.title ? title : $0.itemName } ?? title
+        return Offer(id: current?.id ?? id, title: title, itemName: itemName, business: business,
               originalPrice: originalPrice ?? 0, discountPercent: discountPercent ?? 0,
               startsAt: Calendar.current.startOfDay(for: startDate), endsAt: endOfEndDate, symbol: category.symbol, pickupAvailable: pickupAvailable,
               badge: badge, terms: terms,
+              quantityLeft: current?.quantityLeft, featuredTag: current?.featuredTag,
               // The exact price the seller set: the rounded percent alone turned 7.000 → 5.000
               // into BD 4.970 for customers (Abbas's review on #60, Offer.exactOfferPrice by Ali).
-              exactOfferPrice: offerPrice)
+              exactOfferPrice: offerPrice, noticeDays: current?.noticeDays ?? 0)
     }
 }

@@ -134,8 +134,8 @@ struct CampaignSummaryView: View {
                 }
 
                 #if DEBUG
-                if status == .live {
-                    // Until F04 (customer Play & Win) is merged, simulate customer activity.
+                if status == .live, !store.isLive {
+                    // Demo mode only: live numbers come from customers who play.
                     Menu("Demo: simulate customer plays") {
                         Button("10 plays, 3 winners") { simulate(campaign.id, plays: 10, wins: 3) }
                         Button("Play until the cap is reached") {

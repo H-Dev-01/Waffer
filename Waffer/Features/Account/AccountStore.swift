@@ -83,7 +83,7 @@ enum AccountValidation {
     }
 
     static func digits(_ text: String) -> String {
-        var digits = text.filter(\.isNumber)
+        var digits = text.compactMap(\.wholeNumberValue).map(String.init).joined()   // ٣٣١٢ → 3312
         if digits.hasPrefix("973") && digits.count > 8 { digits.removeFirst(3) }
         return String(digits.prefix(8))
     }
@@ -232,6 +232,7 @@ final class AccountStore {
         let normalised = emailOrMobile.trimmingCharacters(in: .whitespaces).lowercased()
         if isLive {
             guard AccountValidation.isValidEmail(normalised) else { throw AccountError.useEmail }
+            await signUpCleanUp?.value
             let account = try await AccountBackend.signIn(email: normalised, password: password)
             cache(account)
             setCurrent(account)
@@ -247,16 +248,22 @@ final class AccountStore {
         setCurrent(account)
     }
 
+    /// True while a log out waits for Firebase, so Profile can show it.
+    private(set) var isSigningOut = false
+
     func signOut() {
         guard isLive else {
             setCurrent(nil)
             return
         }
+        guard !isSigningOut else { return }
+        isSigningOut = true
         // Firebase first, so the orders and saved offers that follow the account restart
         // as the anonymous user, not the one who just left.
         Task {
             await AccountBackend.signOut()
             setCurrent(nil)
+            isSigningOut = false
         }
     }
 
@@ -270,6 +277,7 @@ final class AccountStore {
             // The Firebase account is made now, so a used email shows here; the profile is saved
             // once the code is checked. Going back and changing the details replaces it.
             guard let password = signUp.password else { throw AccountError.wrongCredentials }
+            await signUpCleanUp?.value
             await AccountBackend.cancelUnfinishedAccount()
             try await AccountBackend.createAuthAccount(email: email, password: password,
                                                        fullName: signUp.fullName.trimmingCharacters(in: .whitespaces))
@@ -330,11 +338,16 @@ final class AccountStore {
         setCurrent(account)
     }
 
+    /// The customer went back from the code step: the unfinished account is removed, so its
+    /// email can be used again straight away.
     func cancelSignUp() {
         pendingSignUp = nil
         verificationCode = nil
-        if isLive { Task { await AccountBackend.cancelUnfinishedAccount() } }
+        if isLive { signUpCleanUp = Task { await AccountBackend.cancelUnfinishedAccount() } }
     }
+
+    /// Removing an unfinished account takes a moment; the next sign-up or sign-in waits for it.
+    @ObservationIgnored private var signUpCleanUp: Task<Void, Never>?
 
     /// Shared by Verify and Forgot password: expiry first, then the attempt limit, then the code.
     private func checkCode(_ code: String, now: Date) throws {

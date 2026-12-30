@@ -54,7 +54,7 @@ struct PostInsightsView: View {
                 postCard(post, status: status)                  // 1
                 statsGrid(post, status: status)                 // 2
                 linkedOffer(post)                               // 3
-                if post.kind == .reel { commentsRow(post) }     // 4
+                if post.kind == .reel || (post.isLive && post.reelID != nil) { commentsRow(post) }     // 4
                 actions(post, status: status)                   // 5–6
             }
             .padding(16)
@@ -62,6 +62,8 @@ struct PostInsightsView: View {
         .wafferScreen("\(post.kind.name) insights")
         .animation(.default, value: post)
         .disabled(deletedPost != nil)
+        // Live: the comments load while the insights are open (BE-6).
+        .task(id: post.reelID) { if post.isLive, let reelID = post.reelID { await reels.followComments(of: reelID) } }
         .sheet(item: $sheet, onDismiss: finishDelete) { sheet in
             switch sheet {
             case .delete:
@@ -181,7 +183,9 @@ struct PostInsightsView: View {
 
     /// A reel from an offer is in For you only when customers have a reel for it.
     private func isShownInForYou(_ post: MerchantPost) -> Bool {
-        post.kind == .reel && (!post.isFromOffer || store.reel(for: post, in: reels) != nil)
+        // Live, every approved photo and video is in For you (BE-6).
+        if post.isLive { return post.reelID != nil }
+        return post.kind == .reel && (!post.isFromOffer || store.reel(for: post, in: reels) != nil)
     }
 
     // MARK: 2 Numbers
@@ -193,17 +197,22 @@ struct PostInsightsView: View {
                             count: typeSize.isAccessibilitySize ? 1 : 2)
         return LazyVGrid(columns: columns, spacing: 8) {
             let trend = post.viewsTrendPercent ?? 0
-            stat("eye", "Views", post.views,
-                 note: post.views == 0 ? "No views yet" : trend == 0 ? "No change this week" : "\(trend > 0 ? "+" : "−")\(abs(trend))% this week",
-                 isGood: trend > 0)
+            if !post.isLive {
+                stat("eye", "Views", post.views,
+                     note: post.views == 0 ? "No views yet" : trend == 0 ? "No change this week" : "\(trend > 0 ? "+" : "−")\(abs(trend))% this week",
+                     isGood: trend > 0)
+            }
             stat("heart", "Likes", likes,
                  note: post.views > 0 ? "\(min(100, Int((Double(likes) / Double(post.views) * 100).rounded())))% of viewers"
                                       : likes > 0 ? "From customers in Reels" : "No likes yet")
             stat("bookmark", "Saves", saves,
-                 note: post.newSavesThisWeek > 0 ? "+\(post.newSavesThisWeek) this week" : "None this week",
+                 note: post.isLive ? (saves > 0 ? "From customers in Reels" : "No saves yet")
+                     : post.newSavesThisWeek > 0 ? "+\(post.newSavesThisWeek) this week" : "None this week",
                  isGood: post.newSavesThisWeek > 0)
-            stat("square.and.arrow.up", "Shares", post.shares,
-                 note: post.topShareChannel.map { "Mostly \($0)" } ?? "No shares yet")
+            if !post.isLive {
+                stat("square.and.arrow.up", "Shares", post.shares,
+                     note: post.topShareChannel.map { "Mostly \($0)" } ?? "No shares yet")
+            }
         }
     }
 
@@ -244,6 +253,7 @@ struct PostInsightsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(offer.title).wafferFont(.bodyStrong).foregroundStyle(WafferTheme.ink)
                         Text(isExpired ? "This offer has ended"
+                             : post.isLive ? offer.dateRangeText
                              : "\(post.offerOpens.formatted()) \(post.offerOpens == 1 ? "person" : "people") opened the offer from this \(name)")
                             .wafferFont(.caption).foregroundStyle(WafferTheme.muted)
                     }
@@ -270,7 +280,7 @@ struct PostInsightsView: View {
     // MARK: 4 Comments
 
     private func commentsRow(_ post: MerchantPost) -> some View {
-        let total = store.comments(on: post, reels: reels).count
+        let total = store.commentCount(on: post, reels: reels)
         let new = store.newCommentCount(on: post, reels: reels)
         return Button { sheet = .comments } label: {
             HStack(spacing: 12) {

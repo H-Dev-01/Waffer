@@ -13,15 +13,15 @@ struct BusinessPageView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(AppRouter.self) private var router
     @Environment(PickupSettingsStore.self) private var pickupSettings
+    @Environment(BasketStore.self) private var basket
     @Environment(\.dynamicTypeSize) private var typeSize
 
     let business: Business
     /// The offer the customer tapped; if nil, the offer ending soonest is selected.
     var preferredOffer: Offer?
 
-    @State private var selectedItem: MenuItem?
+    @State private var itemToAdd: MenuItem?
     @State private var codeOffer: Offer?
-    @State private var pendingCodeOffer: Offer?   // shown once the item sheet has closed
     /// The offer picked on the page, when the business has more than one.
     @State private var chosenOfferID: UUID?
     /// The time the offers and the buttons are worked out for. Moved on when an offer
@@ -49,6 +49,9 @@ struct BusinessPageView: View {
     }
 
     private var items: [MenuItem] { discovery.items.filter { $0.business.id == business.id } }
+
+    /// True when the basket holds items from this business (F11).
+    private var hasBasket: Bool { basket.business?.id == business.id }
 
     var body: some View {
         ScrollView {
@@ -101,11 +104,9 @@ struct BusinessPageView: View {
         .sheet(item: $codeOffer) { offer in
             OfferCodeSheet(offer: offer)
         }
-        .sheet(item: $selectedItem, onDismiss: showPendingCode) { item in
-            ItemSheet(item: item) { offer in
-                pendingCodeOffer = offer
-                selectedItem = nil
-            }
+        // F11: add to basket (Hussain Mohammed)
+        .sheet(item: $itemToAdd) { item in
+            AddToBasketSheet(item: item)
         }
     }
 
@@ -182,7 +183,7 @@ struct BusinessPageView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Made at home").font(.title3.weight(.bold)).padding(.top, 6)
                     ForEach(items) { item in
-                        Button { selectedItem = item } label: {
+                        Button { itemToAdd = item } label: {
                             // Stacked at the largest text sizes so names aren't split (#91).
                             AdaptiveStack(spacing: 12) { isStacked in
                                 ArtworkView(symbol: item.symbol, photoID: item.id, cornerRadius: 10).frame(width: 56, height: 56)
@@ -198,6 +199,7 @@ struct BusinessPageView: View {
                             .wafferCard(padding: 10)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityHint("Opens add to basket")
                     }
                 }
             }
@@ -224,7 +226,8 @@ struct BusinessPageView: View {
             }
             ForEach(offers) { item in
                 VStack(alignment: .leading, spacing: 0) {
-                    offerBox(item, canChoose: offers.count > 1)
+                    // With a basket there are no offer buttons at the bottom to choose for.
+                    offerBox(item, canChoose: offers.count > 1 && !hasBasket)
                     ReportOfferButton(offer: item)
                 }
             }
@@ -324,12 +327,28 @@ struct BusinessPageView: View {
         return offer.pickupAvailable && business.isTakingOrders && business.fulfilment.contains(.pickup)
     }
 
+    /// Redeem and Order for pickup; with items in the basket, the basket bar instead
+    /// (Figma: BusinessBasket).
     private var actions: some View {
         VStack(spacing: 10) {
             Label("Earn 10 points per BD 1 on every order", systemImage: "star.fill")
                 .font(.caption)
                 .foregroundStyle(WafferTheme.muted)
                 .labelStyle(PointsLabelStyle())
+            if hasBasket {
+                BasketBar { router.push(.basket) }
+            } else {
+                offerButtons
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(.bar)
+    }
+
+    private var offerButtons: some View {
+        VStack(spacing: 10) {
             Button("Redeem offer") {
                 // Checked again on tap, in case the offer ended since the page was drawn (#96).
                 guard let offer = liveOffer() else { return }
@@ -351,10 +370,6 @@ struct BusinessPageView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .background(.bar)
     }
 }
 
@@ -383,11 +398,6 @@ private extension BusinessPageView {
         now = .now
         return nil
     }
-
-    func showPendingCode() {
-        codeOffer = pendingCodeOffer
-        pendingCodeOffer = nil
-    }
 }
 
 #Preview {
@@ -398,5 +408,6 @@ private extension BusinessPageView {
     .environment(AppRouter())
     .environment(SavedOffersStore())
     .environment(PickupSettingsStore())
+    .environment(BasketStore())
     .environment(ModerationStore())
 }
