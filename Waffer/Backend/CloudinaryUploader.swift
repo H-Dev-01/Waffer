@@ -71,10 +71,11 @@ enum CloudinaryUploader {
 
     /// A smaller, automatically compressed copy of an uploaded image, for lists and thumbnails.
     /// e.g. `CloudinaryUploader.resized(url, width: 400)`
+    /// Always JPEG: Cloudinary's f_auto answers vary by User-Agent, which can keep iOS from reusing them offline.
     static func resized(_ url: URL, width: Int) -> URL {
         let text = url.absoluteString
         guard let range = text.range(of: "/upload/") else { return url }
-        let transformed = text.replacingCharacters(in: range, with: "/upload/w_\(width),c_limit,q_auto,f_auto/")
+        let transformed = text.replacingCharacters(in: range, with: "/upload/w_\(width),c_limit,q_auto,f_jpg/")
         return URL(string: transformed) ?? url
     }
 

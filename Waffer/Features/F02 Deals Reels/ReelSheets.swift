@@ -423,9 +423,6 @@ struct SavedReelsView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint("Plays the reel")
-                            .contextMenu {
-                                Button("Remove from saved", systemImage: "bookmark.slash") { store.toggleSave(reel) }
-                            }
 
                             // Visible remove button, so it isn't only in the long-press menu
                             Button {
@@ -434,11 +431,21 @@ struct SavedReelsView: View {
                                 Image(systemName: "bookmark.fill")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.white)
-                                    .frame(width: 36, height: 36)
-                                    .background(.black.opacity(0.45), in: .circle)
+                                    // The circle grows with the icon, so it stays visible on a white picture.
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .frame(minWidth: 36, minHeight: 36)
+                                    .background(.black.opacity(0.55), in: .circle)
+                                    .padding(6)
+                                    .contentShape(.rect)
                             }
-                            .padding(6)
+                            .buttonStyle(.plain)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                             .accessibilityLabel("Remove \(reel.business.name) reel from saved")
+                        }
+                        // On the whole tile. While it was on the play button, a tap on the bookmark played the reel on an iPad.
+                        .contextMenu {
+                            Button("Remove from saved", systemImage: "bookmark.slash") { store.toggleSave(reel) }
                         }
                     }
                 }
