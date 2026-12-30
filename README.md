@@ -53,12 +53,12 @@ What each feature does, in short:
 
 - **AUTH:** create an account, verify the mobile number with a code, sign in with email or mobile, reset a password, choose interests, area and alerts, and manage the profile (appearance, language, privacy).
 - **F01:** Home feed with featured offers and categories, search, filters and sort, and the business page with the registered badge, offer terms, countdown and a refreshing offer code. Customers can report an offer.
-- **F02:** full-screen reels with *For you* and *Following* feeds; like, comment, save, share and report; the offer button opens the business page.
+- **F02:** full-screen reels with *For you* and *Following* feeds; like, comment, save, share and report a reel; delete your own comments and report other people's; the offer button opens the business page.
 - **F03:** order an offer for a pickup time, apply a voucher, get an order number, pickup code and QR code, and follow the order from Placed to Collected. Cancel before the seller accepts; see the reason if it is rejected.
 - **F04:** points, Silver and Gold tiers, daily check-in, redeeming points for vouchers, the voucher wallet, and Play & Win (spin wheel and scratch card).
 - **F05:** create and edit offers with a photo or a video of up to 60 seconds, submit them for review, see them by status, and fix and resubmit a rejected offer.
 - **F06:** an Apple MapKit map of nearby businesses from the user's location or a chosen area, with offer pins, a category filter and business cards.
-- **F07:** approve pending offers or reject them with a reason, and handle reports (dismiss, warn the seller, hide the content).
+- **F07:** approve pending offers or reject them with a reason, and handle reports (dismiss, record a warning against the business, hide the content).
 - **F08:** saved offers sorted by how soon they end, an ending-soon badge, an expired section, remove with undo, expiry reminders and notification settings.
 - **F09:** pickup settings (location, hours, time slots), the order queue, accept or reject with a reason, mark ready, and hand over with the customer's pickup code.
 - **F10:** Play & Win campaigns linked to a live offer, with prizes, winners cap, plays per day, minimum order, validity and a cost estimate; pause or end a campaign.
