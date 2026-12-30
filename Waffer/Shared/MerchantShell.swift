@@ -140,18 +140,6 @@ extension View {
     }
 }
 
-private struct MerchantComingSoon: View {
-    let title: String
-    let symbol: String
-    let message: String
-
-    var body: some View {
-        ContentUnavailableView(title, systemImage: symbol, description: Text(message))
-            .background(WafferTheme.cream.ignoresSafeArea())
-            .navigationTitle(title)
-    }
-}
-
 /// Seller header: business photo, name and account type, with a menu to
 /// switch back to the customer app (screen 5.1, element 1).
 struct SellerHeader: View {
