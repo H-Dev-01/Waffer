@@ -40,3 +40,19 @@ Never push directly to `main`.
 ## Running the app
 
 Open `Waffer.xcodeproj` in Xcode, choose an iPhone simulator and press **Run** (⌘R).
+
+## Sample photos and videos
+
+The sample businesses, offers, menu items and reels show real photos and short videos
+(`Waffer/Shared/SampleMedia.swift`). Seven photos and the six reel videos are on our
+Cloudinary account under `waffer/sample`. The other photos are the ones in
+`Assets.xcassets/Posts`, which also work offline. A photo a seller uploads always
+replaces the sample one.
+
+Credits:
+
+- Balaleet: "Homemade Balaleet, 2023" by Mohamed Toorani, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Homemade_Balaleet,_2023.jpg). Resized, otherwise unchanged.
+- Sadu textile: Rhodapenmarck, CC0, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Textile_Al_Sadu,_Egypte,_collection_privée_de_Ariane_Mawaffo.jpg).
+- The other photos and the six reel videos come from free stock libraries (Pexels,
+  Unsplash and Pixabay), whose licences allow use in an app without credit. The karak
+  photo is a frame from the karak reel.

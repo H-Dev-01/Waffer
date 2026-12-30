@@ -371,7 +371,20 @@ final class ReelStore {
                   let business = businesses[businessID],
                   let id = UUID(uuidString: entry.id) else { return nil }
             return entry.record.reel(id: entry.id, business: business, comments: liveComments[id] ?? [])
+                .map(Self.withSampleMedia)
         }
+    }
+
+    /// The sample reels were seeded (ReelSeeder) before they had videos, and the seeder never
+    /// changes a reel that is already there. So a seeded reel with no media of its own gets
+    /// its video and poster from SampleMedia. A seller's reel is never changed.
+    private static func withSampleMedia(_ reel: Reel) -> Reel {
+        guard reel.videoURL == nil, reel.photoURL == nil,
+              let media = SampleMedia.reelMedia(for: reel.id) else { return reel }
+        var reel = reel
+        reel.videoURL = media.video
+        reel.photoURL = media.poster
+        return reel
     }
 
     /// Follows one user's liked reels, saved reels and followed businesses.
@@ -552,12 +565,17 @@ final class ReelStore {
     static let dateBitesReelID = UUID.sample(101)
     static let bakhoorReelID = UUID.sample(103)
 
+    /// The sample reels, with their videos and poster frames from SampleMedia.
     static func sampleReels() -> [Reel] {
+        sampleReelsWithoutMedia().map(withSampleMedia)
+    }
+
+    private static func sampleReelsWithoutMedia() -> [Reel] {
         let now = Date.now
         return [
             Reel(id: dateBitesReelID, business: SampleData.lugaimat, offerID: SampleData.lugaimatBox.id,
                  offerChip: "1+1 · Luqaimat Lulu",
-                 caption: "Soft date bites rolled with nuts and sesame. Fridays from 4 PM 😋",
+                 caption: "Fresh luqaimat, fried to order and drizzled with date syrup. Fridays from 4 PM 😋",
                  symbol: "birthday.cake", likes: 1840,
                  comments: [ReelComment(author: "Noor", text: "This looks amazing 😍", date: now.addingTimeInterval(-3600)),
                             ReelComment(author: "Hamad", text: "Ordered last Friday, totally worth it", date: now.addingTimeInterval(-7200))],

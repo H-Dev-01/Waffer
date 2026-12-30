@@ -153,21 +153,23 @@ enum SampleData {
 
     // MARK: Items made at home
 
+    /// Fixed ids (group 3) match the menu documents BackendSeeder writes, so a menu item's
+    /// sample photo (SampleMedia) is found in demo mode and live.
     static let items: [MenuItem] = [
-        MenuItem(name: "Mathrooba pot", price: 4.000, business: ummAli,
+        MenuItem(id: .sample(1, group: 3), name: "Mathrooba pot", price: 4.000, business: ummAli,
                  details: "Slow-cooked wheat and chicken, finished with ghee.", symbol: "frying.pan"),
-        MenuItem(name: "Date bites box", price: 2.000, business: lugaimat,
+        MenuItem(id: .sample(2, group: 3), name: "Date bites box", price: 2.000, business: lugaimat,
                  details: "Twenty bite-size date balls rolled in sesame.", symbol: "birthday.cake"),
-        MenuItem(name: "Mahashi", price: 1.500, business: ummAli,
+        MenuItem(id: .sample(3, group: 3), name: "Mahashi", price: 1.500, business: ummAli,
                  details: "Stuffed vegetables in a spiced tomato sauce.", symbol: "leaf"),
-        MenuItem(name: "Ramadhan Box, 1 kg", price: 5.000, business: baitAlHalwa,
+        MenuItem(id: .sample(4, group: 3), name: "Ramadhan Box, 1 kg", price: 5.000, business: baitAlHalwa,
                  details: "Traditional Bahraini halwa with saffron and nuts.", symbol: "shippingbox"),
-        MenuItem(name: "Rangina tray", price: 3.500, business: ranginaHouse,
+        MenuItem(id: .sample(5, group: 3), name: "Rangina tray", price: 3.500, business: ranginaHouse,
                  details: "Dates layered with toasted flour, cardamom and butter.",
                  symbol: "takeoutbag.and.cup.and.straw"),
-        MenuItem(name: "Oud bakhoor jar", price: 6.000, business: noorBakhoor,
+        MenuItem(id: .sample(6, group: 3), name: "Oud bakhoor jar", price: 6.000, business: noorBakhoor,
                  details: "Hand-mixed bakhoor with oud and rose.", symbol: "flame"),
-        MenuItem(name: "Balaleet breakfast", price: 2.500, business: saffronBreakfast,
+        MenuItem(id: .sample(7, group: 3), name: "Balaleet breakfast", price: 2.500, business: saffronBreakfast,
                  details: "Sweet saffron vermicelli with an omelette on top.", symbol: "cup.and.saucer"),
     ]
 
