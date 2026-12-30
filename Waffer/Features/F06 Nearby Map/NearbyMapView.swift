@@ -84,9 +84,11 @@ struct NearbyMapView: View {
         .mapControls { MapCompass() }
         .safeAreaInset(edge: .top) { topBar }
         .safeAreaInset(edge: .bottom) { businessCards }
-        .toolbar(.hidden, for: .navigationBar)
+        .withoutNavigationBar()
         .onAppear {
             location.refresh()
+            // Back from a business page: keep the map and the card where they were.
+            guard !businesses.contains(where: { $0.id == focusedID }) else { return }
             centre(on: reference.coordinate, animated: false)   // the chosen area if one was picked here
             selectFirstCard()   // selects the nearest card without zooming in
         }
