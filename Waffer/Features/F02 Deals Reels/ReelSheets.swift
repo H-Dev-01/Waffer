@@ -500,7 +500,7 @@ struct SavedReelPlayerView: View {
             }
 
             Button { dismiss() } label: {
-                Image(systemName: "chevron.left")
+                Image(systemName: "chevron.backward")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)

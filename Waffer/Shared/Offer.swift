@@ -214,7 +214,7 @@ struct Offer: Identifiable, Hashable {
     func expiryText(at now: Date = .now) -> String {
         if AppText.isArabic { return arabicExpiryText(at: now) }
         if isExpired(at: now) {
-            return "Expired " + lastMoment.formatted(.dateTime.day().month(.abbreviated))
+            return "Expired " + lastMoment.formatted(.dateTime.day().month(.abbreviated).locale(AppText.locale))
         }
         let seconds = endsAt.timeIntervalSince(now)
         let hours = Int(seconds / 3600)
