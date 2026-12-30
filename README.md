@@ -56,7 +56,7 @@ What each feature does, in short:
 - **F02:** full-screen reels with *For you* and *Following* feeds; like, comment, save, share and report a reel; delete your own comments and report other people's; the offer button opens the business page.
 - **F03:** order an offer for a pickup time, apply a voucher, get an order number, pickup code and QR code, and follow the order from Placed to Collected. Cancel before the seller accepts; see the reason if it is rejected.
 - **F04:** points, Silver and Gold tiers, daily check-in, redeeming points for vouchers, the voucher wallet, and Play & Win (spin wheel and scratch card).
-- **F05:** create and edit offers with a photo or a video of up to 60 seconds, submit them for review, see them by status, and fix and resubmit a rejected offer.
+- **F05:** create and edit offers with a photo or a video of up to 60 seconds and start and end dates, submit them for review, see them by status, and fix and resubmit a rejected offer. While a change to a live offer waits for review, customers keep seeing the approved version.
 - **F06:** an Apple MapKit map of nearby businesses from the user's location or a chosen area, with offer pins, a category filter and business cards.
 - **F07:** approve pending offers or reject them with a reason, and handle reports (dismiss, record a warning against the business, hide the content).
 - **F08:** saved offers sorted by how soon they end, an ending-soon badge, an expired section, remove with undo, expiry reminders and notification settings.
@@ -64,7 +64,7 @@ What each feature does, in short:
 - **F10:** Play & Win campaigns linked to a live offer, with prizes, winners cap, plays per day, minimum order, validity and a cost estimate; pause or end a campaign.
 - **F11:** a basket of items from one business, pickup or delivery time, pay at pickup or with BenefitPay, one order that the seller receives in F09.
 - **F12:** a home business applies for a merchant account and follows its status; staff approve or decline with a reason.
-- **F13:** the seller's Posts tab with their reels and photos, deleting a post, and each post's views, likes, comments and saves.
+- **F13:** the seller's Posts tab with their reels and photos; edit the caption, hide a post from the feed or delete it, and see its likes, comments and saves. (Views are shown for the sample posts only; live views aren't counted in Firestore.)
 - **RTL-1:** the whole customer app in English or Arabic, mirrored right to left (Profile › Language).
 
 ## Team
@@ -126,7 +126,7 @@ Demo mode has these accounts (password `waffer123` for all of them):
 | Role | Account | What you can do |
 |---|---|---|
 | Customer | `ahmed@example.com` (or mobile 3312 4821) | Browse, reels, save, order, basket, rewards, Play & Win |
-| Seller | `ummali@example.com` | Profile › Switch to seller account: Umm Ali's Kitchen's offers, orders, campaigns and posts |
+| Seller | `ummali@example.com` | Welcome › I already have an account › **Business sign in**: Umm Ali's Kitchen's offers, orders, campaigns and posts |
 | Waffer staff | `staff@waffer.bh` | Profile › Admin console: review offers, reports and business applications |
 
 In live mode the accounts are Firebase Authentication users. The team's live demo accounts are kept out of this public repo; staff accounts are the users listed in `staff/{uid}`.
@@ -235,7 +235,7 @@ The Firebase package brings in its own Google dependencies (GoogleUtilities, gRP
 - **Seller and staff screens are in English only.** RTL-1 covers the customer app.
 - **The mobile verification code** is delivered as a local notification, not a real SMS (an SMS service needs a paid provider). Debug builds also show it on screen for testing.
 - **BenefitPay is simulated:** the payment screen and refund flow work, but no real payment is taken.
-- A few brand colours (gold on white, for example) are below the WCAG contrast ratio for small text. We kept the prototype's colours, as agreed in the REL-2 accessibility review.
+- Three colour pairs are below the WCAG 4.5:1 contrast ratio for small text: grey text in light mode (3.9:1), white on red buttons in dark mode (4.1:1) and red text on dark cards (4.3:1). We kept the prototype's colours, as agreed in the REL-2 accessibility review.
 
 ## Sample photos and videos
 
