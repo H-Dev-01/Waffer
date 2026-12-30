@@ -15,7 +15,7 @@ struct StatusBadge: View {
 
     var body: some View {
         Pill(text: status.rawValue, foreground: status.badgeForeground, background: status.badgeBackground)
-            .accessibilityLabel("Status: \(status.rawValue)")
+            .accessibilityLabel("Status: \(AppText.translated(status.rawValue))")
     }
 }
 
@@ -44,7 +44,7 @@ struct StatusTimeline: View {
         }
         .wafferCard()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Order progress: \(status.rawValue)")
+        .accessibilityLabel("Order progress: \(AppText.translated(status.rawValue))")
         .animation(.easeInOut, value: status)
     }
 
@@ -65,7 +65,7 @@ struct StatusTimeline: View {
             .padding(.horizontal, 12)
             HStack {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                    Text(step.rawValue)
+                    Text(LocalizedStringKey(step.rawValue))
                         .font(.caption.weight(index == reachedIndex ? .bold : .regular))
                         .foregroundStyle(index == reachedIndex ? WafferTheme.ink : WafferTheme.muted)
                         .lineLimit(1)
@@ -83,7 +83,7 @@ struct StatusTimeline: View {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 HStack(spacing: 12) {
                     circle(done: index <= reachedIndex, size: size)
-                    Text(step.rawValue)
+                    Text(LocalizedStringKey(step.rawValue))
                         .font(.body.weight(index == reachedIndex ? .bold : .regular))
                         .foregroundStyle(index == reachedIndex ? WafferTheme.ink : WafferTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -147,11 +147,11 @@ struct PickupQRCode: View {
 extension PickupOrder {
     /// "Today, 6:30 PM" / "Tomorrow, 10:00 AM" / "Mon 17 Nov, 1:00 PM".
     var friendlyPickupTime: String {
-        let time = pickupTime.formatted(date: .omitted, time: .shortened)
+        let time = AppText.time(pickupTime)
         let calendar = Calendar.current
-        if calendar.isDateInToday(pickupTime) { return "Today, \(time)" }
-        if calendar.isDateInTomorrow(pickupTime) { return "Tomorrow, \(time)" }
-        if calendar.isDateInYesterday(pickupTime) { return "Yesterday, \(time)" }
-        return pickupTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + ", \(time)"
+        if calendar.isDateInToday(pickupTime) { return AppText.string("Today, \(time)") }
+        if calendar.isDateInTomorrow(pickupTime) { return AppText.string("Tomorrow, \(time)") }
+        if calendar.isDateInYesterday(pickupTime) { return AppText.string("Yesterday, \(time)") }
+        return pickupTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppText.locale)) + (AppText.isArabic ? "، " : ", ") + time
     }
 }

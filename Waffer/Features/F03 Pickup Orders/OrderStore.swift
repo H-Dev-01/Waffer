@@ -45,35 +45,35 @@ enum PlaceOrderError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .slotFull: "Time slot unavailable"
-        case .slotExpired: "Pickup time passed"
-        case .pickupUnavailable: "Pickup unavailable"
-        case .offerExpired: "Offer ended"
-        case .offerNotStarted: "Offer not started yet"
-        case .voucherUnavailable: "Voucher unavailable"
-        case .voucherNotApplicable: "Voucher can't be used"
-        case .emptyBasket: "Your basket is empty"
-        case .deliveryAddressMissing: "Add a delivery address"
-        case .notEnoughLeft(let left): left == 0 ? "Sold out" : "Only \(left) left"
-        case .notTakingOrders: "Not taking orders"
+        case .slotFull: AppText.string("Time slot unavailable")
+        case .slotExpired: AppText.string("Pickup time passed")
+        case .pickupUnavailable: AppText.string("Pickup unavailable")
+        case .offerExpired: AppText.string("Offer ended")
+        case .offerNotStarted: AppText.string("Offer not started yet")
+        case .voucherUnavailable: AppText.string("Voucher unavailable")
+        case .voucherNotApplicable: AppText.string("Voucher can't be used")
+        case .emptyBasket: AppText.string("Your basket is empty")
+        case .deliveryAddressMissing: AppText.string("Add a delivery address")
+        case .notEnoughLeft(let left): left == 0 ? AppText.string("Sold out") : AppText.string("Only \(left) left")
+        case .notTakingOrders: AppText.string("Not taking orders")
         }
     }
 
     var recoverySuggestion: String? {
         switch self {
-        case .slotFull: "This pickup time just filled up. Please choose another time."
-        case .slotExpired: "This pickup time is no longer available. Please choose another time."
-        case .pickupUnavailable: "This business isn't taking pickup orders right now."
-        case .offerExpired: "This offer has ended, so it can't be ordered any more."
-        case .offerNotStarted: "This offer hasn't started yet. You can order it from its start date."
-        case .voucherUnavailable: "This voucher is no longer in your wallet. Remove it or choose another one."
-        case .voucherNotApplicable(let issue): "\(issue.message) Remove it or choose another one."
-        case .emptyBasket: "Add at least one item before checking out."
-        case .deliveryAddressMissing: "Enter the address the order should be delivered to."
+        case .slotFull: AppText.string("This pickup time just filled up. Please choose another time.")
+        case .slotExpired: AppText.string("This pickup time is no longer available. Please choose another time.")
+        case .pickupUnavailable: AppText.string("This business isn't taking pickup orders right now.")
+        case .offerExpired: AppText.string("This offer has ended, so it can't be ordered any more.")
+        case .offerNotStarted: AppText.string("This offer hasn't started yet. You can order it from its start date.")
+        case .voucherUnavailable: AppText.string("This voucher is no longer in your wallet. Remove it or choose another one.")
+        case .voucherNotApplicable(let issue): AppText.string("\(issue.message) Remove it or choose another one.")
+        case .emptyBasket: AppText.string("Add at least one item before checking out.")
+        case .deliveryAddressMissing: AppText.string("Enter the address the order should be delivered to.")
         case .notEnoughLeft(let left):
-            left == 0 ? "This offer has sold out, so it can't be ordered any more."
-                      : "Only \(left) of this offer \(left == 1 ? "is" : "are") left. Lower the quantity to order."
-        case .notTakingOrders: "This business isn't taking orders right now. Please try again later."
+            left == 0 ? AppText.string("This offer has sold out, so it can't be ordered any more.")
+                      : AppText.string("Only \(left) of this offer \(left == 1 ? "is" : "are") left. Lower the quantity to order.")
+        case .notTakingOrders: AppText.string("This business isn't taking orders right now. Please try again later.")
         }
     }
 }

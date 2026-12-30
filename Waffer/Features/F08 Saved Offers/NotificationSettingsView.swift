@@ -112,8 +112,8 @@ struct NotificationSettingsView: View {
             })) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(setting.title).font(.subheadline.weight(.semibold))
-                    Text(setting.detail).font(.caption).foregroundStyle(WafferTheme.muted)
+                    Text(LocalizedStringKey(setting.title)).font(.subheadline.weight(.semibold))
+                    Text(LocalizedStringKey(setting.detail)).font(.caption).foregroundStyle(WafferTheme.muted)
                 }
             } icon: {
                 Image(systemName: setting.symbol).foregroundStyle(WafferTheme.red)

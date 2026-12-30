@@ -101,8 +101,8 @@ struct CheckoutView: View {
                     Text("How do you want it?").sectionLabel()
                     // One under the other at the largest text sizes, so "Delivery" doesn't break.
                     AdaptiveStack(spacing: 4) { _ in
-                        segment("Pickup", value: .pickup, enabled: true)
-                        segment(canDeliver ? "Delivery · \(BasketStore.deliveryFee.bd)" : "Delivery · not offered",
+                        segment(AppText.string("Pickup"), value: .pickup, enabled: true)
+                        segment(canDeliver ? AppText.string("Delivery · \(BasketStore.deliveryFee.bd)") : AppText.string("Delivery · not offered"),
                                 value: .delivery, enabled: canDeliver)
                     }
                     .padding(4)
@@ -250,8 +250,8 @@ struct CheckoutView: View {
                             .decorativeIcon()
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                        Text(subtitle).font(.caption).foregroundStyle(WafferTheme.muted)
+                        Text(AppText.translated(title)).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                        Text(AppText.translated(subtitle)).font(.caption).foregroundStyle(WafferTheme.muted)
                     }
                     Spacer()
                     Image(systemName: selected ? "largecircle.fill.circle" : "circle")
@@ -273,20 +273,21 @@ struct CheckoutView: View {
         private func dayName(_ time: Date) -> String {
             if Calendar.current.isDateInToday(time) { return "Today" }
             if Calendar.current.isDateInTomorrow(time) { return "Tomorrow" }
-            return time.formatted(.dateTime.weekday(.wide))
+            return time.formatted(.dateTime.weekday(.wide).locale(AppText.locale))
         }
 
         /// "Pickup time · tomorrow" when every time is on one day; just "Pickup time" otherwise.
         private var pickupHeading: String {
             let days = Set(slots.map { dayName($0.time) })
-            guard days.count == 1, let day = days.first else { return "Pickup time" }
+            guard days.count == 1, let day = days.first else { return AppText.string("Pickup time") }
+            if AppText.isArabic { return AppText.string("Pickup time · \(AppText.translated(day))") }
             return "Pickup time · \(day == "Today" || day == "Tomorrow" ? day.lowercased() : day)"
         }
 
         private var whenText: String {
             if fulfilment == .delivery { return basket.noticeDays > 0 ? "Delivery, tomorrow" : "Delivery, today" }
             guard let selectedSlot else { return "" }
-            return "\(dayName(selectedSlot.time)), \(selectedSlot.label)"
+            return "\(AppText.translated(dayName(selectedSlot.time)))\(AppText.isArabic ? "،" : ",") \(selectedSlot.label)"
         }
 
         // MARK: Actions
@@ -299,7 +300,9 @@ struct CheckoutView: View {
             }
         }
 
-        static let slotGoneMessage = "That pickup time is no longer available. Choose another time. Nothing was charged."
+        static var slotGoneMessage: String {
+            AppText.string("That pickup time is no longer available. Choose another time. Nothing was charged.")
+        }
 
         private func checkout() {
             // Check everything the order needs before any payment starts, so a paid order can't fail.
@@ -317,15 +320,15 @@ struct CheckoutView: View {
 
         /// What would stop the order, in the customer's words; nil when it can be placed.
         private func problemBeforePaying() -> String? {
-            guard let business, !basket.isEmpty else { return "Your basket is empty." }
+            guard let business, !basket.isEmpty else { return AppText.string("Your basket is empty.") }
             // Checked here too, so BenefitPay is never approved for an order that can't be placed.
             if !(discovery.businesses.first { $0.id == business.id } ?? business).isTakingOrders {
-                return "\(business.name) isn't taking orders right now. Nothing was charged."
+                return AppText.string("\(business.name) isn't taking orders right now. Nothing was charged.")
             }
             if let stock = basket.stockProblem { return stock }
             switch orderFulfilment {
             case .delivery:
-                return addressIsValid ? nil : "Add your delivery address (house, road and block)."
+                return addressIsValid ? nil : AppText.string("Add your delivery address (house, road and block).")
             case .pickup:
                 // The same rule placeBasketOrder uses: the time exists, isn't full and hasn't passed.
                 guard let selectedSlot, orders.bookableSlot(selectedSlot, for: business,
@@ -356,9 +359,9 @@ struct CheckoutView: View {
                 basket.clear()
                 router.reset(to: [.basketOrderPlaced(order.id)])
             } catch {
-                let reason = (error as? LocalizedError)?.errorDescription ?? "Please try again."
+                let reason = (error as? LocalizedError)?.errorDescription ?? AppText.string("Please try again.")
                 // BenefitPay approval is simulated until its SDK is connected, so nothing was taken.
-                errorMessage = paid ? "\(reason) Your payment wasn't taken." : reason
+                errorMessage = paid ? "\(reason) " + AppText.string("Your payment wasn't taken.") : reason
             }
         }
 

@@ -33,10 +33,7 @@ struct OpeningHours: Identifiable, Hashable {
         components.hour = minutes / 60
         components.minute = minutes % 60
         let date = Calendar.current.date(from: components) ?? .now
-        if AppText.isArabic {
-            return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppText.language.locale))
-        }
-        return date.formatted(date: .omitted, time: .shortened)
+        return AppText.time(date)
     }
 
     var summary: String { isOpen ? "\(timeText(opensAt)) – \(timeText(closingMinute))" : AppText.string("Closed") }

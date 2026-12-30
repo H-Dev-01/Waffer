@@ -407,7 +407,7 @@ struct Pill: View {
     let background: Color
 
     var body: some View {
-        Text(text)
+        Text(AppText.translated(text))
             .wafferFont(.captionStrong)
             .foregroundStyle(foreground)
             .padding(.horizontal, 10)
@@ -424,7 +424,7 @@ struct ChoicePill: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(AppText.translated(title))
                 .wafferFont(.body)
                 .foregroundStyle(isOn ? WafferTheme.white : WafferTheme.ink)
                 .padding(.horizontal, 14)
@@ -450,11 +450,11 @@ struct DetailRow: View {
         let isStacked = typeSize.isAccessibilitySize
         let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
         layout {
-            Text(label)
+            Text(AppText.translated(label))
                 .fontWeight(bold ? .bold : .regular)
                 .foregroundStyle(bold ? WafferTheme.ink : WafferTheme.muted)
             if !isStacked { Spacer() }
-            Text(value)
+            Text(AppText.translated(value))
                 .fontWeight(bold ? .bold : .semibold)
                 .foregroundStyle(valueColor)
         }
@@ -480,16 +480,16 @@ struct WafferEmptyState: View {
                 .frame(width: 72, height: 72)
                 .background(WafferTheme.redSoft, in: .circle)
                 .accessibilityHidden(true)
-            Text(title)
+            Text(AppText.translated(title))
                 .wafferHeadlineFont(24)
                 .foregroundStyle(WafferTheme.ink)
                 .multilineTextAlignment(.center)
-            Text(message)
+            Text(AppText.translated(message))
                 .font(.subheadline)
                 .foregroundStyle(WafferTheme.muted)
                 .multilineTextAlignment(.center)
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
+                Button(AppText.translated(actionTitle), action: action)
                     .buttonStyle(.wafferPrimary)
                     .padding(.top, 4)
             }

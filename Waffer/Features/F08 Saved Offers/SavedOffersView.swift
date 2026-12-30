@@ -121,18 +121,18 @@ struct SavedOffersView: View {
     private var sortPicker: some View {
         Menu {
             Picker("Sort", selection: $sort) {
-                ForEach(SavedOfferSort.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(SavedOfferSort.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
             }
         } label: {
             HStack {
-                Text("Sort: \(sort.rawValue)").font(.subheadline.weight(.semibold))
+                Text("Sort: \(AppText.translated(sort.rawValue))").font(.subheadline.weight(.semibold))
                 Spacer()
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold))
             }
             .foregroundStyle(WafferTheme.ink)
             .wafferCard(padding: 12)
         }
-        .accessibilityLabel("Sort, \(sort.rawValue)")
+        .accessibilityLabel("Sort: \(AppText.translated(sort.rawValue))")
     }
 
     // MARK: 4–6 Saved offer cards
@@ -206,7 +206,7 @@ struct SavedOffersView: View {
                 .foregroundStyle(expired ? WafferTheme.muted : WafferTheme.ink)
                 .multilineTextAlignment(.leading)
             if expired {
-                Text("\(offer.business.name) · \(unavailable ? "No longer available" : offer.expiryText(at: now))")
+                Text("\(offer.business.name) · \(unavailable ? AppText.string("No longer available") : offer.expiryText(at: now))")
                     .font(.caption).foregroundStyle(WafferTheme.muted.opacity(0.8))
             } else {
                 Text(offer.business.name).font(.caption).foregroundStyle(WafferTheme.muted)

@@ -315,7 +315,7 @@ struct SearchView: View {
         if !filters.categories.isEmpty {
             let categories = BusinessCategory.allCases.filter { filters.categories.contains($0) }
                 .map { AppText.translated($0.rawValue).lowercased() }
-                .formatted(.list(type: .or).locale(AppText.language.locale))
+                .formatted(.list(type: .or).locale(AppText.locale))
             parts.append(AppText.string("in \(categories)"))
         }
         if filters.endingToday { parts.append(AppText.string("ending today")) }

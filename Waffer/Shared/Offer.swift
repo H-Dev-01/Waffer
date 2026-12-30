@@ -230,7 +230,7 @@ struct Offer: Identifiable, Hashable {
     /// `expiryText` in Arabic, with the same rounding: "ينتهي خلال 5 ساعات".
     private func arabicExpiryText(at now: Date) -> String {
         if isExpired(at: now) {
-            return "انتهى في " + lastMoment.formatted(.dateTime.day().month(.wide).locale(AppText.language.locale))
+            return "انتهى في " + lastMoment.formatted(.dateTime.day().month(.wide).locale(AppText.locale))
         }
         let seconds = endsAt.timeIntervalSince(now)
         let hours = Int(seconds / 3600)

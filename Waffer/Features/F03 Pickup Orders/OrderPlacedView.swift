@@ -73,7 +73,7 @@ struct OrderPlacedView: View {
             Text(order.pickupCode.map(String.init).joined(separator: " "))
                 .wafferNumberFont(40)
                 .foregroundStyle(WafferTheme.ink)
-                .accessibilityLabel("\(order.isDelivery ? "Delivery" : "Pickup") code \(order.pickupCode.map(String.init).joined(separator: " "))")
+                .accessibilityLabel("Code \(order.pickupCode.map(String.init).joined(separator: " "))")
             Text(order.isDelivery ? "Give this code to the driver" : "Show this code when you collect").font(.caption).foregroundStyle(WafferTheme.ink.opacity(0.7))
         }
         .frame(maxWidth: .infinity)

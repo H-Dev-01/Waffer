@@ -254,13 +254,13 @@ struct ShareReelSheet: View {
         .sensoryFeedback(.success, trigger: copied)
     }
 
-    private func option(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+    private func option(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) { optionLabel(symbol, title) }
             .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .center)
     }
 
     @ViewBuilder
-    private func optionLabel(_ symbol: String, _ title: String) -> some View {
+    private func optionLabel(_ symbol: String, _ title: LocalizedStringKey) -> some View {
         let icon = Image(systemName: symbol)
             .font(.title3)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)       // the round icon keeps its size

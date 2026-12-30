@@ -10,21 +10,32 @@
 
 import Foundation
 
-enum AppText {
-    static var language: AppLanguage {
-        UserDefaults.standard.string(forKey: AppLanguage.storageKey).flatMap(AppLanguage.init(rawValue:)) ?? .english
-    }
+/// `nonisolated`, so error messages and other non-main-actor text can use it too.
+nonisolated enum AppText {
+    /// The same key and value as `AppLanguage` (Account), which is main-actor.
+    static var isArabic: Bool { UserDefaults.standard.string(forKey: "app.language") == "ar" }
 
-    static var isArabic: Bool { language == .arabic }
+    /// For dates and lists built in code. Arabic keeps Western digits; English follows the device.
+    static var locale: Locale { isArabic ? Locale(identifier: "ar@numbers=latn") : .current }
 
     /// Looks "…" up in Localizable.xcstrings: `AppText.string("Only \(left) left")`.
     static func string(_ text: String.LocalizationValue) -> String {
-        String(localized: LocalizedStringResource(text, locale: language.locale))
+        String(localized: LocalizedStringResource(text, locale: isArabic ? locale : Locale(identifier: "en")))
     }
 
-    /// The Arabic of a fixed name kept in a `String`, such as a category or an area.
-    static func translated(_ name: String) -> String {
-        string(String.LocalizationValue(name))
+    /// The Arabic of a fixed text kept in a `String`, such as a category, an area or a row's label.
+    /// Text without a translation, such as a business's name, comes back as it is.
+    static func translated(_ text: String) -> String {
+        guard isArabic, let arabicBundle else { return text }
+        return arabicBundle.localizedString(forKey: text, value: text, table: nil)
+    }
+
+    private static let arabicBundle = Bundle.main.path(forResource: "ar", ofType: "lproj").flatMap(Bundle.init(path:))
+
+    /// "6:30 PM", or "6:30 م" in Arabic.
+    static func time(_ date: Date) -> String {
+        isArabic ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+                 : date.formatted(date: .omitted, time: .shortened)
     }
 
     /// A count with its noun in Arabic, which has its own words for one and two, a plural for

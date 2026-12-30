@@ -263,7 +263,7 @@ struct RewardsView: View {
             }
             row {
                 ForEach(CostFilter.allCases, id: \.self) { option in
-                    Button(option.rawValue) { costFilter = option }
+                    Button(LocalizedStringKey(option.rawValue)) { costFilter = option }
                         .font(.subheadline.weight(costFilter == option ? .semibold : .regular))
                         .foregroundStyle(costFilter == option ? Color.white : WafferTheme.ink)
                         .padding(.horizontal, 14)

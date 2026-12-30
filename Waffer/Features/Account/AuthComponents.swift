@@ -27,10 +27,10 @@ struct AuthHeader: View {
                     .padding(.bottom, 6)
                     .decorativeIcon()
             }
-            Text(title).wafferHeadlineFont(30).foregroundStyle(WafferTheme.ink)
+            Text(AppText.translated(title)).wafferHeadlineFont(30).foregroundStyle(WafferTheme.ink)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
-                Text(subtitle).font(.subheadline).foregroundStyle(WafferTheme.muted)
+                Text(AppText.translated(subtitle)).font(.subheadline).foregroundStyle(WafferTheme.muted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -53,14 +53,14 @@ struct AuthField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+            Text(AppText.translated(label)).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                 .accessibilityHidden(true)   // VoiceOver reads it as the field's name (below)
             HStack {
                 Group {
                     if isSecure && !revealed {
-                        SecureField(placeholder, text: $text)
+                        SecureField(AppText.translated(placeholder), text: $text)
                     } else {
-                        TextField(placeholder, text: $text)
+                        TextField(AppText.translated(placeholder), text: $text)
                             .keyboardType(keyboard)
                             // A shown password must stay as typed (review on #77: waffer123 became Waffer123).
                             .textInputAutocapitalization(isSecure ? .never : autocapitalize)
@@ -69,7 +69,7 @@ struct AuthField: View {
                 .textContentType(contentType)
                 .autocorrectionDisabled()
                 .focused($focused)
-                .accessibilityLabel(label)
+                .accessibilityLabel(AppText.translated(label))
 
                 if isSecure {
                     Button { revealed.toggle() } label: {
@@ -109,7 +109,7 @@ struct MobileField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+            Text(AppText.translated(label)).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                 .accessibilityHidden(true)   // VoiceOver reads it as the field's name (below)
             // At the largest text sizes +973 goes above the number, so all 8 digits fit.
             AdaptiveStack(spacing: 10) { _ in
@@ -119,7 +119,7 @@ struct MobileField: View {
                     .keyboardType(.numberPad)
                     .textContentType(.telephoneNumber)
                     .focused($focused)
-                    .accessibilityLabel("\(label), country code +973")
+                    .accessibilityLabel("\(AppText.translated(label)), country code +973")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 4)
@@ -166,13 +166,13 @@ struct PasswordRules: View {
 
     private func rule(_ text: String, met: Bool) -> some View {
         Label {
-            Text(text).font(.caption).foregroundStyle(met ? WafferTheme.green : WafferTheme.muted)
+            Text(AppText.translated(text)).font(.caption).foregroundStyle(met ? WafferTheme.green : WafferTheme.muted)
         } icon: {
             Image(systemName: met ? "checkmark.circle.fill" : "circle")
                 .font(.caption)
                 .foregroundStyle(met ? WafferTheme.green : WafferTheme.muted)
         }
-        .accessibilityLabel("\(text), \(met ? "met" : "not met")")
+        .accessibilityLabel("\(AppText.translated(text)), \(met ? AppText.string("met") : AppText.string("not met"))")
     }
 }
 
@@ -218,7 +218,7 @@ struct FormCheckbox: View {
                 .tapArea(11)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .accessibilityLabel(AppText.translated(label))
         .accessibilityValue(isOn ? "Ticked" : "Not ticked")
     }
 }
@@ -269,9 +269,9 @@ struct TermsSheet: View {
 
     private func section(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
+            Text(AppText.translated(title)).font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Text(text).font(.subheadline).foregroundStyle(WafferTheme.muted)
+            Text(AppText.translated(text)).font(.subheadline).foregroundStyle(WafferTheme.muted)
         }
     }
 }
@@ -289,7 +289,7 @@ struct OrDivider: View {
     var body: some View {
         HStack(spacing: 10) {
             Rectangle().fill(WafferTheme.border).frame(height: 1)
-            Text(text).font(.caption).foregroundStyle(WafferTheme.muted).fixedSize()
+            Text(AppText.translated(text)).font(.caption).foregroundStyle(WafferTheme.muted).fixedSize()
             Rectangle().fill(WafferTheme.border).frame(height: 1)
         }
     }
@@ -310,7 +310,7 @@ struct ProviderButton: View {
                     Text("G").font(.headline.weight(.bold)).foregroundStyle(Color(hex: 0x4285F4))
                         .accessibilityHidden(true)
                 }
-                Text(title).font(.body.weight(.semibold))
+                Text(AppText.translated(title)).font(.body.weight(.semibold))
             }
             .foregroundStyle(provider == .apple ? Color.white : WafferTheme.ink)
             .frame(maxWidth: .infinity, minHeight: 50)
@@ -325,7 +325,7 @@ struct InfoNote: View {
     let text: String
 
     var body: some View {
-        Label(text, systemImage: "info.circle")
+        Label(AppText.translated(text), systemImage: "info.circle")
             .font(.caption)
             .foregroundStyle(WafferTheme.muted)
             .padding(10)

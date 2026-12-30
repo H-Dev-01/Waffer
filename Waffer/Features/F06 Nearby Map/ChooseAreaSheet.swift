@@ -84,20 +84,13 @@ struct ChooseAreaSheet: View {
         .presentationBackground(WafferTheme.cream)
     }
 
-    private func countText(_ count: Int) -> String {
-        guard AppText.isArabic else { return "\(count) home business\(count == 1 ? "" : "es")" }
-        return count == 0 ? "لا توجد مشاريع منزلية"
-            : AppText.arabicCount(count, one: "مشروع منزلي واحد", two: "مشروعان منزليان",
-                                  few: "مشاريع منزلية", many: "مشروعًا منزليًا")
-    }
-
     private func row(_ area: Area) -> some View {
         let isSelected = area.id == (draft ?? discovery.selectedArea).id
         let count = discovery.businessCount(in: area)
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey(area.name)).font(.body.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                Text(countText(count))
+                Text(Area.countText(count))
                     .font(.caption).foregroundStyle(WafferTheme.muted)
             }
             Spacer()
@@ -111,6 +104,16 @@ struct ChooseAreaSheet: View {
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+extension Area {
+    /// "1 home business", "3 home businesses" (this sheet and the area step of the welcome flow).
+    static func countText(_ count: Int) -> String {
+        guard AppText.isArabic else { return "\(count) home business\(count == 1 ? "" : "es")" }
+        return count == 0 ? "لا توجد مشاريع منزلية"
+            : AppText.arabicCount(count, one: "مشروع منزلي واحد", two: "مشروعان منزليان",
+                                  few: "مشاريع منزلية", many: "مشروعًا منزليًا")
     }
 }
 
