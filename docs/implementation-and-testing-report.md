@@ -11,7 +11,7 @@ Status on 30 December 2026, `main` at `5890c3a`
 Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Bahrain, watch deal reels, order for pickup and earn rewards. Sellers and administrators each have their own part of the app.
 
 - **All ten planned features (F01–F10) are built and in `main`.** So are accounts (AUTH), the business account (F12), merchant posts (F13) and Arabic (RTL-1). So are the basket and checkout (F11), Arabic for every customer screen ([#159](https://github.com/H-Dev-01/Waffer/issues/159)), the app icon ([#148](https://github.com/H-Dev-01/Waffer/issues/148)) and the launch screen ([#161](https://github.com/H-Dev-01/Waffer/issues/161)).
-- **Every feature was tested by a team member who did not write it.** Testers opened 23 bug issues. 22 are closed and one is open: [#156](https://github.com/H-Dev-01/Waffer/issues/156), with a fix in review ([#163](https://github.com/H-Dev-01/Waffer/issues/163)).
+- **Every feature was tested by a team member who did not write it.** Testers opened 23 bug issues. 22 are closed and one is open: [#156](https://github.com/H-Dev-01/Waffer/issues/156). Its fix ([#163](https://github.com/H-Dev-01/Waffer/issues/163)) passed its test on 30 December and waits to be merged.
 - **All ten test cards are closed.** F04 ([#46](https://github.com/H-Dev-01/Waffer/issues/46)) passed its final test on 30 December. F09 ([#49](https://github.com/H-Dev-01/Waffer/issues/49)) passed the same day; its VoiceOver swipe check was not run, and the team agreed to close the card with that written here.
 - **The seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) and the accessibility pass ([#154](https://github.com/H-Dev-01/Waffer/issues/154)) passed their tests** and are in `main`.
 - **The end-to-end pass ([#53](https://github.com/H-Dev-01/Waffer/issues/53)) ran on 30 December on a clean install, and every step works.** It found one bug: in demo mode, the customer lost the points of an order after log out. It was fixed in [#147](https://github.com/H-Dev-01/Waffer/issues/147) and passed the retest the same day. Section 6 has the result.
@@ -37,7 +37,7 @@ Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Ba
 | Structure | One folder per feature in `Waffer/Features`, shared models and theme in `Waffer/Shared` |
 | Backend | Firebase Authentication and Cloud Firestore; Cloudinary for photos and videos |
 | Demo mode | The app also runs with sample data and no Firebase connection |
-| Teamwork | GitHub board, one branch per task, 70 pull requests (67 closed, 3 open) |
+| Teamwork | GitHub board, one branch per task, 71 pull requests (67 closed, 4 open) |
 
 Each task had a developer, a tester and a reviewer. The tester followed the test guide on the card, recorded pass or fail, and opened a bug issue for each problem. After the fix, the same tester tested again.
 
@@ -303,7 +303,7 @@ Developer: Abbas Naser. Hussain Mohammed tested [#149](https://github.com/H-Dev-
 | Accessibility pass ([#51](https://github.com/H-Dev-01/Waffer/issues/51)) | [#154](https://github.com/H-Dev-01/Waffer/issues/154) is merged. VoiceOver in the basket, checkout and admin screens was not tested |
 | Seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) | Merged. Two devices at once and the new rules are not tested. A like and a comment stayed after every approval, but not every case of the likes fix was tested |
 | Security rules ([#140](https://github.com/H-Dev-01/Waffer/issues/140)) | Merged. [#150](https://github.com/H-Dev-01/Waffer/issues/150) is merged, so they can be published. Then they need a test with two devices |
-| Open pull requests ([#163](https://github.com/H-Dev-01/Waffer/issues/163), [#167](https://github.com/H-Dev-01/Waffer/issues/167)) | [#163](https://github.com/H-Dev-01/Waffer/issues/163), the fix for the mobile number on an Arabic iPad, waits for its test. [#167](https://github.com/H-Dev-01/Waffer/issues/167) only updates the Xcode project settings and is not merged yet |
+| Open pull requests | [#163](https://github.com/H-Dev-01/Waffer/issues/163), the mobile number on an Arabic iPad, and [#167](https://github.com/H-Dev-01/Waffer/issues/167), the Xcode project settings, are tested and approved, but not merged yet. [#168](https://github.com/H-Dev-01/Waffer/issues/168), signing out closes the open pages, waits for its test. This report ([#151](https://github.com/H-Dev-01/Waffer/issues/151)) is merged last |
 
 On 29 December, Mohamed Aswad merged the ten pull requests that were open into one local copy of `main`. Only [#147](https://github.com/H-Dev-01/Waffer/issues/147) had a conflict, in `WafferApp.swift`. The app built with no errors and ran in demo mode on the iPhone 18 Pro simulator. With the two lines for [#138](https://github.com/H-Dev-01/Waffer/issues/138), each account kept its own points after log out. This copy was not pushed.
 
@@ -334,7 +334,9 @@ The launch screen ([#161](https://github.com/H-Dev-01/Waffer/issues/161)) also p
 - At the largest text size, a label overlaps the drawing on Add media ([#39](https://github.com/H-Dev-01/Waffer/issues/39)), and some words split on the seller's Orders screen ([#125](https://github.com/H-Dev-01/Waffer/issues/125)).
 - After logging out with no connection, offers and reels may not update until the app is opened again ([#139](https://github.com/H-Dev-01/Waffer/issues/139)).
 - Three colours are a little under the 4.5:1 contrast target: grey text in light mode (3.9:1), white on red buttons in dark mode (4.1:1) and red text on dark cards (4.3:1). They come from the Figma design, so the team kept them ([#154](https://github.com/H-Dev-01/Waffer/issues/154)).
-- On an iPad set to Arabic, the mobile number does not show while typing ([#156](https://github.com/H-Dev-01/Waffer/issues/156)). [#154](https://github.com/H-Dev-01/Waffer/issues/154) did not fix it. The new fix is in [#163](https://github.com/H-Dev-01/Waffer/issues/163) and waits for its test. Other number fields, such as the seller's pickup code and prices, may have the same problem.
+- On an iPad set to Arabic, the mobile number does not show while typing ([#156](https://github.com/H-Dev-01/Waffer/issues/156)). [#154](https://github.com/H-Dev-01/Waffer/issues/154) did not fix it. The new fix is in [#163](https://github.com/H-Dev-01/Waffer/issues/163). Abbas Naser tested it on 30 December on an iPad set to Arabic, and every step passed. It is not merged yet. Other number fields, such as the seller's pickup code and prices, may have the same problem.
+- After signing out, the open pages and the basket stay. The next person to sign in on the same device can see the last order page with its pickup code. The fix is in [#168](https://github.com/H-Dev-01/Waffer/issues/168) and waits for its test.
+- When a customer deletes their account, the daily play counts stay in Firestore. They hold the user ID and no other personal details ([#139](https://github.com/H-Dev-01/Waffer/issues/139)).
 - In Arabic, the daily check-in shows 20+ instead of +20 ([#149](https://github.com/H-Dev-01/Waffer/issues/149)).
 - The offer page still says "Taking orders" while the seller has paused pickup. The Review order screen does say that no times are available ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
 - There is no push notification when an order is accepted or ready, only the status in the app ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
