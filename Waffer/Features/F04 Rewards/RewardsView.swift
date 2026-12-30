@@ -92,7 +92,7 @@ struct RewardsView: View {
                isPresented: Binding(get: { shortOf != nil }, set: { if !$0 { shortOf = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("You need \(shortOf?.needed.formatted() ?? "") more points for \(shortOf?.item.title ?? "this voucher"). Earn points with every pickup order and the daily check-in.")
+            Text("You need \(shortOf?.needed.formatted(.number.locale(Locale(identifier: "en"))) ?? "") more points for \(shortOf?.item.title ?? "this voucher"). Earn points with every pickup order and the daily check-in.")
         }
     }
 

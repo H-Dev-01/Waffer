@@ -120,11 +120,11 @@ struct Business: Identifiable, Hashable {
     /// "1.4k" style review count.
     var reviewCountText: String {
         reviewCount >= 1000
-            ? (Double(reviewCount) / 1000).formatted(.number.precision(.fractionLength(1))) + "k"
+            ? (Double(reviewCount) / 1000).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en"))) + "k"
             : "\(reviewCount)"
     }
 
-    var ratingText: String { rating.formatted(.number.precision(.fractionLength(1))) }
+    var ratingText: String { rating.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en"))) }
 }
 
 // MARK: - Offer

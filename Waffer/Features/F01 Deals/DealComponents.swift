@@ -198,7 +198,7 @@ struct StarRating: View {
         HStack(spacing: 2) {
             if compact {
                 Image(systemName: "star.fill").foregroundStyle(WafferTheme.star)
-                Text(rating.formatted(.number.precision(.fractionLength(1)))).fontWeight(.semibold)
+                Text(rating.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en")))).fontWeight(.semibold)
             } else {
                 ForEach(0..<5, id: \.self) { index in
                     Image(systemName: Double(index) + 0.5 <= rating ? "star.fill"
@@ -210,7 +210,7 @@ struct StarRating: View {
         .font(.caption)
         // One VoiceOver stop for the whole rating, not one per star or a repeated label.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(rating.formatted(.number.precision(.fractionLength(1)))) out of 5 stars")
+        .accessibilityLabel("\(rating.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en")))) out of 5 stars")
     }
 }
 
