@@ -18,6 +18,7 @@ struct ContentView: View {
     @AppStorage("app.mode") private var mode: AppMode = .customer
     @Environment(AccountStore.self) private var account
     @Environment(BusinessAccountStore.self) private var business
+    @Environment(AppRouter.self) private var router
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
     /// The splash after the launch screen, once per launch (SplashView).
@@ -48,6 +49,10 @@ struct ContentView: View {
         }
         .onChange(of: mode, initial: true) { _, current in
             if current == .customer { business.endSellerSession() }
+        }
+        // The next account must not see the last one's open pages, such as an order's pickup code.
+        .onChange(of: account.isSignedIn) { _, isSignedIn in
+            if !isSignedIn { router.clear() }
         }
         // BE-1: with Firebase, accounts come from Firebase Auth and business applications are
         // followed live. Both do nothing in demo mode.

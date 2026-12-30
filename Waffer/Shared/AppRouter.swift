@@ -86,6 +86,15 @@ final class AppRouter {
         selectedTab = .home
     }
 
+    /// After signing out: the next account starts on Home, not on the last account's order page.
+    func clear() {
+        homePath.removeAll()
+        reelsPath.removeAll()
+        rewardsPath.removeAll()
+        profilePath.removeAll()
+        selectedTab = .home
+    }
+
     /// Replace the current stack, e.g. Order Placed -> My Orders -> Order Status.
     func reset(to routes: [AppRoute]) { path = routes }
 
