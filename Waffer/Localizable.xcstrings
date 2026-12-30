@@ -2231,6 +2231,26 @@
           }
         }
       }
+    },
+    "Deals from Bahrain's home businesses": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عروض من المشاريع المنزلية في البحرين"
+          }
+        }
+      }
+    },
+    "Made in Bahrain": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صُنع في البحرين"
+          }
+        }
+      }
     }
   }
 }
