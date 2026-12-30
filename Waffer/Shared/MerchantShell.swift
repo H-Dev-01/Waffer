@@ -137,18 +137,7 @@ extension View {
             }
             .toolbarVisibility(.hidden, for: .tabBar)   // the seller tab bar is drawn by MerchantRootView
         }
-    }
-}
-
-private struct MerchantComingSoon: View {
-    let title: String
-    let symbol: String
-    let message: String
-
-    var body: some View {
-        ContentUnavailableView(title, systemImage: symbol, description: Text(message))
-            .background(WafferTheme.cream.ignoresSafeArea())
-            .navigationTitle(title)
+        .toolbarVisibility(.hidden, for: .tabBar)       // on the first screens too, or an iPad shows both bars
     }
 }
 
@@ -165,7 +154,7 @@ struct SellerHeader: View {
             }
         } label: {
             HStack(spacing: 10) {
-                ArtworkView(symbol: business.symbol, cornerRadius: 20, symbolScale: 0.45)
+                ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 20, symbolScale: 0.45)
                     .frame(width: 40, height: 40)
                     .clipShape(.circle)
                 VStack(alignment: .leading, spacing: 1) {

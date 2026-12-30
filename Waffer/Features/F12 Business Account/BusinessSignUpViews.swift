@@ -200,6 +200,9 @@ struct BusinessSignInView: View {
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
+        // Return on the keyboard signs in, so the keyboard can't be in the way of the button.
+        .submitLabel(.go)
+        .onSubmit { if !email.isEmpty, !password.isEmpty { signIn() } }
         .wafferScreen("")
         .announces(error)
         .onChange(of: email) { error = nil }

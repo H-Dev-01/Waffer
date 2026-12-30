@@ -106,7 +106,7 @@ struct ProfileView: View {
                     ForEach(reels.savedReels.prefix(3)) { reel in
                         NavigationLink(value: AppRoute.savedReels) {
                             ZStack(alignment: .bottomLeading) {
-                                ArtworkView(symbol: reel.symbol, cornerRadius: 14)
+                                ReelThumbnail(reel: reel)
                                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
                                     .clipShape(.rect(cornerRadius: 14))
                                 Text(reel.business.name)
@@ -143,7 +143,7 @@ struct ProfileView: View {
                     ForEach(favourites) { business in
                         NavigationLink(value: AppRoute.business(business)) {
                             HStack(spacing: 12) {
-                                ArtworkView(symbol: business.symbol, cornerRadius: 10)
+                                ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 10)
                                     .frame(width: 44, height: 44)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(business.name).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)

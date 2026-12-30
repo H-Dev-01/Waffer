@@ -33,10 +33,10 @@ struct OpeningHours: Identifiable, Hashable {
         components.hour = minutes / 60
         components.minute = minutes % 60
         let date = Calendar.current.date(from: components) ?? .now
-        return date.formatted(date: .omitted, time: .shortened)
+        return AppText.time(date)
     }
 
-    var summary: String { isOpen ? "\(timeText(opensAt)) – \(timeText(closingMinute))" : "Closed" }
+    var summary: String { isOpen ? "\(timeText(opensAt)) – \(timeText(closingMinute))" : AppText.string("Closed") }
 }
 
 struct PickupSettings: Hashable {

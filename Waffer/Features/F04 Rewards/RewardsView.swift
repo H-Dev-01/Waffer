@@ -263,7 +263,7 @@ struct RewardsView: View {
             }
             row {
                 ForEach(CostFilter.allCases, id: \.self) { option in
-                    Button(option.rawValue) { costFilter = option }
+                    Button(LocalizedStringKey(option.rawValue)) { costFilter = option }
                         .font(.subheadline.weight(costFilter == option ? .semibold : .regular))
                         .foregroundStyle(costFilter == option ? Color.white : WafferTheme.ink)
                         .padding(.horizontal, 14)
@@ -282,7 +282,7 @@ struct RewardsView: View {
 
     private func voucherCard(_ item: CatalogueVoucher) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            ArtworkView(symbol: item.symbol, cornerRadius: 12).frame(height: 96)
+            ArtworkView(symbol: item.symbol, photoID: item.business.id, cornerRadius: 12).frame(height: 96)
             Text("\(item.cost, format: .number) pts").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.gold)
             Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(isLarge ? nil : 2)
                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
@@ -396,8 +396,8 @@ struct RewardsView: View {
                     ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
                         row(spacing: 4) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(LocalizedStringKey(entry.title)).font(.subheadline)
-                                Text(entry.date.formatted(.relative(presentation: .named)))
+                                Text(entry.displayTitle).font(.subheadline)
+                                Text(entry.date.formatted(.relative(presentation: .named).locale(AppText.locale)))
                                     .font(.caption).foregroundStyle(WafferTheme.muted)
                             }
                             if !isLarge { Spacer() }

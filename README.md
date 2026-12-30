@@ -86,6 +86,13 @@ Tutor: Haetham Alhaddad.
 - iOS **27.0** or later. Runs on iPhone and iPad simulators (tested on iPhone 18 Pro and iPad).
 - An internet connection the first time, so Xcode can download the Firebase package. The app itself also works offline in demo mode.
 
+## Before you run it
+
+- Xcode 27, with an iPhone or iPad simulator on iOS 27 or later. The first build downloads Firebase, so it needs the internet.
+- **Real data:** the app uses our Firebase project and Cloudinary. Create an account on the welcome page to use it.
+- **Demo mode (no internet or account needed):** in Xcode choose **Product > Scheme > Edit Scheme > Run > Arguments** and add `-waffer.backend.demoMode YES`. The app then uses only the sample data, and the demo sign-ins are shown on the sign-in screens.
+- **Arabic:** Profile > Language. Names, offers and descriptions that businesses write stay in the language they were written in.
+
 ## Running the app
 
 1. Clone the repository:

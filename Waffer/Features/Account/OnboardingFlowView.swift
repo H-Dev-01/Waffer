@@ -122,8 +122,8 @@ struct OnboardingFlowView: View {
                         .font(.title3)
                         .accessibilityHidden(true)   // read as "Selected" (below)
                 }
-                Text(category.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
-                Text(category.onboardingHint).font(.caption).foregroundStyle(WafferTheme.muted)
+                Text(LocalizedStringKey(category.rawValue)).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                Text(LocalizedStringKey(category.onboardingHint)).font(.caption).foregroundStyle(WafferTheme.muted)
                     .lineLimit(typeSize.isAccessibilitySize ? 8 : 2, reservesSpace: !typeSize.isAccessibilitySize)
             }
             .padding(14)
@@ -173,9 +173,9 @@ struct OnboardingFlowView: View {
                             Button { areaID = area.id } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(area.name).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
+                                        Text(LocalizedStringKey(area.name)).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                                         let count = discovery.businessCount(in: area)
-                                        Text(count == 1 ? "1 home business" : "\(count) home businesses")
+                                        Text(Area.countText(count))
                                             .font(.caption).foregroundStyle(WafferTheme.muted)
                                     }
                                     Spacer()
@@ -248,7 +248,7 @@ struct OnboardingFlowView: View {
 
     // MARK: Pieces
 
-    private func stepTitle(_ title: String, _ subtitle: String) -> some View {
+    private func stepTitle(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).wafferHeadlineFont(26).foregroundStyle(WafferTheme.ink)
                 .accessibilityAddTraits(.isHeader)
@@ -256,7 +256,7 @@ struct OnboardingFlowView: View {
         }
     }
 
-    private func bullet(_ symbol: String, _ text: String) -> some View {
+    private func bullet(_ symbol: String, _ text: LocalizedStringKey) -> some View {
         Label {
             Text(text).font(.subheadline)
         } icon: {
@@ -264,7 +264,7 @@ struct OnboardingFlowView: View {
         }
     }
 
-    private func footer(primary: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
+    private func footer(primary: LocalizedStringKey, disabled: Bool = false, action: @escaping () -> Void) -> some View {
         Button(primary, action: action)
             .buttonStyle(.wafferPrimary)
             .disabled(disabled)

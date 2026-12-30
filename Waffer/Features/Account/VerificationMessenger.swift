@@ -18,8 +18,8 @@ enum VerificationMessenger {
             let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
             guard granted else { return }
             let content = UNMutableNotificationContent()
-            content.title = "Waffer"
-            content.body = "Your Waffer code is \(code). It expires in 10 minutes."
+            content.title = AppText.string("Waffer")
+            content.body = AppText.string("Your Waffer code is \(code). It expires in 10 minutes.")
             content.sound = .default
             let request = UNNotificationRequest(identifier: "waffer.verification",
                                                 content: content,

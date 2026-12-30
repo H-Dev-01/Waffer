@@ -133,6 +133,11 @@ struct SearchView: View {
 
     private func resultCountText(_ count: Int) -> String {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
+        if AppText.isArabic {
+            let found = count == 0 ? "لا توجد نتائج"
+                : AppText.arabicCount(count, one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة")
+            return trimmed.isEmpty ? found : "\(found) عن «\(trimmed)»"
+        }
         let noun = count == 1 ? "result" : "results"
         return trimmed.isEmpty ? "\(count) \(noun)" : "\(count) \(noun) for “\(trimmed)”"
     }
@@ -143,7 +148,7 @@ struct SearchView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(filters.chips) { chip in
-                    FilterChip(title: chip.title) { filters.remove(chip) }
+                    FilterChip(title: AppText.translated(chip.title)) { filters.remove(chip) }
                 }
             }
         }
@@ -188,7 +193,7 @@ struct SearchView: View {
     }
 
     private func businessRow(_ result: BusinessResult) -> some View {
-        let subtitle = [result.offer?.title, result.business.area.name, DiscoveryStore.distanceText(result.distance)]
+        let subtitle = [result.offer?.title, AppText.translated(result.business.area.name), DiscoveryStore.distanceText(result.distance)]
             .compactMap { $0 }
             .joined(separator: " · ")
         return row(symbol: result.business.symbol, photoID: result.business.id, title: result.business.name, subtitle: subtitle)
@@ -260,7 +265,7 @@ struct SearchView: View {
                         filters.categories = [category]
                         searchFocused = false
                     } label: {
-                        Label(category.rawValue, systemImage: category.symbol)
+                        Label(LocalizedStringKey(category.rawValue), systemImage: category.symbol)
                             .font(.subheadline)
                             .foregroundStyle(WafferTheme.ink)
                             .padding(.horizontal, 14)
@@ -305,16 +310,19 @@ struct SearchView: View {
     /// e.g. No home business has a “pistachio kunafa” offer ending today with pickup. Try removing a filter.
     private var noResultsMessage: String {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
-        var text = trimmed.isEmpty ? "No home business has an offer" : "No home business has a “\(trimmed)” offer"
+        var parts = [trimmed.isEmpty ? AppText.string("No home business has an offer")
+                                     : AppText.string("No home business has a “\(trimmed)” offer")]
         if !filters.categories.isEmpty {
-            text += " in " + BusinessCategory.allCases.filter { filters.categories.contains($0) }
-                .map { $0.rawValue.lowercased() }.formatted(.list(type: .or))
+            let categories = BusinessCategory.allCases.filter { filters.categories.contains($0) }
+                .map { AppText.translated($0.rawValue).lowercased() }
+                .formatted(.list(type: .or).locale(AppText.locale))
+            parts.append(AppText.string("in \(categories)"))
         }
-        if filters.endingToday { text += " ending today" }
-        if filters.pickupOnly { text += " with pickup" }
-        text += "."
-        text += filters.isEmpty ? " Check the spelling or try another word." : " Try removing a filter."
-        return text
+        if filters.endingToday { parts.append(AppText.string("ending today")) }
+        if filters.pickupOnly { parts.append(AppText.string("with pickup")) }
+        return parts.joined(separator: " ") + ". "
+            + (filters.isEmpty ? AppText.string("Check the spelling or try another word.")
+                               : AppText.string("Try removing a filter."))
     }
 }
 
