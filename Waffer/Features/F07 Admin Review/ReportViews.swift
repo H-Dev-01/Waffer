@@ -238,7 +238,12 @@ struct ReportDetailView: View {
         if resolution == .hidden {
             switch item.target {
             case .reel(let id): reels.setHidden(true, reelID: id, byStaff: true)
-            case .offer(let id): discovery.hide(offerID: id)
+            case .offer(let id):
+                discovery.hide(offerID: id)
+                // The offer's reel shows the same offer, so it leaves Reels too.
+                for reel in reels.reels where reel.offerID == id {
+                    reels.setHidden(true, reelID: reel.id, byStaff: true)
+                }
             case .comment(let id, let reelID): reels.hideComment(id, on: reelID)
             }
         }

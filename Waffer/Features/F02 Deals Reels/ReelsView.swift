@@ -12,6 +12,7 @@ import AVKit
 
 struct ReelsView: View {
     @Environment(ReelStore.self) private var store
+    @Environment(DiscoveryStore.self) private var discovery
     @Environment(AppRouter.self) private var router
 
     enum Feed: String, CaseIterable { case forYou = "For you", following = "Following" }
@@ -24,13 +25,16 @@ struct ReelsView: View {
         _feed = State(initialValue: feed)
     }
 
-    private var reels: [Reel] { feed == .forYou ? store.forYou : store.following }
+    /// Without the reels of offers planned for a later day, which customers can't open yet (F05).
+    private var reels: [Reel] {
+        (feed == .forYou ? store.forYou : store.following).filter { !discovery.offerIsScheduled(for: $0) }
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
 
-            if feed == .following && store.following.isEmpty {
+            if feed == .following && reels.isEmpty {
                 FollowingEmptyState { feed = .forYou }
                     // 1 For you / Following tabs on a solid bar, so the list
                     // scrolls under the bar and not through the tabs (bug #83).
@@ -161,6 +165,11 @@ extension DiscoveryStore {
     /// offers are still loading, so a live offer is never shown as ended.
     func offerEnded(for reel: Reel, now: Date = .now) -> Bool {
         offers.first { $0.id == reel.offerID }?.isExpired(at: now) ?? false
+    }
+
+    /// The seller planned the reel's offer for a later day (F05), so it isn't on Home yet either.
+    func offerIsScheduled(for reel: Reel, now: Date = .now) -> Bool {
+        offers.first { $0.id == reel.offerID }.map { !$0.hasStarted(at: now) } ?? false
     }
 }
 
