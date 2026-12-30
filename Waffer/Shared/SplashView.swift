@@ -32,14 +32,8 @@ struct SplashView: View {
     /// Length of the whole timeline below.
     private static let duration = 2.0
 
-    /// The logo's size in points, as in LaunchLogo.
-    private let logoSize = CGSize(width: 200, height: 230)
-
-    /// The star's centre in the logo, so it turns and grows around itself.
-    private let starCentre = UnitPoint(x: 0.5, y: 81.0 / 230.0)
-
     /// Where every part is at one moment of the animation.
-    private struct Pose {
+    private nonisolated struct Pose: Sendable {
         var intro = 0.0      // tagline and footer: 0 hidden, 1 shown
         var turn = 0.0       // star rotation, degrees
         var scale = 1.0      // logo scale
@@ -49,13 +43,15 @@ struct SplashView: View {
     }
 
     var body: some View {
+        // Read here: the animator's closure isn't on the main actor, so it only gets plain values.
+        let isLeftToRight = layoutDirection == .leftToRight
         Group {
             if reduceMotion {
-                splash(Pose(intro: 1)).opacity(fadesOut ? 0 : 1)
+                Frame(pose: Pose(intro: 1), isLeftToRight: isLeftToRight).opacity(fadesOut ? 0 : 1)
             } else {
                 Color.clear
                     .keyframeAnimator(initialValue: Pose(), trigger: plays) { _, pose in
-                        splash(pose)
+                        Frame(pose: pose, isLeftToRight: isLeftToRight)
                     } keyframes: { _ in
                         // 1 Intro.
                         KeyframeTrack(\.intro) {
@@ -103,72 +99,85 @@ struct SplashView: View {
         }
     }
 
-    /// The splash at one pose. The red and the logo fill the whole screen, like the launch
-    /// screen; the footer keeps clear of the home indicator.
-    private func splash(_ pose: Pose) -> some View {
-        ZStack {
-            Color("LaunchBackground")
-                .mask {
-                    ZStack {
-                        Rectangle()
-                        star(pose, scale: pose.hole).blendMode(.destinationOut)
+    /// The splash at one pose. A separate view that is not tied to the main actor, so the
+    /// animator's closure can make it with no warning; SwiftUI still draws it on the main actor.
+    private nonisolated struct Frame: View {
+        let pose: Pose
+        let isLeftToRight: Bool
+
+        /// The logo's size in points, as in LaunchLogo.
+        private static let logoSize = CGSize(width: 200, height: 230)
+
+        /// The star's centre in the logo, so it turns and grows around itself.
+        private static let starCentre = UnitPoint(x: 0.5, y: 81.0 / 230.0)
+
+        /// The red and the logo fill the whole screen, like the launch screen; the footer
+        /// keeps clear of the home indicator.
+        @MainActor var body: some View {
+            ZStack {
+                Color("LaunchBackground")
+                    .mask {
+                        ZStack {
+                            Rectangle()
+                            star(scale: pose.hole).blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
                     }
-                    .compositingGroup()
-                }
-                .ignoresSafeArea()
+                    .ignoresSafeArea()
 
-            logo(pose)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ignoresSafeArea()
+                logo
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea()
 
-            footer
-                .opacity(pose.intro * pose.details)
-                .offset(y: 6 * (1 - pose.intro))
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 20)
-        }
-    }
-
-    /// The five logo layers and the tagline under "Waffer".
-    private func logo(_ pose: Pose) -> some View {
-        ZStack {
-            Image("SplashShadow").opacity(pose.details)
-            star(pose, scale: pose.scale).opacity(pose.fill)
-            Group {
-                Image("SplashRing")
-                Image("SplashLetter")
-                Image("SplashWordmark")
+                footer
+                    .opacity(pose.intro * pose.details)
+                    .offset(y: 6 * (1 - pose.intro))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 20)
             }
-            .scaleEffect(pose.scale, anchor: starCentre)
-            .opacity(pose.details)
         }
-        .frame(width: logoSize.width, height: logoSize.height)
-        .overlay(alignment: .top) {
-            Text("Deals from Bahrain's home businesses")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.85))
-                .multilineTextAlignment(.center)
-                .frame(width: 300)
-                .offset(y: logoSize.height - 10 + 8 * (1 - pose.intro))
-                .opacity(pose.intro * pose.details)
+
+        /// The five logo layers and the tagline under "Waffer".
+        @MainActor private var logo: some View {
+            ZStack {
+                Image("SplashShadow").opacity(pose.details)
+                star(scale: pose.scale).opacity(pose.fill)
+                Group {
+                    Image("SplashRing")
+                    Image("SplashLetter")
+                    Image("SplashWordmark")
+                }
+                .scaleEffect(pose.scale, anchor: Self.starCentre)
+                .opacity(pose.details)
+            }
+            .frame(width: Self.logoSize.width, height: Self.logoSize.height)
+            .overlay(alignment: .top) {
+                Text("Deals from Bahrain's home businesses")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                    .frame(width: 300)
+                    .offset(y: Self.logoSize.height - 10 + 8 * (1 - pose.intro))
+                    .opacity(pose.intro * pose.details)
+            }
         }
-    }
 
-    /// "MADE IN BAHRAIN" at the bottom, spaced out in English. Arabic letters join, so they
-    /// are never spaced out.
-    private var footer: some View {
-        Text("Made in Bahrain")
-            .font(.system(size: 11, weight: .semibold))
-            .textCase(.uppercase)
-            .tracking(layoutDirection == .leftToRight ? 2.4 : 0)
-            .foregroundStyle(.white.opacity(0.7))
-    }
+        /// "MADE IN BAHRAIN" at the bottom, spaced out in English. Arabic letters join, so they
+        /// are never spaced out.
+        @MainActor private var footer: some View {
+            Text("Made in Bahrain")
+                .font(.system(size: 11, weight: .semibold))
+                .textCase(.uppercase)
+                .tracking(isLeftToRight ? 2.4 : 0)
+                .foregroundStyle(.white.opacity(0.7))
+        }
 
-    /// The white khatam star at the given size, turned with the pose.
-    private func star(_ pose: Pose, scale: Double) -> some View {
-        Image("SplashStar")
-            .rotationEffect(.degrees(pose.turn), anchor: starCentre)
-            .scaleEffect(scale, anchor: starCentre)
+        /// The white khatam star at the given size, turned with the pose.
+        @MainActor private func star(scale: Double) -> some View {
+            Image("SplashStar")
+                .rotationEffect(.degrees(pose.turn), anchor: Self.starCentre)
+                .scaleEffect(scale, anchor: Self.starCentre)
+        }
     }
 }
 
