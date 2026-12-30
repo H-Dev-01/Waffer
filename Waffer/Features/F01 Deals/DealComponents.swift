@@ -43,6 +43,9 @@ struct ArtworkView: View {
                             Color.clear
                         }
                     }
+                    // Clipping hides a tall photo's overflow but doesn't stop it taking taps meant
+                    // for the card above or below. The artwork behind it keeps the photo tappable.
+                    .allowsHitTesting(false)
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
                 }
