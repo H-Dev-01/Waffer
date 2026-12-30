@@ -137,6 +137,7 @@ extension View {
             }
             .toolbarVisibility(.hidden, for: .tabBar)   // the seller tab bar is drawn by MerchantRootView
         }
+        .toolbarVisibility(.hidden, for: .tabBar)       // on the first screens too, or an iPad shows both bars
     }
 }
 

@@ -409,7 +409,7 @@ struct SavedReelsView: View {
                             // Tap plays the reel (S.5, element 2)
                             Button { router.push(.savedReel(reel.id)) } label: {
                                 ZStack(alignment: .bottomLeading) {
-                                    ReelThumbnail(reel: reel)
+                                    ReelThumbnail(reel: reel).allowsHitTesting(false)
                                     LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
                                         .clipShape(.rect(cornerRadius: 14))
                                     VStack(alignment: .leading, spacing: 2) {
@@ -420,6 +420,7 @@ struct SavedReelsView: View {
                                     .padding(10)
                                 }
                                 .aspectRatio(9 / 16, contentMode: .fit)
+                                .contentShape(.rect(cornerRadius: 14))   // a wide picture stays inside the tile
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint("Plays the reel")
