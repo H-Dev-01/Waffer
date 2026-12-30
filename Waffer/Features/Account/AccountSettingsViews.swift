@@ -132,6 +132,7 @@ private struct DeleteAccountSheet: View {
                 .padding(20)
             }
             .background(WafferTheme.cream.ignoresSafeArea())
+            .announces(error)
             .onChange(of: password) { error = nil }
         }
         .presentationDetents([.large])
@@ -163,6 +164,7 @@ struct EditProfileView: View {
     @State private var submitted = false
     @State private var serverError: String?
     @State private var saved = false
+    @State private var isWorking = false
 
     private var nameError: String? { AccountValidation.isValidName(fullName) ? nil : "Enter your full name." }
     private var mobileError: String? {
@@ -178,11 +180,11 @@ struct EditProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(account.currentUser?.initials ?? "W")
-                    .font(.wafferHeadline(28))
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 80 pt circle
+                    .wafferHeadlineFont(28)
                     .foregroundStyle(WafferTheme.red)
                     .frame(width: 80, height: 80)
                     .background(WafferTheme.redSoft, in: .circle)
+                    .decorativeIcon()   // stays inside its circle; the name is in the field below
                     .frame(maxWidth: .infinity)
                 AuthField(label: "Full name", placeholder: "Your full name", text: $fullName,
                           error: submitted ? (nameError ?? serverError) : nil, contentType: .name, autocapitalize: .words)
@@ -201,14 +203,16 @@ struct EditProfileView: View {
                     Label("Profile updated", systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.green)
                 }
-                Button("Save changes", action: save)
+                Button(isWorking ? "Saving…" : "Save changes", action: save)
                     .buttonStyle(.wafferPrimary)
-                    .disabled(!hasChanges)
+                    .disabled(!hasChanges || isWorking)
             }
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
         .wafferScreen("Edit profile")
+        .announces(serverError)
+        .announces(saved ? "Profile updated" : nil)
         .onAppear {
             guard let user = account.currentUser, fullName.isEmpty else { return }
             fullName = user.fullName
@@ -220,9 +224,11 @@ struct EditProfileView: View {
 
     private func save() {
         submitted = true
-        guard nameError == nil else { return }
+        guard nameError == nil, !isWorking else { return }
         guard let user = account.currentUser else { return }
+        isWorking = true
         Task {
+            defer { isWorking = false }
             do {
                 // Only the name changes; the checked email and mobile are kept as they are.
                 try await account.updateProfile(fullName: fullName, email: user.email, mobile: user.mobile)
@@ -246,6 +252,7 @@ struct ChangePasswordView: View {
     @State private var submitted = false
     @State private var currentError: String?
     @State private var done = false
+    @State private var isWorking = false
 
     var body: some View {
         ScrollView {
@@ -267,28 +274,33 @@ struct ChangePasswordView: View {
                     Label("Password changed", systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.green)
                 }
-                Button("Update password", action: change)
+                Button(isWorking ? "Updating…" : "Update password", action: change)
                     .buttonStyle(.wafferPrimary)
-                    .disabled(current.isEmpty || new.isEmpty || confirm.isEmpty)
+                    .disabled(current.isEmpty || new.isEmpty || confirm.isEmpty || isWorking)
             }
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
         .wafferScreen("Change password")
+        .announces(currentError)
+        .announces(done ? "Password changed" : nil)
         .onChange(of: current) { currentError = nil }
     }
 
     private func change() {
         submitted = true
-        guard AccountValidation.isValidPassword(new), confirm == new, new != current else { return }
+        guard AccountValidation.isValidPassword(new), confirm == new, new != current, !isWorking else { return }
+        isWorking = true
         Task {
             do {
                 try await account.changePassword(current: current, new: new)
+                isWorking = false
                 withAnimation { done = true }
                 current = ""; new = ""; confirm = ""; submitted = false
                 try? await Task.sleep(for: .seconds(1.2))
                 dismiss()
             } catch {
+                isWorking = false
                 currentError = (error as? LocalizedError)?.errorDescription
             }
         }

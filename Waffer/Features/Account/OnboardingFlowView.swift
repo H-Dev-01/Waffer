@@ -16,6 +16,8 @@ struct OnboardingFlowView: View {
     @Environment(DiscoveryStore.self) private var discovery
     @Environment(LocationService.self) private var location
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     @State private var step = 0
     @State private var interests: Set<BusinessCategory> = []
     @State private var areaID: String?
@@ -54,8 +56,10 @@ struct OnboardingFlowView: View {
     private var header: some View {
         HStack(spacing: 12) {
             if step > 0 {
-                Button { step -= 1 } label: { Image(systemName: "chevron.left").fontWeight(.semibold) }
-                    .accessibilityLabel("Back")
+                Button { step -= 1 } label: {
+                    Image(systemName: "chevron.backward").fontWeight(.semibold).tapArea(12)   // flips in Arabic
+                }
+                .accessibilityLabel("Back")
             }
             HStack(spacing: 6) {
                 ForEach(0..<stepCount, id: \.self) { index in
@@ -82,7 +86,9 @@ struct OnboardingFlowView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     stepTitle("What do you love from home businesses?",
                               "Pick a few. We'll show these first on Home. You can change them any time.")
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                    // One per row at the largest text sizes, so the names don't break inside a word.
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12),
+                                             count: typeSize.isAccessibilitySize ? 1 : 2),
                               spacing: 12) {
                         ForEach(BusinessCategory.allCases) { category in
                             interestTile(category)
@@ -109,14 +115,16 @@ struct OnboardingFlowView: View {
                         .foregroundStyle(selected ? Color.white : WafferTheme.red)
                         .frame(width: 44, height: 44)
                         .background(selected ? WafferTheme.red : WafferTheme.redSoft, in: .rect(cornerRadius: 12))
+                        .decorativeIcon()
                     Spacer()
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(selected ? WafferTheme.red : WafferTheme.border)
+                        .foregroundStyle(selected ? WafferTheme.red : WafferTheme.muted)
                         .font(.title3)
+                        .accessibilityHidden(true)   // read as "Selected" (below)
                 }
                 Text(category.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.ink)
                 Text(category.onboardingHint).font(.caption).foregroundStyle(WafferTheme.muted)
-                    .lineLimit(2, reservesSpace: true)
+                    .lineLimit(typeSize.isAccessibilitySize ? 8 : 2, reservesSpace: !typeSize.isAccessibilitySize)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -143,6 +151,7 @@ struct OnboardingFlowView: View {
                                 .foregroundStyle(WafferTheme.red)
                                 .frame(width: 40, height: 40)
                                 .background(WafferTheme.redSoft, in: .circle)
+                                .decorativeIcon()
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Use current location").font(.subheadline.weight(.semibold))
                                 Text(location.isDenied ? "Location is off. Turn it on in Settings, or pick an area."
@@ -172,7 +181,8 @@ struct OnboardingFlowView: View {
                                     Spacer()
                                     Image(systemName: areaID == area.id ? "largecircle.fill.circle" : "circle")
                                         .font(.title3)
-                                        .foregroundStyle(areaID == area.id ? WafferTheme.red : WafferTheme.border)
+                                        .foregroundStyle(areaID == area.id ? WafferTheme.red : WafferTheme.muted)
+                                        .accessibilityHidden(true)
                                 }
                                 .padding(.vertical, 12)
                                 .contentShape(.rect)
@@ -199,11 +209,11 @@ struct OnboardingFlowView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     Image(systemName: "bell.badge.fill")
-                        .font(.wafferNumber(44, weight: .regular))
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 104 pt circle
+                        .wafferNumberFont(44, weight: .regular)
                         .foregroundStyle(WafferTheme.red)
                         .frame(width: 104, height: 104)
                         .background(WafferTheme.redSoft, in: .circle)
+                        .decorativeIcon()
                         .padding(.top, 24)
                     stepTitle("Don't miss a fresh batch",
                               "Get a nudge when home businesses near you post offers, and before your vouchers and saved offers end.")
@@ -240,7 +250,8 @@ struct OnboardingFlowView: View {
 
     private func stepTitle(_ title: String, _ subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(Font.wafferHeadline(26)).foregroundStyle(WafferTheme.ink)
+            Text(title).wafferHeadlineFont(26).foregroundStyle(WafferTheme.ink)
+                .accessibilityAddTraits(.isHeader)
             Text(subtitle).font(.subheadline).foregroundStyle(WafferTheme.muted)
         }
     }

@@ -75,6 +75,8 @@ struct BusinessStatusView: View {
             if isRefreshing { ProgressView().tint(.white) } else { Text("Refresh status") }
         }
         .buttonStyle(.wafferPrimary)
+        .accessibilityLabel(isRefreshing ? "Checking the status" : "Refresh status")
+        .announces(refreshNote)
         Button("Sign out") { business.signOutApplicant() }
             .buttonStyle(.wafferSecondary)
     }
@@ -87,15 +89,15 @@ struct BusinessStatusView: View {
                title: "You're approved to sell",
                message: "Waffer approved \(application.businessName). Finish these steps to get your first order.")
 
-        HStack(spacing: 12) {
+        AdaptiveStack(spacing: 12) { isStacked in
             ArtworkView(symbol: application.symbol, cornerRadius: 22, symbolScale: 0.45)
                 .frame(width: 44, height: 44).clipShape(.circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(application.businessName).font(.subheadline.weight(.semibold))
                 Text("\(application.plan.title) plan · \(application.area.name)").font(.caption).foregroundStyle(WafferTheme.muted)
             }
-            Spacer()
-            Pill(text: "\(application.plan.title) active", foreground: WafferTheme.red, background: WafferTheme.redSoft)
+            if !isStacked { Spacer() }
+            Pill(text: "\(application.plan.title) active", foreground: WafferTheme.redDark, background: WafferTheme.redSoft)
         }
         .wafferCard(padding: 12)
 
@@ -127,7 +129,8 @@ struct BusinessStatusView: View {
                message: "Waffer couldn't approve \(application.businessName) yet. You can fix the details below and send it again.")
 
         VStack(alignment: .leading, spacing: 6) {
-            Text("Reason from Waffer").font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(WafferTheme.red)
+            Text("Reason from Waffer").font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(WafferTheme.redDark)
+                .accessibilityAddTraits(.isHeader)
             if let reason = application.declineReason {
                 Text(reason.applicantTitle).font(.subheadline.weight(.bold))
                 Text(reason.applicantDetail(cr: application.crNumber)).font(.subheadline)
@@ -171,18 +174,30 @@ struct BusinessStatusView: View {
                         title: String, message: String) -> some View {
         VStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.wafferNumber(28, weight: filled ? .semibold : .regular))
+                .wafferNumberFont(28, weight: filled ? .semibold : .regular)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // stays inside its 72 pt circle
                 .foregroundStyle(tint)
                 .frame(width: 72, height: 72)
                 .background(background, in: .circle)
                 .accessibilityHidden(true)
-            Text(title).font(.wafferHeadline(28)).multilineTextAlignment(.center)
+            Text(title).wafferHeadlineFont(28).multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             Text(message).font(.subheadline).foregroundStyle(WafferTheme.muted).multilineTextAlignment(.center)
         }
     }
 
-    private enum StepState { case done, current, upcoming }
+    private enum StepState {
+        case done, current, upcoming
+
+        /// What the circle's colour shows, for VoiceOver.
+        var spoken: String {
+            switch self {
+            case .done: "Done"
+            case .current: "Now"
+            case .upcoming: "Not started"
+            }
+        }
+    }
     @ScaledMetric(relativeTo: .subheadline) private var timelineDot = 22.0
 
     private func timelineRow(state: StepState, title: String, detail: String, isLast: Bool) -> some View {
@@ -211,11 +226,12 @@ struct BusinessStatusView: View {
                 Text(title).font(.subheadline.weight(.semibold))
                     .foregroundStyle(state == .upcoming ? WafferTheme.muted : WafferTheme.ink)
                 Text(detail).font(.caption)
-                    .foregroundStyle(state == .current ? WafferTheme.gold : WafferTheme.muted)
+                    .foregroundStyle(state == .current ? WafferTheme.goldDark : WafferTheme.muted)
             }
             Spacer()
         }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(state.spoken)
     }
 
     private var summaryCard: some View {
@@ -234,26 +250,33 @@ struct BusinessStatusView: View {
 
     private func checklistRow(number: Int?, title: String, detail: String,
                               action: String? = nil, perform: (() -> Void)? = nil) -> some View {
-        HStack(spacing: 12) {
+        // The button goes under the text at the largest text sizes.
+        AdaptiveStack(spacing: 12) { isStacked in
             if let number {
                 Text("\(number)").font(.caption.weight(.bold))
                     .frame(width: 26, height: 26)
                     .background(WafferTheme.beige, in: .circle)
+                    .decorativeIcon()
             } else {
                 Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .background(WafferTheme.green, in: .circle)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityLabel("Done")
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))
                 Text(detail).font(.caption).foregroundStyle(WafferTheme.muted)
             }
-            Spacer()
+            .accessibilityElement(children: .combine)
+            if !isStacked { Spacer() }
             if let action, let perform {
                 Button(action, action: perform).font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.red)
+                    .accessibilityLabel("\(action): \(title)")
             }
         }
         .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func nextRow(_ title: String, _ detail: String) -> some View {

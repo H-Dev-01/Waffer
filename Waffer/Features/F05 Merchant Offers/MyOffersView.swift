@@ -18,6 +18,7 @@ struct MyOffersView: View {
     @State private var filter: MerchantOfferStatus?
     @State private var rejecting: MerchantOffer?
     @State private var deleting: MerchantOffer?
+    @State private var discarding: MerchantOffer?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -45,7 +46,12 @@ struct MyOffersView: View {
 
                     statusChips(now: context.date)                    // 3
 
-                    if offers.isEmpty {
+                    if offers.isEmpty, store.isLoading {
+                        ProgressView("Loading your offers…")
+                            .tint(WafferTheme.red)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 40)
+                    } else if offers.isEmpty {
                         emptyState
                     } else {
                         VStack(spacing: 0) {
@@ -79,6 +85,13 @@ struct MyOffersView: View {
             Button("Delete draft", role: .destructive) { store.delete(id: offer.id) }
         } message: { offer in
             Text("“\(offer.title.isEmpty ? "Untitled offer" : offer.title)” will be removed. This can't be undone.")
+        }
+        .confirmationDialog("Discard your changes?", isPresented: Binding(get: { discarding != nil },
+                                                                        set: { if !$0 { discarding = nil } }),
+                            titleVisibility: .visible, presenting: discarding) { offer in
+            Button("Discard changes", role: .destructive) { store.discardEdits(id: offer.id) }
+        } message: { offer in
+            Text("The changes to “\(offer.title)” that you didn't send will be lost. The offer itself stays as it is.")
         }
     }
 
@@ -155,12 +168,12 @@ struct MyOffersView: View {
             }
             if store.hasUnsentEdits(id: offer.id) {
                 Button("Discard unsent changes", systemImage: "arrow.uturn.backward", role: .destructive) {
-                    store.discardEdits(id: offer.id)
+                    discarding = offer
                 }
             }
             #if DEBUG
-            if status == .pending {
-                // Until F07 (admin review) is merged, the tester can play the admin.
+            if status == .pending, !store.isLive {
+                // In demo mode the tester can play the admin. Live, only the admin console decides.
                 Section("Simulate admin (until F07 is merged)") {
                     Button("Approve", systemImage: "checkmark") { store.approve(id: offer.id, publishTo: discovery) }
                     Button("Reject…", systemImage: "xmark") { rejecting = offer }
@@ -178,7 +191,9 @@ struct MyOffersView: View {
             if offer.isScheduled(at: now) {
                 return "Customers see it from \(offer.startDate.formatted(.dateTime.day().month(.abbreviated)))"
             }
-            return "Ends \(offer.endDate.formatted(.dateTime.day().month(.abbreviated))) · \(offer.views) views · \(offer.orders) orders"
+            let ends = "Ends \(offer.endDate.formatted(.dateTime.day().month(.abbreviated)))"
+            // Views and orders are only sample numbers; nothing counts them in Firestore yet.
+            return store.isLive ? ends : "\(ends) · \(offer.views) views · \(offer.orders) orders"
         case .pending:
             guard let submitted = offer.submittedAt else { return "Waiting for review" }
             return Calendar.current.isDateInToday(submitted)
@@ -187,7 +202,8 @@ struct MyOffersView: View {
         case .draft:
             return "Not submitted yet"
         case .expired:
-            return "Ended \(offer.endDate.formatted(.dateTime.day().month(.abbreviated))) · \(offer.orders) orders"
+            let ended = "Ended \(offer.endDate.formatted(.dateTime.day().month(.abbreviated)))"
+            return store.isLive ? ended : "\(ended) · \(offer.orders) orders"
         case .rejected:
             return "Reason: \(offer.rejectionReason ?? "See the admin's note.") Edit and resubmit."
         }
@@ -242,6 +258,7 @@ struct OfferMediaThumbnail: View {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 ArtworkView(symbol: offer.category.symbol, cornerRadius: 0, symbolScale: 0.4)
+                    .overlay { if let url = offer.media?.photoURL { RemotePhoto(url: url, width: 200) } }
             }
         }
         .frame(width: size, height: size)

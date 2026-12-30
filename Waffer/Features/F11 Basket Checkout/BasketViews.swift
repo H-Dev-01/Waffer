@@ -37,10 +37,15 @@ struct AddToBasketSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 ArtworkView(symbol: item.symbol, cornerRadius: 16)
                     .frame(height: typeSize.isAccessibilitySize ? 120 : 200)
-                HStack(alignment: .firstTextBaseline) {
+                // The price goes under the name at the largest text sizes, and never breaks inside
+                // "BD 3.600" (Ali's note on #144).
+                AdaptiveStack(alignment: .firstTextBaseline, spacing: 8) { isStacked in
                     Text(item.name).font(.title3.weight(.bold))
-                    Spacer()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if !isStacked { Spacer(minLength: 0) }
                     Text(unitPrice.bd).font(.subheadline.weight(.bold)).foregroundStyle(WafferTheme.red)
+                        .lineLimit(1).fixedSize()
                 }
                 Text(description)
                     .font(.subheadline)
@@ -68,7 +73,8 @@ struct AddToBasketSheet: View {
         .presentationBackground(WafferTheme.cream)
         .alert("Start a new basket?", isPresented: $confirmingReplace) {
             Button("Start new basket", role: .destructive) { commit() }
-            Button("Keep current basket", role: .cancel) {}
+            // Nothing more to do here, so the sheet closes too (Ali's note on #144).
+            Button("Keep current basket", role: .cancel) { dismiss() }
         } message: {
             Text("Your basket has items from \(basket.business?.name ?? "another home business"). A basket can only hold items from one home business.")
         }
@@ -154,16 +160,20 @@ struct BasketView: View {
             Button("Clear") { confirmingClear = true }
                 .fontWeight(.semibold)
                 .foregroundStyle(WafferTheme.red)))
-        .confirmationDialog("Clear your basket?", isPresented: $confirmingClear, titleVisibility: .visible) {
+        // An alert, like "Start a new basket?": the dialog opened at the bottom, far from Clear.
+        .alert("Clear your basket?", isPresented: $confirmingClear) {
             Button("Clear basket", role: .destructive) { withAnimation { basket.clear() } }
+            Button("Keep basket", role: .cancel) {}
+        } message: {
+            Text(basket.itemCount == 1 ? "This removes the item in it." : "This removes all \(basket.itemCount) items.")
         }
     }
 
     private func filled(_ business: Business) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                // Business
-                HStack(spacing: 12) {
+                // Business ("View menu" goes under the name at the largest text sizes)
+                AdaptiveStack(spacing: 12) { isStacked in
                     ArtworkView(symbol: business.symbol, cornerRadius: 22, symbolScale: 0.45)
                         .frame(width: 44, height: 44)
                         .clipShape(.circle)
@@ -171,7 +181,7 @@ struct BasketView: View {
                         Text(business.name).font(.subheadline.weight(.semibold))
                         Text("Home business · \(business.area.name)").font(.caption).foregroundStyle(WafferTheme.muted)
                     }
-                    Spacer()
+                    if !isStacked { Spacer() }
                     Button("View menu") { router.push(.business(business)) }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(WafferTheme.red)
@@ -192,9 +202,12 @@ struct BasketView: View {
                                 .foregroundStyle(WafferTheme.red)
                                 .frame(width: 28, height: 28)
                                 .background(WafferTheme.redSoft, in: .circle)
+                                .decorativeIcon()
                             Text("Add more items").font(.subheadline.weight(.semibold)).foregroundStyle(WafferTheme.red)
                             Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.ink)
+                            // "forward" points left in Arabic.
+                            Image(systemName: "chevron.forward").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.ink)
+                                .accessibilityHidden(true)
                         }
                         .padding(14)
                         .contentShape(.rect)
@@ -227,6 +240,14 @@ struct BasketView: View {
     }
 
     private var empty: some View {
+        // Scrolls only when it doesn't fit (largest text sizes).
+        ViewThatFits(in: .vertical) {
+            emptyContent
+            ScrollView { emptyContent }
+        }
+    }
+
+    private var emptyContent: some View {
         VStack(spacing: 14) {
             Spacer()
             Image(systemName: "basket")
@@ -234,7 +255,10 @@ struct BasketView: View {
                 .foregroundStyle(WafferTheme.red)
                 .frame(width: 64, height: 64)
                 .background(WafferTheme.redSoft, in: .circle)
+                .decorativeIcon()
             Text("Your basket is empty").font(.title3.weight(.bold))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             Text("Add dishes, sweets or crafts from any home business and they'll wait for you here.")
                 .font(.subheadline)
                 .foregroundStyle(WafferTheme.muted)
@@ -278,6 +302,7 @@ private struct BasketLineRow: View {
                 let oldPrice = Text((item.price * Double(line.quantity)).bd)
                     .font(.caption).strikethrough().foregroundStyle(WafferTheme.muted)
                     .lineLimit(1).fixedSize()
+                    .accessibilityLabel("Was \((item.price * Double(line.quantity)).bd)")
                 if unit < item.price {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 6) { price; oldPrice }
@@ -287,6 +312,7 @@ private struct BasketLineRow: View {
                     price
                 }
             }
+            .accessibilityElement(children: .combine)   // name, details and price in one swipe
             if !typeSize.isAccessibilitySize { Spacer(minLength: 6) }
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 8) {
                 ItemQuantityStepper(itemName: item.name,
@@ -302,6 +328,7 @@ private struct BasketLineRow: View {
                     Label("Remove", systemImage: "trash.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(WafferTheme.red)
+                        .tapArea(8)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove \(item.name)")
@@ -355,6 +382,11 @@ struct ItemQuantityStepper: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
 
+    /// The circles grow with the text up to 44 pt, and the − and + stop growing before they get
+    /// bigger than their circle (Ali's note on #144).
+    @ScaledMetric(relativeTo: .caption) private var scaledCircle: CGFloat = 28
+    private var circle: CGFloat { min(scaledCircle, 44) }
+
     var body: some View {
         HStack(spacing: 14) {
             stepButton("minus", enabled: value > range.lowerBound) { value -= 1 }
@@ -379,8 +411,10 @@ struct ItemQuantityStepper: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.caption.weight(.bold))
-                .frame(width: 28, height: 28)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: circle, height: circle)
                 .background(WafferTheme.card, in: .circle)
+                .tapArea(8)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

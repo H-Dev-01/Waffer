@@ -8,10 +8,15 @@
 //  The seller's Play & Win campaigns. F04 (Abbas Naser) lists
 //  `playableCampaigns()` in the customers' Play & Win screen and calls
 //  `recordPlay(campaignID:won:)` / `recordRewardUsed(campaignID:)`.
+//  BE-6: when the app is live, campaigns are in Firestore (campaigns/{id}) and every play
+//  raises the seller's numbers. In demo mode, and for customers until the first real
+//  campaign exists, the samples are shown.
 //
 
 import Foundation
 import Observation
+import OSLog
+import FirebaseFirestore
 
 @Observable
 final class CampaignStore {
@@ -19,6 +24,19 @@ final class CampaignStore {
     private(set) var campaigns: [RewardCampaign]
     /// Campaigns run by other home businesses – customers see these in Play & Win (F04).
     private(set) var otherBusinessCampaigns: [RewardCampaign]
+
+    // Live data (BE-6)
+
+    /// The seller's business, set by the seller side (MerchantRootView).
+    var sellerBusiness = SampleData.ummAli {
+        didSet { if oldValue != sellerBusiness { rebuildCampaigns() } }
+    }
+    /// True once the app is signed in and follows Firestore.
+    private(set) var isLive = false
+    /// Live, but nobody has started a campaign yet: customers still see the samples.
+    private(set) var isShowingSamples = false
+    @ObservationIgnored private var records: [(id: UUID, record: CampaignRecord)] = []
+    @ObservationIgnored private var businesses: [UUID: Business] = [:]
 
     init(sample: Bool = true) {
         campaigns = sample ? Self.sampleCampaigns() : []
@@ -57,6 +75,8 @@ final class CampaignStore {
 
     /// Live and paused first (newest first), then ended.
     func sortedCampaigns(now: Date = .now) -> [RewardCampaign] {
+        // A seller never sees sample numbers as their own.
+        if isShowingSamples { return [] }
         let order: [CampaignStatus] = [.live, .paused, .ended]
         return campaigns.sorted { lhs, rhs in
             let left = order.firstIndex(of: lhs.status(at: now)) ?? 0
@@ -88,11 +108,23 @@ final class CampaignStore {
     func save(_ campaign: RewardCampaign) {
         if let index = campaigns.firstIndex(where: { $0.id == campaign.id }) {
             campaigns[index] = campaign
+            saveLive("campaign", id: campaign.id) { [record = CampaignRecord(campaign, business: sellerBusiness)] batch, document in
+                batch.updateData(record.rules, forDocument: document)
+            }
         } else {
+            if isShowingSamples {
+                isShowingSamples = false
+                campaigns = []
+                otherBusinessCampaigns = []
+            }
             var campaign = campaign
             campaign.storedStatus = .live
             campaign.createdAt = .now
+            if isLive { campaign.business = sellerBusiness }
             campaigns.append(campaign)
+            saveLive("new campaign", id: campaign.id) { [record = CampaignRecord(campaign, business: sellerBusiness)] batch, document in
+                try batch.setData(from: record, forDocument: document)
+            }
         }
     }
 
@@ -101,6 +133,10 @@ final class CampaignStore {
         guard let index = campaigns.firstIndex(where: { $0.id == id }),
               campaigns[index].status() != .ended else { return }
         campaigns[index].storedStatus = campaigns[index].storedStatus == .paused ? .live : .paused
+        let status = campaigns[index].storedStatus.rawValue
+        saveLive("campaign status", id: id) { batch, document in
+            batch.updateData(["status": status], forDocument: document)
+        }
     }
 
     func end(id: UUID) {
@@ -108,6 +144,10 @@ final class CampaignStore {
         campaigns[index].storedStatus = .ended
         campaigns[index].endReason = .endedBySeller
         campaigns[index].endedAt = .now
+        saveLive("ended campaign", id: id) { batch, document in
+            batch.updateData(["status": CampaignStatus.ended.rawValue, "endReason": CampaignRecord.endedBySeller,
+                              "endedAt": Timestamp(date: .now)], forDocument: document)
+        }
     }
 
     // MARK: Customer activity (F04)
@@ -115,6 +155,9 @@ final class CampaignStore {
     func recordPlay(campaignID: UUID, won: Bool) {
         update(campaignID) { campaign in
             guard campaign.status() == .live else { return }
+            var counts: [String: Any] = ["plays": FieldValue.increment(Int64(1))]
+            if won, campaign.issued < campaign.winnersCap { counts["issued"] = FieldValue.increment(Int64(1)) }
+            saveLive("play", id: campaignID) { batch, document in batch.updateData(counts, forDocument: document) }
             campaign.plays += 1
             if won, campaign.issued < campaign.winnersCap {
                 campaign.issued += 1
@@ -129,8 +172,72 @@ final class CampaignStore {
 
     func recordRewardUsed(campaignID: UUID) {
         update(campaignID) { campaign in
-            if campaign.used < campaign.issued { campaign.used += 1 }
+            guard campaign.used < campaign.issued else { return }
+            campaign.used += 1
+            saveLive("used reward", id: campaignID) { batch, document in
+                batch.updateData(["used": FieldValue.increment(Int64(1))], forDocument: document)
+            }
         }
+    }
+
+    // MARK: Live data (BE-6)
+
+    /// Follows every campaign until the app quits: customers play them, the seller sees the numbers.
+    func follow() async {
+        guard Backend.isLive else { return }
+        do { try await Backend.ensureSignedIn() } catch {
+            Backend.log.error("Campaigns stay on sample data: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        isLive = true
+        if records.isEmpty { isShowingSamples = true }   // not when it restarts for another account
+        async let businesses: Void = followBusinesses()
+        async let campaigns: Void = followCampaigns()
+        _ = await (businesses, campaigns)
+    }
+
+    private func followBusinesses() async {
+        for await records in Backend.listen(to: Backend.collection(FirestorePath.businesses), { snapshot in
+            snapshot.documents.compactMap { document in
+                (try? document.data(as: BusinessRecord.self)).map { (id: document.documentID, record: $0) }
+            }
+        }) {
+            let loaded = records.compactMap { $0.record.business(id: $0.id) }
+            businesses = Dictionary(loaded.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            rebuildCampaigns()
+        }
+    }
+
+    private func followCampaigns() async {
+        for await records in Backend.listen(to: Backend.collection(FirestorePath.campaigns), { snapshot in
+            snapshot.documents.compactMap { document -> (id: UUID, record: CampaignRecord)? in
+                guard let id = UUID(uuidString: document.documentID),
+                      let record = try? document.data(as: CampaignRecord.self) else { return nil }
+                return (id: id, record: record)
+            }
+        }) {
+            self.records = records
+            rebuildCampaigns()
+        }
+    }
+
+    /// Splits the campaigns into the seller's own and everyone else's.
+    private func rebuildCampaigns() {
+        guard isLive, !records.isEmpty, !businesses.isEmpty else { return }
+        isShowingSamples = false
+        let all = records.compactMap { entry in
+            UUID(uuidString: entry.record.businessID).flatMap { businesses[$0] }
+                .flatMap { entry.record.campaign(id: entry.id, business: $0) }
+        }
+        campaigns = all.filter { $0.business?.id == sellerBusiness.id }
+        otherBusinessCampaigns = all.filter { $0.business?.id != sellerBusiness.id }
+    }
+
+    /// Does nothing in demo mode or for a sample campaign, which isn't in Firestore.
+    private func saveLive(_ what: String, id: UUID, _ change: (WriteBatch, DocumentReference) throws -> Void) {
+        guard isLive, !isShowingSamples else { return }
+        let document = Backend.collection(FirestorePath.campaigns).document(id.uuidString)
+        Backend.save(what) { batch in try change(batch, document) }
     }
 
     // MARK: Sample data (Figma: MerchantCampaigns_Mohamed_202303626)
@@ -140,7 +247,8 @@ final class CampaignStore {
         let today = calendar.startOfDay(for: .now)
         func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
 
-        var spin = RewardCampaign()
+        // A fixed id, so plays saved in Firestore (BE-5) are still found after a restart.
+        var spin = RewardCampaign(id: .sample(403))
         spin.linkedOfferID = SampleData.machboos.id
         spin.linkedOfferTitle = SampleData.machboos.title
         spin.linkedOfferEnds = calendar.startOfDay(for: SampleData.machboos.endsAt)
@@ -156,7 +264,7 @@ final class CampaignStore {
         spin.used = 21
         spin.createdAt = day(-3)
 
-        var scratch = RewardCampaign()
+        var scratch = RewardCampaign(id: .sample(404))
         scratch.linkedOfferID = UUID()
         scratch.linkedOfferTitle = "Free mahashi"
         scratch.linkedOfferEnds = day(10)
@@ -173,7 +281,7 @@ final class CampaignStore {
         scratch.used = 9
         scratch.createdAt = day(-6)
 
-        var eid = RewardCampaign()
+        var eid = RewardCampaign(id: .sample(405))
         eid.linkedOfferID = UUID()
         eid.linkedOfferTitle = "Eid sweets"
         eid.linkedOfferEnds = day(-20)

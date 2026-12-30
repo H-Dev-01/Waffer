@@ -87,6 +87,8 @@ struct WafferApp: App {
                 // BE-1: restarted when the account changes, so each account sees its own (#138).
                 .task(id: accountStore.currentUser?.uid) { await orderStore.follow() }
                 .task(id: accountStore.currentUser?.uid) { await savedOffersStore.follow() }
+                // BE-6: Play & Win campaigns. The seller's offers and posts are followed in MerchantRootView.
+                .task(id: accountStore.currentUser?.uid) { await campaignStore.follow() }
                 // BE-5: points follow Firestore from launch, so Profile is right after a handover.
                 .task { rewardsStore.startFollowingIfNeeded() }
         }

@@ -108,7 +108,8 @@ struct WelcomeView: View {
                     }
                     Spacer(minLength: 16)
                     WafferLogo()   // Figma "Brand/Logo"
-                    Text("Waffer").font(.waffer(.wordmark)).foregroundStyle(WafferTheme.white)
+                    Text("Waffer").wafferFont(.wordmark).foregroundStyle(WafferTheme.white)
+                        .accessibilityAddTraits(.isHeader)
                     Label("Home businesses of Bahrain", systemImage: "house")
                         .font(.caption.weight(.semibold))
                         .multilineTextAlignment(.center)
@@ -146,6 +147,7 @@ struct WelcomeView: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 Text("Get started").font(.title3.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
                 Text("Create an account to order from home businesses near you, collect points and redeem vouchers.")
                     .font(.subheadline).foregroundStyle(WafferTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -176,7 +178,9 @@ struct WelcomeView: View {
                 .padding(.vertical, 8)
                 .background(.white.opacity(0.18), in: .capsule)
         }
-        .accessibilityLabel("Language")
+        // VoiceOver reads what the button says, then what it does.
+        .accessibilityLabel(Text(verbatim: language == .english ? "العربية" : "English"))
+        .accessibilityHint(language == .english ? "Changes the app to Arabic" : "Changes the app to English")
     }
 
     @ViewBuilder private func heroTags(fixed: Bool) -> some View {
@@ -245,22 +249,15 @@ struct SignInView: View {
                 }
 
                 VStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Text("Own a home business?").foregroundStyle(WafferTheme.muted)
-                        Button("Business sign in") { path.append(.businessSignIn) }.fontWeight(.semibold)
-                    }
-                    HStack(spacing: 4) {
-                        Text("New to Waffer?").foregroundStyle(WafferTheme.muted)
-                        Button("Create account") { path = [.createAccount] }.fontWeight(.semibold)
-                    }
+                    PromptLink(prompt: "Own a home business?", link: "Business sign in") { path.append(.businessSignIn) }
+                    PromptLink(prompt: "New to Waffer?", link: "Create account") { path = [.createAccount] }
                 }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
             }
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
         .wafferScreen("")
+        .announces(error)
         .onChange(of: email) { error = nil }
         .onChange(of: password) { error = nil }
     }
@@ -315,7 +312,9 @@ struct CreateAccountView: View {
     @State private var confirm = ""
     @State private var acceptedTerms = false
     @State private var submitted = false
+    /// A problem found after tapping Create account, and the field it's shown under.
     @State private var serverError: String?
+    @State private var serverErrorField = "email"
     @State private var isWorking = false
 
     private var errors: [String: String] {
@@ -332,19 +331,24 @@ struct CreateAccountView: View {
         return errors
     }
 
+    private func error(for field: String) -> String? {
+        if submitted, let problem = errors[field] { return problem }
+        return serverErrorField == field ? serverError : nil
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 AuthHeader(title: "Create your account", subtitle: "It takes less than a minute.")
                 AuthField(label: "Full name", placeholder: "Your full name", text: $fullName,
                           error: submitted ? errors["name"] : nil, contentType: .name, autocapitalize: .words)
-                MobileField(digits: $mobile, error: submitted ? errors["mobile"] : nil)
+                MobileField(digits: $mobile, error: error(for: "mobile"))
                 AuthField(label: "Email", placeholder: "name@example.com", text: $email,
-                          error: submitted ? (errors["email"] ?? serverError) : serverError,
+                          error: error(for: "email"),
                           keyboard: .emailAddress, contentType: .emailAddress, autocapitalize: .never)
                 VStack(alignment: .leading, spacing: 8) {
                     AuthField(label: "Password", placeholder: "Create a password", text: $password, isSecure: true,
-                              error: submitted ? errors["password"] : nil, contentType: .newPassword)
+                              error: error(for: "password"), contentType: .newPassword)
                     PasswordRules(password: password)
                 }
                 AuthField(label: "Confirm password", placeholder: "Type it again", text: $confirm, isSecure: true,
@@ -354,6 +358,7 @@ struct CreateAccountView: View {
                     ErrorText("Please agree to the Terms and Privacy Policy.")
                 }
 
+                if let problem = error(for: "form") { ErrorText(problem) }
                 Button(isWorking ? "Creating account…" : "Create account", action: create)
                     .buttonStyle(.wafferPrimary)
                     .disabled(isWorking)
@@ -364,24 +369,25 @@ struct CreateAccountView: View {
                     ProviderButton(provider: .google, title: "Sign up with Google") { social(.google) }
                 }
 
-                HStack(spacing: 4) {
-                    Text("Already have an account?").foregroundStyle(WafferTheme.muted)
-                    Button("Sign in") { path = [.signIn] }.fontWeight(.semibold)
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
+                PromptLink(prompt: "Already have an account?", link: "Sign in") { path = [.signIn] }
             }
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
         .wafferScreen("")
+        .announces(serverError)
         .onChange(of: email) { serverError = nil }
         .onChange(of: mobile) { serverError = nil }
+        .onChange(of: password) { serverError = nil }
     }
 
     private func create() {
         submitted = true
-        guard errors.isEmpty, acceptedTerms else { return }
+        guard errors.isEmpty, acceptedTerms else {
+            let first = ["name", "mobile", "email", "password", "confirm"].compactMap { errors[$0] }.first
+            VoiceOver.say("Check the form. \(first ?? "Please agree to the Terms and Privacy Policy.")")
+            return
+        }
         isWorking = true
         Task {
             defer { isWorking = false }
@@ -390,6 +396,12 @@ struct CreateAccountView: View {
                                                             password: password, provider: .email))
                 path.append(.verify)
             } catch {
+                switch error as? AccountStore.AccountError {
+                case .emailTaken?, .invalidEmail?: serverErrorField = "email"
+                case .mobileTaken?: serverErrorField = "mobile"
+                case .weakPassword?: serverErrorField = "password"
+                default: serverErrorField = "form"   // e.g. no connection: shown above the button
+                }
                 serverError = (error as? LocalizedError)?.errorDescription
             }
         }
@@ -429,7 +441,7 @@ struct VerifyView: View {
                         .focused($focused)
                         .opacity(0.02)
                         .onChange(of: code) { _, value in
-                            let digits = String(value.filter(\.isNumber).prefix(6))
+                            let digits = String(value.compactMap(\.wholeNumberValue).map(String.init).joined().prefix(6))
                             if digits != value { code = digits }
                             error = nil
                             if digits.count == 6 { verify() }
@@ -455,6 +467,8 @@ struct VerifyView: View {
                 .accessibilityElement()
                 .accessibilityLabel("Verification code")
                 .accessibilityValue(code.isEmpty ? "Empty" : code.map(String.init).joined(separator: " "))
+                .accessibilityHint("Opens the keyboard to type the 6 digits")
+                .accessibilityAction { focused = true }
 
                 if let error { ErrorText(error) }
 
@@ -479,12 +493,7 @@ struct VerifyView: View {
                     .buttonStyle(.wafferPrimary)
                     .disabled(code.count != 6 || isWorking)
 
-                HStack(spacing: 4) {
-                    Text("Wrong number?").foregroundStyle(WafferTheme.muted)
-                    Button("Change it") { path.removeLast() }.fontWeight(.semibold)
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
+                PromptLink(prompt: "Wrong number?", link: "Change it") { path.removeLast() }
 
                 #if DEBUG
                 if let code = account.verificationCode {
@@ -494,8 +503,13 @@ struct VerifyView: View {
             }
             .padding(20)
         }
+        .announces(error)
         .wafferScreen("")
         .onAppear { focused = true }
+        // Back or Change it, not a finished sign-up (that clears pendingSignUp first).
+        .onDisappear {
+            if !isWorking, account.pendingSignUp?.provider == .email { account.cancelSignUp() }
+        }
     }
 
     private func verify() {
@@ -556,6 +570,7 @@ struct ForgotPasswordView: View {
             .padding(20)
         }
         .wafferScreen("")
+        .announces(error)
         .onChange(of: email) { error = nil }
     }
 
@@ -595,34 +610,24 @@ struct CheckEmailView: View {
                 }
                 .buttonStyle(.wafferPrimary)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let wait = account.secondsUntilResend(now: context.date)
-                    HStack(spacing: 4) {
-                        Text("Didn't get it? Check spam, or")
-                        if wait > 0 {
-                            Text("resend in \(wait)s.")
-                        } else {
-                            Button("resend it") {
-                                Task {
-                                    do {
-                                        try await account.requestPasswordReset(email: email)
-                                        error = nil
-                                        withAnimation { resent = true }
-                                    } catch {
-                                        self.error = (error as? LocalizedError)?.errorDescription
-                                    }
-                                }
+                    ResendLine(wait: account.secondsUntilResend(now: context.date)) {
+                        Task {
+                            do {
+                                try await account.requestPasswordReset(email: email)
+                                error = nil
+                                withAnimation { resent = true }
+                            } catch {
+                                self.error = (error as? LocalizedError)?.errorDescription
                             }
-                            .fontWeight(.semibold)
                         }
                     }
-                    .font(.caption)
-                    .foregroundStyle(WafferTheme.muted)
-                    .frame(maxWidth: .infinity)
                 }
             }
             .padding(20)
         }
         .wafferScreen("")
+        .announces(error)
+        .announces(resent ? "Link sent again" : nil)
     }
 
     private var codeEntry: some View {
@@ -634,7 +639,7 @@ struct CheckEmailView: View {
                 AuthField(label: "Reset code", placeholder: "6-digit code", text: $code, error: error,
                           keyboard: .numberPad, contentType: .oneTimeCode)
                     .onChange(of: code) { _, value in
-                        let digits = String(value.filter(\.isNumber).prefix(6))
+                        let digits = String(value.compactMap(\.wholeNumberValue).map(String.init).joined().prefix(6))
                         if digits != value { code = digits }
                         error = nil
                     }
@@ -653,22 +658,10 @@ struct CheckEmailView: View {
                 }
                 .buttonStyle(.wafferSecondary)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let wait = account.secondsUntilResend(now: context.date)
-                    HStack(spacing: 4) {
-                        Text("Didn't get it? Check spam, or")
-                        if wait > 0 {
-                            Text("resend in \(wait)s.")
-                        } else {
-                            Button("resend it") {
-                                account.sendCode()
-                                code = ""
-                            }
-                            .fontWeight(.semibold)
-                        }
+                    ResendLine(wait: account.secondsUntilResend(now: context.date)) {
+                        account.sendCode()
+                        code = ""
                     }
-                    .font(.caption)
-                    .foregroundStyle(WafferTheme.muted)
-                    .frame(maxWidth: .infinity)
                 }
                 #if DEBUG
                 if let code = account.verificationCode {
@@ -679,6 +672,37 @@ struct CheckEmailView: View {
             .padding(20)
         }
         .wafferScreen("")
+        .announces(error)
+    }
+}
+
+/// "Didn't get it? Check spam, or **resend it**". The link is red like the other links, so it
+/// looks like a button (Ali's note on #139), and goes under the text when they don't fit.
+private struct ResendLine: View {
+    let wait: Int
+    let resend: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) { content }
+            VStack(spacing: 4) { content }
+        }
+        .font(.subheadline)
+        .foregroundStyle(WafferTheme.muted)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var content: some View {
+        Text("Didn't get it? Check spam, or")
+        if wait > 0 {
+            Text("resend in \(wait)s.")
+        } else {
+            Button("resend it", action: resend)
+                .fontWeight(.semibold)
+                .foregroundStyle(WafferTheme.red)
+                .accessibilityLabel("Resend it")
+        }
     }
 }
 
@@ -727,6 +751,7 @@ struct ResetPasswordView: View {
             .padding(20)
         }
         .wafferScreen("")
+        .announces(done ? "Password updated" : nil)
     }
 }
 
@@ -754,12 +779,14 @@ struct FinishSignUpView: View {
                         .foregroundStyle(pending.provider == .apple ? WafferTheme.ink : Color(hex: 0x4285F4))
                         .frame(width: 40, height: 40)
                         .background(WafferTheme.beige, in: .circle)
+                        .decorativeIcon()
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Connected with \(pending.provider.title)").font(.subheadline.weight(.semibold))
                         Text(pending.email).font(.caption).foregroundStyle(WafferTheme.muted)
                     }
                     Spacer()
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(WafferTheme.green)
+                        .accessibilityHidden(true)
                 }
                 .wafferCard(padding: 12)
 
@@ -790,12 +817,7 @@ struct FinishSignUpView: View {
                 }
                 .buttonStyle(.wafferPrimary)
 
-                HStack(spacing: 4) {
-                    Text("Not you?").foregroundStyle(WafferTheme.muted)
-                    Button("Use another account") { path = [.signIn] }.fontWeight(.semibold)
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
+                PromptLink(prompt: "Not you?", link: "Use another account") { path = [.signIn] }
             }
             .padding(20)
         }

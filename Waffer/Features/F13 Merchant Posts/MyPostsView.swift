@@ -26,12 +26,17 @@ struct MyPostsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 SellerHeader(business: offers.business)          // 1
                 titleRow                                         // 2
-                Text("Last 30 days").tracking(0.6).sectionLabel()
+                Text(store.isLive ? "All posts" : "Last 30 days").tracking(0.6).sectionLabel()
                 statCards                                        // 3
                 MerchantSegmented(options: MerchantPostKind.allCases, selection: $kind) {   // 4
                     "\($0.tabTitle) (\(store.posts(of: $0).count))"
                 }
-                if posts.isEmpty {
+                if posts.isEmpty, store.isLoading {
+                    ProgressView("Loading your posts…")
+                        .tint(WafferTheme.red)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 40)
+                } else if posts.isEmpty {
                     emptyState
                 } else {
                     grid(posts)                                  // 5
@@ -82,9 +87,16 @@ struct MyPostsView: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            statCard(store.stats.views, "Views")
-            statCard(store.stats.followers, "Followers")
-            statCard(store.stats.saves, "Saves")
+            if store.isLive {
+                // Real counts from the seller's reels. Views and followers aren't counted in Firestore.
+                statCard(store.posts.reduce(0) { $0 + $1.likes }, "Likes")
+                statCard(store.posts.reduce(0) { $0 + ($1.liveCommentCount ?? 0) }, "Comments")
+                statCard(store.posts.reduce(0) { $0 + $1.saves }, "Saves")
+            } else {
+                statCard(store.stats.views, "Views")
+                statCard(store.stats.followers, "Followers")
+                statCard(store.stats.saves, "Saves")
+            }
         }
     }
 
@@ -97,7 +109,7 @@ struct MyPostsView: View {
         .minimumScaleFactor(0.8)
         .postCard(padding: 12, radius: 14)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(value.formatted()) \(label.lowercased()) in the last 30 days")
+        .accessibilityLabel("\(value.formatted()) \(value == 1 ? String(label.lowercased().dropLast()) : label.lowercased()) \(store.isLive ? "on all posts" : "in the last 30 days")")
     }
 
     // MARK: 5 Grid
@@ -162,9 +174,12 @@ struct MerchantPostTile: View {
     let status: MerchantPostStatus
     let likes: Int
 
+    /// Views are only in the sample data; live reels show their likes.
+    private var showsViews: Bool { post.kind == .reel && !post.isLive }
+
     private var metric: String {
         // A post that hasn't been live yet has nothing to count.
-        let count = post.kind == .reel ? post.views : likes
+        let count = showsViews ? post.views : likes
         return status == .inReview && count == 0 ? "—" : count.shortCount
     }
 
@@ -192,7 +207,7 @@ struct MerchantPostTile: View {
             }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 4) {
-                    Image(systemName: post.kind == .reel ? "play.circle" : "heart").fontWeight(.semibold)
+                    Image(systemName: showsViews ? "play.circle" : "heart").fontWeight(.semibold)
                     Text(metric)
                 }
                 .wafferFont(.captionStrong)
@@ -206,7 +221,7 @@ struct MerchantPostTile: View {
     }
 
     private var accessibilityText: String {
-        let count = post.kind == .reel ? "\(post.views.formatted()) views" : "\(likes.formatted()) likes"
+        let count = showsViews ? "\(post.views.formatted()) views" : "\(likes.formatted()) likes"
         return ["\(post.kind.name): \(post.caption)", status.tileLabel, metric == "—" ? nil : count]
             .compactMap(\.self).joined(separator: ", ")
     }
@@ -224,6 +239,7 @@ struct MerchantPostImage: View {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 ArtworkView(symbol: post.symbol, cornerRadius: 0)
+                    .overlay { if let url = post.photoURL { RemotePhoto(url: url, width: 600) } }
             }
         }
         .accessibilityHidden(true)
