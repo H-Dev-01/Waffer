@@ -379,7 +379,7 @@ struct BannerCarousel: View {
                     .padding(18)
                 VStack(alignment: .leading, spacing: 10) {
                     if let tag = offer.featuredTag {
-                        Text(tag)
+                        Text(AppText.translated(tag))
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(WafferTheme.white)
                             .padding(.horizontal, 8)

@@ -170,7 +170,10 @@ struct DealCard: View {
                     } else {
                         HStack(spacing: 6) {
                             Label(LocalizedStringKey(offer.business.area.name), systemImage: "mappin.and.ellipse")
-                            if let distance { Text("· \(distance)") }
+                            if let distance {
+                                Text(verbatim: "·")   // on its own, so it stays between the two in Arabic
+                                Text(distance)
+                            }
                         }
                     }
                     if !isStacked { Spacer() }

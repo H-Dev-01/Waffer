@@ -188,7 +188,7 @@ struct Offer: Identifiable, Hashable {
         case "\(discountPercent)% OFF": "خصم \(discountPercent)%"
         case "FREE": "مجانًا"
         case "OFFER": "عرض"
-        default: badge
+        default: AppText.translated(badge)
         }
     }
 

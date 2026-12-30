@@ -396,8 +396,8 @@ struct RewardsView: View {
                     ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
                         row(spacing: 4) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(LocalizedStringKey(entry.title)).font(.subheadline)
-                                Text(entry.date.formatted(.relative(presentation: .named)))
+                                Text(entry.displayTitle).font(.subheadline)
+                                Text(entry.date.formatted(.relative(presentation: .named).locale(AppText.locale)))
                                     .font(.caption).foregroundStyle(WafferTheme.muted)
                             }
                             if !isLarge { Spacer() }

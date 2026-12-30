@@ -45,7 +45,7 @@ struct CheckoutView: View {
     private var orderFulfilment: OrderFulfilment { fulfilment == .delivery ? .delivery : .pickup }
 
     /// "1 item", "3 items".
-    private var itemsText: String { basket.itemCount == 1 ? "1 item" : "\(basket.itemCount) items" }
+    private var itemsText: String { BasketStore.itemCountText(basket.itemCount) }
 
     var body: some View {
         Group {
@@ -494,6 +494,7 @@ private extension String {
 struct BasketOrderPlacedView: View {
     @Environment(OrderStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let orderID: UUID
     @State private var celebrate = false
 
@@ -562,7 +563,8 @@ struct BasketOrderPlacedView: View {
                     }
                 }
                 .padding(16)
-                .padding(.top, 24)
+                // On an iPad the tab bar is at the top, over the start of this page.
+                .padding(.top, sizeClass == .regular ? 72 : 24)
             } else {
                 ContentUnavailableView("Order not found", systemImage: "bag")
             }

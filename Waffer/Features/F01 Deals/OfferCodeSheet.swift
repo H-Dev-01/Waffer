@@ -82,7 +82,9 @@ struct OfferCodeSheet: View {
                             .contentTransition(.numericText())
                             .animation(.default, value: code)
                             .accessibilityLabel("Code \(code.map(String.init).joined(separator: " "))")
-                        Text("Code refreshes in \(remaining / 60):\(String(format: "%02d", remaining % 60))")
+                        // The time is one piece, or Arabic shows its two halves the wrong way round.
+                        let time = "\(remaining / 60):\(String(format: "%02d", remaining % 60))"
+                        Text("Code refreshes in \(time)")
                             .font(.caption).foregroundStyle(WafferTheme.muted)
                             .monospacedDigit()
 

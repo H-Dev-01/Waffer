@@ -422,6 +422,16 @@
         }
       }
     },
+    "2 FOR 5": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 بسعر 5"
+          }
+        }
+      }
+    },
     "6-digit code": {
       "localizations": {
         "ar": {
@@ -1482,12 +1492,12 @@
         }
       }
     },
-    "Code refreshes in %lld:%@": {
+    "Code refreshes in %@": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يتجدد الرمز خلال %1$lld:%2$@"
+            "value": "يتجدد الرمز خلال %@"
           }
         }
       }
@@ -2792,6 +2802,16 @@
         }
       }
     },
+    "FRESH TODAY": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طازج اليوم"
+          }
+        }
+      }
+    },
     "Friday": {
       "localizations": {
         "ar": {
@@ -2978,6 +2998,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "صنع يدوي"
+          }
+        }
+      }
+    },
+    "HANDMADE": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صناعة يدوية"
           }
         }
       }
@@ -5012,6 +5042,16 @@
         }
       }
     },
+    "Pickup %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استلام %@"
+          }
+        }
+      }
+    },
     "Pickup available only": {
       "localizations": {
         "ar": {
@@ -5438,6 +5478,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "رمز ترويجي"
+          }
+        }
+      }
+    },
+    "Promo code %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز ترويجي %@"
           }
         }
       }
@@ -7198,6 +7248,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "اليوم"
+          }
+        }
+      }
+    },
+    "TODAY ONLY": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اليوم فقط"
           }
         }
       }

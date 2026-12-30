@@ -124,7 +124,7 @@ struct CommentsSheet: View {
                 // so the name keeps the whole width (bug #86).
                 nameLine {
                     Text(comment.author).font(.caption.weight(.bold))
-                    Text(comment.date.formatted(.relative(presentation: .named)))
+                    Text(comment.date.formatted(.relative(presentation: .named).locale(AppText.locale)))
                         .font(.caption2).foregroundStyle(WafferTheme.muted)
                 }
                 Text(comment.text).font(.subheadline)
