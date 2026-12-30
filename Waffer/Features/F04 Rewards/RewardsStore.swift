@@ -115,6 +115,22 @@ final class RewardsStore {
     @discardableResult
     func addPoints(_ amount: Int, reason: String) -> Int {
         guard amount > 0 else { return 0 }
+        // Demo mode: the seller hands the order over after the customer logged out, so the
+        // points go to that customer and not to the empty signed-out balance.
+        if !Backend.isLive, hasAccount, accountID == nil,
+           let customer = lastAccountID, let saved = savedAccounts[customer] {
+            let signedOut = current
+            restore(saved)
+            defer {
+                savedAccounts[customer] = current
+                restore(signedOut)
+            }
+            return add(amount, reason: reason)
+        }
+        return add(amount, reason: reason)
+    }
+
+    private func add(_ amount: Int, reason: String) -> Int {
         let added = earned(amount)
         points += added
         lifetimePoints += added
@@ -424,13 +440,18 @@ final class RewardsStore {
     @ObservationIgnored private var accountID: UUID?
     @ObservationIgnored private var hasAccount = false
     @ObservationIgnored private var savedAccounts: [UUID: AccountRewards] = [:]
+    /// The customer who logged out last. The seller's handover adds points to them (demo mode).
+    @ObservationIgnored private var lastAccountID: UUID?
 
     /// Call when the signed-in account changes (AccountStore.onUserChange), and once at
     /// launch with the account that is signed in. nil after a log out.
     func switchAccount(to id: UUID?) {
         guard !Backend.isLive else { return }
         guard !hasAccount || id != accountID else { return }
-        if hasAccount, let accountID { savedAccounts[accountID] = current }
+        if hasAccount, let accountID {
+            savedAccounts[accountID] = current
+            lastAccountID = accountID
+        }
         let isFirst = !hasAccount
         hasAccount = true
         accountID = id
