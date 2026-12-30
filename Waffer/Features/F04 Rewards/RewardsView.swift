@@ -282,7 +282,7 @@ struct RewardsView: View {
 
     private func voucherCard(_ item: CatalogueVoucher) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            ArtworkView(symbol: item.symbol, cornerRadius: 12).frame(height: 96)
+            ArtworkView(symbol: item.symbol, photoID: item.business.id, cornerRadius: 12).frame(height: 96)
             Text("\(item.cost, format: .number) pts").font(.caption.weight(.bold)).foregroundStyle(WafferTheme.gold)
             Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(isLarge ? nil : 2)
                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)

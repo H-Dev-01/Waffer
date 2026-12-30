@@ -300,7 +300,7 @@ struct ReelPage: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                ArtworkView(symbol: reel.business.symbol, cornerRadius: 18, symbolScale: 0.45)
+                ArtworkView(symbol: reel.business.symbol, photoID: reel.business.id, cornerRadius: 18, symbolScale: 0.45)
                     .frame(width: 36, height: 36)
                     .clipShape(.circle)
                     .overlay(Circle().stroke(.white, lineWidth: 1.5))
@@ -527,7 +527,7 @@ private struct SuggestionRow: View {
     }
 
     private var avatar: some View {
-        ArtworkView(symbol: business.symbol, cornerRadius: 22, symbolScale: 0.45)
+        ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 22, symbolScale: 0.45)
             .frame(width: 44, height: 44)
             .clipShape(.circle)
             .accessibilityHidden(true)

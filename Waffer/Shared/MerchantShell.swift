@@ -165,7 +165,7 @@ struct SellerHeader: View {
             }
         } label: {
             HStack(spacing: 10) {
-                ArtworkView(symbol: business.symbol, cornerRadius: 20, symbolScale: 0.45)
+                ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 20, symbolScale: 0.45)
                     .frame(width: 40, height: 40)
                     .clipShape(.circle)
                 VStack(alignment: .leading, spacing: 1) {

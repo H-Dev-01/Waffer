@@ -80,7 +80,7 @@ struct CheckoutView: View {
                     AdaptiveStack(spacing: 12) { isStacked in
                         HStack(spacing: -10) {
                             ForEach(basket.lines.prefix(3)) { line in
-                                ArtworkView(symbol: line.item.symbol, cornerRadius: 10)
+                                ArtworkView(symbol: line.item.symbol, photoID: line.item.id, cornerRadius: 10)
                                     .frame(width: 40, height: 40)
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(WafferTheme.card, lineWidth: 2))
                             }

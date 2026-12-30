@@ -370,19 +370,28 @@ extension ButtonStyle where Self == WafferButtonStyle {
 /// Rounded thumbnail standing in for the offer photo until real images are added.
 struct OfferThumbnail: View {
     let symbol: String
+    /// The offer or business whose photo is shown; nil shows the symbol only.
+    var photoID: UUID? = nil
     var size: CGFloat = 56
     var dimmed = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: WafferTheme.smallRadius)
-            .fill(dimmed ? WafferTheme.beige : WafferTheme.goldSoft)
-            .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.4))
-                    .foregroundStyle(dimmed ? WafferTheme.muted : WafferTheme.gold)
-            }
-            .accessibilityHidden(true)
+        if let photoID {
+            ArtworkView(symbol: symbol, photoID: photoID, cornerRadius: WafferTheme.smallRadius, symbolScale: 0.4)
+                .frame(width: size, height: size)
+                .saturation(dimmed ? 0 : 1)
+                .opacity(dimmed ? 0.6 : 1)
+        } else {
+            RoundedRectangle(cornerRadius: WafferTheme.smallRadius)
+                .fill(dimmed ? WafferTheme.beige : WafferTheme.goldSoft)
+                .frame(width: size, height: size)
+                .overlay {
+                    Image(systemName: symbol)
+                        .font(.system(size: size * 0.4))
+                        .foregroundStyle(dimmed ? WafferTheme.muted : WafferTheme.gold)
+                }
+                .accessibilityHidden(true)
+        }
     }
 }
 

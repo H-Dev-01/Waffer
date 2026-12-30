@@ -110,7 +110,7 @@ struct ReviewOrderView: View {
 
     private var itemCard: some View {
         rowLayout {
-            OfferThumbnail(symbol: offer.symbol, size: 64)
+            OfferThumbnail(symbol: offer.symbol, photoID: offer.id, size: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text(offer.itemName).font(.headline)
                 Text("\(offer.business.name) · \(offerShortLabel)")

@@ -447,7 +447,8 @@ struct SavedReelsView: View {
 }
 
 /// The reel's photo or video frame, or its artwork when it has no media.
-private struct ReelThumbnail: View {
+/// Used by Saved reels and by Profile.
+struct ReelThumbnail: View {
     let reel: Reel
 
     var body: some View {

@@ -35,7 +35,7 @@ struct AddToBasketSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ArtworkView(symbol: item.symbol, cornerRadius: 16)
+                ArtworkView(symbol: item.symbol, photoID: item.id, cornerRadius: 16)
                     .frame(height: typeSize.isAccessibilitySize ? 120 : 200)
                 // The price goes under the name at the largest text sizes, and never breaks inside
                 // "BD 3.600" (Ali's note on #144).
@@ -174,7 +174,7 @@ struct BasketView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // Business ("View menu" goes under the name at the largest text sizes)
                 AdaptiveStack(spacing: 12) { isStacked in
-                    ArtworkView(symbol: business.symbol, cornerRadius: 22, symbolScale: 0.45)
+                    ArtworkView(symbol: business.symbol, photoID: business.id, cornerRadius: 22, symbolScale: 0.45)
                         .frame(width: 44, height: 44)
                         .clipShape(.circle)
                     VStack(alignment: .leading, spacing: 2) {
@@ -286,7 +286,7 @@ private struct BasketLineRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         layout {
-            ArtworkView(symbol: item.symbol, cornerRadius: 10)
+            ArtworkView(symbol: item.symbol, photoID: item.id, cornerRadius: 10)
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.subheadline.weight(.semibold))

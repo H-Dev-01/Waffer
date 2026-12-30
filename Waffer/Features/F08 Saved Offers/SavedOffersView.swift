@@ -157,7 +157,7 @@ struct SavedOffersView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 12) {
                             selectionMark(saved)
-                            OfferThumbnail(symbol: offer.symbol, size: 56, dimmed: expired)
+                            OfferThumbnail(symbol: offer.symbol, photoID: offer.id, size: 56, dimmed: expired)
                             Spacer(minLength: 4)
                             endingSoonPill(endingSoon)
                         }
@@ -166,7 +166,7 @@ struct SavedOffersView: View {
                 } else {
                     HStack(spacing: 12) {
                         selectionMark(saved)
-                        OfferThumbnail(symbol: offer.symbol, size: 56, dimmed: expired)
+                        OfferThumbnail(symbol: offer.symbol, photoID: offer.id, size: 56, dimmed: expired)
                         cardText(offer, expired: expired, unavailable: unavailable, endingSoon: endingSoon, now: now)
                         Spacer(minLength: 4)
                         endingSoonPill(endingSoon)

@@ -92,7 +92,7 @@ private struct CampaignPlayCard: View {
         let row = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                           : AnyLayout(HStackLayout(spacing: 12))
         return row {
-            ArtworkView(symbol: campaign.business?.symbol ?? "gift", cornerRadius: 12)
+            ArtworkView(symbol: campaign.business?.symbol ?? "gift", photoID: campaign.business?.id, cornerRadius: 12)
                 .frame(width: 64, height: 64)
                 .saturation(state.isLocked ? 0 : 1)
             VStack(alignment: .leading, spacing: 3) {

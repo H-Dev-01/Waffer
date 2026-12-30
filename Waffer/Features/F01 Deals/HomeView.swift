@@ -448,7 +448,7 @@ struct InboxSheet: View {
                     Section("Ending soon") {
                         ForEach(ending) { offer in
                             HStack(spacing: 12) {
-                                OfferThumbnail(symbol: offer.symbol, size: 40)
+                                OfferThumbnail(symbol: offer.symbol, photoID: offer.id, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(offer.title).font(.subheadline.weight(.semibold))
                                     Text("\(offer.business.name) · \(offer.expiryText())")

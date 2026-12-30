@@ -88,7 +88,9 @@ private struct OrderRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            OfferThumbnail(symbol: order.offer.symbol, size: 46, dimmed: !order.status.isActive)
+            // A basket order can hold several items, so it shows the business's photo.
+            OfferThumbnail(symbol: order.offer.symbol, photoID: order.lines.isEmpty ? order.offer.id : order.business.id,
+                           size: 46, dimmed: !order.status.isActive)
             VStack(alignment: .leading, spacing: 2) {
                 Text(order.business.name)
                     .font(.subheadline.weight(.semibold))
