@@ -240,7 +240,7 @@ The Firebase package brings in its own Google dependencies (GoogleUtilities, gRP
 - **BenefitPay is simulated:** the payment screen and refund flow work, but no real payment is taken.
 - **Reels can take up to about 3 seconds to start** the first time, because each video streams from Cloudinary when its reel comes on screen (there is no preloading).
 - **Demo mode keeps its data on the device.** Orders, saved offers, saved reels and vouchers are shared between the demo accounts on the same device. In live mode they belong to each account.
-- **Deleting an account leaves its daily Play & Win counts** (`campaigns/{id}/plays`) in Firestore. They hold only the user ID; everything else is deleted.
+- **Deleting an account** removes the profile, saved offers, vouchers and points history. The orders (so sellers can finish them), the lists of liked and saved reels and followed businesses, reel comments with the author's name, and the daily Play & Win counts stay in Firestore.
 - Three colour pairs are below the WCAG 4.5:1 contrast ratio for small text: grey text in light mode (3.9:1), white on red buttons in dark mode (4.1:1) and red text on dark cards (4.3:1). We kept the prototype's colours, as agreed in the REL-2 accessibility review.
 
 ## Sample photos and videos
