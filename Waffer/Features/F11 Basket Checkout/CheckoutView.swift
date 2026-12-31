@@ -494,7 +494,6 @@ private extension String {
 struct BasketOrderPlacedView: View {
     @Environment(OrderStore.self) private var store
     @Environment(AppRouter.self) private var router
-    @Environment(\.horizontalSizeClass) private var sizeClass
     let orderID: UUID
     @State private var celebrate = false
 
@@ -563,15 +562,13 @@ struct BasketOrderPlacedView: View {
                     }
                 }
                 .padding(16)
-                // On an iPad the tab bar is at the top, over the start of this page.
-                .padding(.top, sizeClass == .regular ? 72 : 24)
+                .padding(.top, 24)
             } else {
                 ContentUnavailableView("Order not found", systemImage: "bag")
             }
         }
         .background(WafferTheme.cream.ignoresSafeArea())
-        .navigationBarBackButtonHidden()
-        .toolbar(.hidden, for: .navigationBar)
+        .withoutNavigationBar()
         .sensoryFeedback(.success, trigger: celebrate)
         .onAppear { celebrate = true }
     }

@@ -18,10 +18,14 @@ struct ContentView: View {
     @AppStorage("app.mode") private var mode: AppMode = .customer
     @Environment(AccountStore.self) private var account
     @Environment(BusinessAccountStore.self) private var business
+    @Environment(AppRouter.self) private var router
+    @Environment(BasketStore.self) private var basket
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .english
     /// The splash after the launch screen, once per launch (SplashView).
     @State private var showsSplash = true
+    /// True once a page with no tabs, such as sign-in, was on an iPad's screen (`customerApp`).
+    @State private var tabsWait = false
 
     var body: some View {
         Group {
@@ -48,6 +52,14 @@ struct ContentView: View {
         }
         .onChange(of: mode, initial: true) { _, current in
             if current == .customer { business.endSellerSession() }
+        }
+        // The next account must not see the last one's open pages, such as an order's pickup code,
+        // or its basket.
+        .onChange(of: account.isSignedIn) { _, isSignedIn in
+            if !isSignedIn {
+                router.clear()
+                basket.clear()
+            }
         }
         // BE-1: with Firebase, accounts come from Firebase Auth and business applications are
         // followed live. Both do nothing in demo mode.
@@ -95,14 +107,28 @@ struct ContentView: View {
         let _ = Self.setUIKitDirection(language)
         if let application = business.activeApplication {
             NavigationStack { BusinessStatusView(application: application) }
+                .onAppear(perform: holdTabs)
         } else if !account.isSignedIn {
-            AuthFlowView()
+            AuthFlowView().onAppear(perform: holdTabs)
         } else if account.currentUser?.onboardingComplete == false {
-            OnboardingFlowView()
+            OnboardingFlowView().onAppear(perform: holdTabs)
+        } else if tabsWait {
+            WafferTheme.cream.ignoresSafeArea()
+                .task {
+                    // Ends early only when this page goes away, and then the tabs still wait.
+                    guard (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
+                    tabsWait = false
+                }
         } else {
             // RTL-1: a new tab bar when the language changes, drawn the new way round.
             CustomerRootView().id(language)
         }
+    }
+
+    /// On an iPad, tabs drawn while the sign-in page was still leaving kept an empty gap above
+    /// every page until the tab was changed. So they are drawn a moment after it has gone.
+    private func holdTabs() {
+        if UIDevice.current.userInterfaceIdiom == .pad { tabsWait = true }
     }
 }
 

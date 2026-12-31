@@ -77,12 +77,18 @@ struct MyOrdersView: View {
 private struct OrderRow: View {
     let order: PickupOrder
 
+    /// In Arabic the line starts with a right-to-left mark and keeps "#W-1042" together. Otherwise
+    /// the Latin "W" makes the whole line read left to right, with the time in the wrong place.
+    private var number: String {
+        AppText.isArabic ? "\u{200F}\u{2066}#\(order.number)\u{2069}" : "#\(order.number)"
+    }
+
     private var subtitle: String {
         switch order.status {
-        case .collected: "#\(order.number) · \(AppText.translated("Collected"))"
-        case .rejected: "#\(order.number) · \(AppText.translated(order.rejectionReason ?? "Rejected"))"
-        case .cancelled: "#\(order.number) · \(AppText.translated("Cancelled"))"
-        default: "#\(order.number) · \(order.friendlyPickupTime)"
+        case .collected: "\(number) · \(AppText.translated("Collected"))"
+        case .rejected: "\(number) · \(AppText.translated(order.rejectionReason ?? "Rejected"))"
+        case .cancelled: "\(number) · \(AppText.translated("Cancelled"))"
+        default: "\(number) · \(order.friendlyPickupTime)"
         }
     }
 

@@ -292,6 +292,16 @@
         }
       }
     },
+    "%lld active": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحالية: %lld"
+          }
+        }
+      }
+    },
     "%lld of 7 days checked in": {
       "localizations": {
         "ar": {
