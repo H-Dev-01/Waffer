@@ -4,7 +4,7 @@ IT8108 Mobile Programming, group project · REL-3 ([#54](https://github.com/H-De
 
 Written by Mohamed Aswad · Tester of this report: Abbas Naser · Reviewer: Hussain Mohammed
 
-Status on 30 December 2026, `main` at `5890c3a`
+Status on 31 December 2026, `main` at `5890c3a`
 
 ## 1. Summary
 
@@ -14,7 +14,7 @@ Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Ba
 - **Every feature was tested by a team member who did not write it.** Testers opened 23 bug issues. 22 are closed and one is open: [#156](https://github.com/H-Dev-01/Waffer/issues/156). Its fix ([#163](https://github.com/H-Dev-01/Waffer/issues/163)) passed its test on 30 December and waits to be merged.
 - **All ten test cards are closed.** F04 ([#46](https://github.com/H-Dev-01/Waffer/issues/46)) passed its final test on 30 December. F09 ([#49](https://github.com/H-Dev-01/Waffer/issues/49)) passed the same day; its VoiceOver swipe check was not run, and the team agreed to close the card with that written here.
 - **The seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) and the accessibility pass ([#154](https://github.com/H-Dev-01/Waffer/issues/154)) passed their tests** and are in `main`.
-- **The end-to-end pass ([#53](https://github.com/H-Dev-01/Waffer/issues/53)) ran on 30 December on a clean install, and every step works.** It found one bug: in demo mode, the customer lost the points of an order after log out. It was fixed in [#147](https://github.com/H-Dev-01/Waffer/issues/147) and passed the retest the same day. Section 6 has the result.
+- **The end-to-end pass ([#53](https://github.com/H-Dev-01/Waffer/issues/53)) ran on 30 December on a clean install, and every step works.** It found one bug: in demo mode, the customer lost the points of an order after log out. It was fixed in [#147](https://github.com/H-Dev-01/Waffer/issues/147) and passed the retest the same day. Section 6 has the result. On 31 December, Ali Khalifa ran it again on a clean install on an iPad, with the last three fixes, and every step passed.
 
 | Feature | Developer | Tester | Last recorded result | Test card |
 |---|---|---|---|---|
@@ -295,7 +295,7 @@ Developer: Abbas Naser. Hussain Mohammed tested [#149](https://github.com/H-Dev-
 
 ## 6. Known issues and open work
 
-**Not finished on 30 December**
+**Not finished on 31 December**
 
 | Item | What is missing |
 |---|---|
@@ -303,7 +303,7 @@ Developer: Abbas Naser. Hussain Mohammed tested [#149](https://github.com/H-Dev-
 | Accessibility pass ([#51](https://github.com/H-Dev-01/Waffer/issues/51)) | [#154](https://github.com/H-Dev-01/Waffer/issues/154) is merged. VoiceOver in the basket, checkout and admin screens was not tested |
 | Seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) | Merged. Two devices at once and the new rules are not tested. A like and a comment stayed after every approval, but not every case of the likes fix was tested |
 | Security rules ([#140](https://github.com/H-Dev-01/Waffer/issues/140)) | Merged. [#150](https://github.com/H-Dev-01/Waffer/issues/150) is merged, so they can be published. Then they need a test with two devices |
-| Open pull requests | [#163](https://github.com/H-Dev-01/Waffer/issues/163), the mobile number on an Arabic iPad, and [#167](https://github.com/H-Dev-01/Waffer/issues/167), the Xcode project settings, are tested and approved, but not merged yet. [#168](https://github.com/H-Dev-01/Waffer/issues/168), signing out closes the open pages, waits for its test. This report ([#151](https://github.com/H-Dev-01/Waffer/issues/151)) is merged last |
+| Open pull requests | [#163](https://github.com/H-Dev-01/Waffer/issues/163), the mobile number on an Arabic iPad, [#167](https://github.com/H-Dev-01/Waffer/issues/167), the Xcode project settings, and [#168](https://github.com/H-Dev-01/Waffer/issues/168), signing out closes the open pages, are tested, but not merged yet. This report ([#151](https://github.com/H-Dev-01/Waffer/issues/151)) is merged last |
 
 On 29 December, Mohamed Aswad merged the ten pull requests that were open into one local copy of `main`. Only [#147](https://github.com/H-Dev-01/Waffer/issues/147) had a conflict, in `WafferApp.swift`. The app built with no errors and ran in demo mode on the iPhone 18 Pro simulator. With the two lines for [#138](https://github.com/H-Dev-01/Waffer/issues/138), each account kept its own points after log out. This copy was not pushed.
 
@@ -323,6 +323,24 @@ Clean install, iPhone 18 Pro Max simulator, iOS 27, demo mode, light mode. The b
 
 The launch screen ([#161](https://github.com/H-Dev-01/Waffer/issues/161)) also passed: first launch, Arabic text, dark mode, Reduce Motion and opening from the background. It was not tested on an iPad. In the evening, `main` and all open pull requests were merged again in a local copy. There were no conflicts, and Xcode built the app with no warnings.
 
+**Clean-install run, 31 December**
+
+Ali Khalifa, tester. iPad, iPadOS 27, demo mode, app deleted first. The build was `main` `5890c3a` with [#163](https://github.com/H-Dev-01/Waffer/issues/163), [#167](https://github.com/H-Dev-01/Waffer/issues/167) and [#168](https://github.com/H-Dev-01/Waffer/issues/168), merged in a local copy, with no errors and no warnings.
+
+| Step | Result |
+|---|---|
+| First screens in English and Arabic, and the mobile number while typing | Passed |
+| Seller edits a rejected offer and sends it, and staff approve it | Passed |
+| Customer orders the offer for BD 5.000 | Passed |
+| Seller accepts and marks ready. A wrong pickup code is refused and the right one completes the order | Passed, 50 points |
+| Daily check-in | Passed, 20 points |
+| Play and win, then the voucher used on an order | Passed |
+| Log out and sign in with another account | Passed: a clean Home, an empty basket and its own points |
+| The first customer signs in again | Passed, the 70 points are still there |
+| Dark mode and largest text on Home, Profile and Rewards | Passed |
+
+Hussain Mohammed tested [#168](https://github.com/H-Dev-01/Waffer/issues/168) on an iPhone 11: signing out, the empty basket, the Arabic texts and Order placed passed.
+
 **Known issues**
 
 - In demo mode, orders, the wallet and saved offers are shared between accounts on the same phone. The team accepted this as a limit of demo mode ([#138](https://github.com/H-Dev-01/Waffer/issues/138)). If two customers order before the handover, the points go to the one who logged out last ([#147](https://github.com/H-Dev-01/Waffer/issues/147)).
@@ -335,10 +353,13 @@ The launch screen ([#161](https://github.com/H-Dev-01/Waffer/issues/161)) also p
 - After logging out with no connection, offers and reels may not update until the app is opened again ([#139](https://github.com/H-Dev-01/Waffer/issues/139)).
 - Three colours are a little under the 4.5:1 contrast target: grey text in light mode (3.9:1), white on red buttons in dark mode (4.1:1) and red text on dark cards (4.3:1). They come from the Figma design, so the team kept them ([#154](https://github.com/H-Dev-01/Waffer/issues/154)).
 - On an iPad set to Arabic, the mobile number does not show while typing ([#156](https://github.com/H-Dev-01/Waffer/issues/156)). [#154](https://github.com/H-Dev-01/Waffer/issues/154) did not fix it. The new fix is in [#163](https://github.com/H-Dev-01/Waffer/issues/163). Abbas Naser tested it on 30 December on an iPad set to Arabic, and every step passed. It is not merged yet. Other number fields, such as the seller's pickup code and prices, may have the same problem.
-- After signing out, the open pages and the basket stay. The next person to sign in on the same device can see the last order page with its pickup code. The fix is in [#168](https://github.com/H-Dev-01/Waffer/issues/168) and waits for its test.
+- After signing out, the open pages and the basket stay, so the next person on the same device can see the last order page with its pickup code. On an iPad, an empty gap can show at the top after signing in. [#168](https://github.com/H-Dev-01/Waffer/issues/168) fixes both and passed its tests on an iPad and an iPhone. It is not merged yet.
+- On an iPad, a saved reel opened full screen leaves the same gap after changing tab and coming back, until the next tab change ([#168](https://github.com/H-Dev-01/Waffer/issues/168)).
+- On Home, a new offer is listed under the category of its business, not under its own category. The map names one offer for each business ([#53](https://github.com/H-Dev-01/Waffer/issues/53)).
+- In the sample data, the date bites box costs BD 2.000 on the menu, but its offer and its reward use BD 3.000 ([#53](https://github.com/H-Dev-01/Waffer/issues/53)).
 - When a customer deletes their account, the daily play counts stay in Firestore. They hold the user ID and no other personal details ([#139](https://github.com/H-Dev-01/Waffer/issues/139)).
 - In Arabic, the daily check-in shows 20+ instead of +20 ([#149](https://github.com/H-Dev-01/Waffer/issues/149)).
-- The offer page still says "Taking orders" while the seller has paused pickup. The Review order screen does say that no times are available ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
+- The offer page still says "Taking orders" while the seller has paused pickup. The business page does the same late in the evening, when no pickup times are left. The Review order screen does say that no times are available ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
 - There is no push notification when an order is accepted or ready, only the status in the app ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
 - Views, shares and followers are not counted in Firestore.
 - The automatic iOS build check on GitHub never ran. It stayed in the queue, so builds were checked in Xcode and with xtool.
