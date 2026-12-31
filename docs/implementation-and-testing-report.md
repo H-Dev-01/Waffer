@@ -37,7 +37,7 @@ Waffer is an iOS app in SwiftUI. Customers find deals from home businesses in Ba
 | Structure | One folder per feature in `Waffer/Features`, shared models and theme in `Waffer/Shared` |
 | Backend | Firebase Authentication and Cloud Firestore; Cloudinary for photos and videos |
 | Demo mode | The app also runs with sample data and no Firebase connection |
-| Teamwork | GitHub board, one branch per task, 71 pull requests (70 closed, and this report) |
+| Teamwork | GitHub board, one branch per task, 72 pull requests (70 closed; this report and [#169](https://github.com/H-Dev-01/Waffer/issues/169) are the last two) |
 
 Each task had a developer, a tester and a reviewer. The tester followed the test guide on the card, recorded pass or fail, and opened a bug issue for each problem. After the fix, the same tester tested again.
 
@@ -303,6 +303,7 @@ Developer: Abbas Naser. Hussain Mohammed tested [#149](https://github.com/H-Dev-
 | Accessibility pass ([#51](https://github.com/H-Dev-01/Waffer/issues/51)) | [#154](https://github.com/H-Dev-01/Waffer/issues/154) is merged. VoiceOver in the basket, checkout and admin screens was not tested |
 | Seller backend ([#146](https://github.com/H-Dev-01/Waffer/issues/146)) | Merged. Two devices at once and the new rules are not tested. A like and a comment stayed after every approval, but not every case of the likes fix was tested |
 | Security rules ([#140](https://github.com/H-Dev-01/Waffer/issues/140)) | Merged. [#150](https://github.com/H-Dev-01/Waffer/issues/150) is merged, so they can be published. Then they need a test with two devices |
+| Last pull request ([#169](https://github.com/H-Dev-01/Waffer/issues/169)) | Corrects one sample price, updates the README and removes the GitHub build check. It is merged after this report |
 
 On 29 December, Mohamed Aswad merged the ten pull requests that were open into one local copy of `main`. Only [#147](https://github.com/H-Dev-01/Waffer/issues/147) had a conflict, in `WafferApp.swift`. The app built with no errors and ran in demo mode on the iPhone 18 Pro simulator. With the two lines for [#138](https://github.com/H-Dev-01/Waffer/issues/138), each account kept its own points after log out. This copy was not pushed.
 
@@ -354,13 +355,13 @@ Hussain Mohammed tested [#168](https://github.com/H-Dev-01/Waffer/issues/168) on
 - [#163](https://github.com/H-Dev-01/Waffer/issues/163) fixed the mobile number field, which stayed empty while typing on an iPad set to Arabic ([#156](https://github.com/H-Dev-01/Waffer/issues/156)). Other number fields, such as the seller's pickup code and prices, may still have that problem.
 - On an iPad, a saved reel opened full screen leaves an empty gap at the top after changing tab and coming back, until the next tab change ([#168](https://github.com/H-Dev-01/Waffer/issues/168)).
 - On Home, a new offer is listed under the category of its business, not under its own category. The map names one offer for each business ([#53](https://github.com/H-Dev-01/Waffer/issues/53)).
-- In the sample data, the date bites box costs BD 2.000 on the menu, but its offer and its reward use BD 3.000 ([#53](https://github.com/H-Dev-01/Waffer/issues/53)).
-- When a customer deletes their account, the daily play counts stay in Firestore. They hold the user ID and no other personal details ([#139](https://github.com/H-Dev-01/Waffer/issues/139)).
+- In the sample data, the date bites box costs BD 2.000 on the menu, but its offer and its reward use BD 3.000 ([#53](https://github.com/H-Dev-01/Waffer/issues/53)). [#169](https://github.com/H-Dev-01/Waffer/issues/169) changes the menu to BD 3.000. The live database keeps the old price until it is changed there too.
+- Deleting an account removes the profile, saved offers, vouchers and points history. Some data stays in Firestore: the orders, so sellers can finish them, the lists of liked and saved reels and followed businesses, the reel comments with the author's name, and the daily play counts ([#139](https://github.com/H-Dev-01/Waffer/issues/139)).
 - In Arabic, the daily check-in shows 20+ instead of +20 ([#149](https://github.com/H-Dev-01/Waffer/issues/149)).
 - The offer page still says "Taking orders" while the seller has paused pickup. The business page does the same late in the evening, when no pickup times are left. The Review order screen does say that no times are available ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
 - There is no push notification when an order is accepted or ready, only the status in the app ([#49](https://github.com/H-Dev-01/Waffer/issues/49)).
 - Views, shares and followers are not counted in Firestore.
-- The automatic iOS build check on GitHub never ran. It stayed in the queue, so builds were checked in Xcode and with xtool.
+- The automatic iOS build check on GitHub never ran, because GitHub has no `macos-27` runner. Builds were checked in Xcode and with xtool, and [#169](https://github.com/H-Dev-01/Waffer/issues/169) removes the check.
 
 **Not tested**
 
@@ -374,9 +375,10 @@ Hussain Mohammed tested [#168](https://github.com/H-Dev-01/Waffer/issues/168) on
 1. Send push notifications for order status and offer decisions.
 2. Connect real BenefitPay payments, Sign in with Apple and Google Sign-In.
 3. Translate the seller and staff screens to Arabic.
-4. Add automated tests to the Xcode project and get the GitHub build check running.
+4. Add automated tests to the Xcode project, and a GitHub build check on a Mac runner that GitHub offers.
 5. Count real views, shares and followers for seller insights.
 6. Load the next reel in advance, so it starts at once.
+7. Remove or anonymise all of a customer's data when they delete their account.
 
 ## 8. Evidence
 
