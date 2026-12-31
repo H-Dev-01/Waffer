@@ -101,11 +101,9 @@ struct MobileField: View {
     var label = "Mobile number"
     @Binding var digits: String
     var error: String?
-    /// What the field shows. The TextField writes here directly, like the other fields. It used to
-    /// add the space through a computed binding while you typed, and on an iPad the digits didn't
-    /// show until you left the field (#156). Now the space is added when you leave it.
+    /// What the field shows. The space is added when you leave the field, not while you type.
     @State private var text = ""
-    @FocusState private var focused: Bool
+    @State private var focused = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -115,19 +113,21 @@ struct MobileField: View {
             AdaptiveStack(spacing: 10) { _ in
                 Text("+973").foregroundStyle(WafferTheme.muted)
                     .accessibilityHidden(true)
-                TextField("3312 4821", text: $text)
-                    .keyboardType(.numberPad)
-                    .textContentType(.telephoneNumber)
-                    .focused($focused)
-                    .accessibilityLabel("\(AppText.translated(label)), country code +973")
+                NumberField(placeholder: "3312 4821", text: $text, isFocused: $focused,
+                            contentType: .telephoneNumber,
+                            name: AppText.string("\(AppText.translated(label)), country code +973"))
             }
+            // A phone number reads left to right in Arabic too: +973 3312 4821.
+            .environment(\.layoutDirection, .leftToRight)
             .padding(.horizontal, 14)
             .padding(.vertical, 4)
-            .frame(minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .background(focused ? WafferTheme.card : WafferTheme.beige, in: .rect(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12)
                 .stroke(error != nil || focused ? WafferTheme.red : WafferTheme.border,
                         lineWidth: error != nil || focused ? 1.5 : 1))
+            .onTapGesture { focused = true }
+
             if let error { ErrorText(error) }
         }
         .onChange(of: text) { _, typed in
