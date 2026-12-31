@@ -158,7 +158,7 @@ enum SampleData {
     static let items: [MenuItem] = [
         MenuItem(id: .sample(1, group: 3), name: "Mathrooba pot", price: 4.000, business: ummAli,
                  details: "Slow-cooked wheat and chicken, finished with ghee.", symbol: "frying.pan"),
-        MenuItem(id: .sample(2, group: 3), name: "Date bites box", price: 2.000, business: lugaimat,
+        MenuItem(id: .sample(2, group: 3), name: "Date bites box", price: 3.000, business: lugaimat,
                  details: "Twenty bite-size date balls rolled in sesame.", symbol: "birthday.cake"),
         MenuItem(id: .sample(3, group: 3), name: "Mahashi", price: 1.500, business: ummAli,
                  details: "Stuffed vegetables in a spiced tomato sauce.", symbol: "leaf"),
