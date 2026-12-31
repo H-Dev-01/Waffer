@@ -19,6 +19,7 @@ The app runs on iPhone and iPad, in light and dark mode, in English and Arabic (
 - [Design, accessibility and languages](#design-accessibility-and-languages)
 - [Libraries, frameworks and references](#libraries-frameworks-and-references)
 - [Known limitations](#known-limitations)
+- [Sample photos and videos](#sample-photos-and-videos)
 - [How we worked](#how-we-worked)
 
 ## The problem
@@ -105,7 +106,7 @@ The app has two modes, decided when it starts (`Waffer/Backend/Backend.swift`):
 | **Live** | `GoogleService-Info.plist` is in the app (it is in this repo) | Firebase Authentication, Cloud Firestore and Cloudinary. Orders, approvals, reports and campaigns pass between the customer, seller and staff apps in real time. |
 | **Demo** | No plist, or demo mode forced | The sample data in `SampleData.swift`, stored on the device. Nothing goes online. |
 
-To force demo mode (for example with no internet), add these two launch arguments in Xcode › Product › Scheme › Edit Scheme… › Run › Arguments:
+To force demo mode (for example with no internet), add this launch argument in Xcode › Product › Scheme › Edit Scheme… › Run › Arguments:
 ```
 -waffer.backend.demoMode YES
 ```
@@ -207,7 +208,7 @@ Stores listen with snapshot listeners, so a change on one phone (a new order, an
 
 | Library / service | How it is used | Added through |
 |---|---|---|
-| [Firebase iOS SDK](https://github.com/firebase/firebase-ios-sdk) 13.3.0: FirebaseAuth, FirebaseFirestore | Accounts, sign-in, the online database and live updates | Swift Package Manager |
+| [Firebase iOS SDK](https://github.com/firebase/firebase-ios-sdk) 13.3.0: FirebaseCore, FirebaseAuth, FirebaseFirestore | Accounts, sign-in, the online database and live updates | Swift Package Manager |
 | [Cloudinary Upload API](https://cloudinary.com/documentation/image_upload_api_reference) | Uploading and delivering seller photos and videos | Direct HTTPS requests (`CloudinaryUploader.swift`), no SDK |
 
 The Firebase package brings in its own Google dependencies (GoogleUtilities, gRPC, abseil, leveldb, nanopb, Promises, GTMSessionFetcher, AppCheck), listed in `Package.resolved`.
@@ -217,6 +218,7 @@ The Firebase package brings in its own Google dependencies (GoogleUtilities, gRP
 | Framework | Used for |
 |---|---|
 | SwiftUI, Observation | All screens and the `@Observable` stores |
+| UIKit | The mobile-number field (`NumberField`, AUTH), light and dark theme colours, resizing F05 photos before upload, and right-to-left system controls in Arabic |
 | MapKit, CoreLocation | F06 nearby map, F09 pickup location |
 | AVKit, AVFoundation | F02 reels and F05 video offers |
 | PhotosUI, UniformTypeIdentifiers | F05 picking photos and videos |
@@ -236,6 +238,9 @@ The Firebase package brings in its own Google dependencies (GoogleUtilities, gRP
 - **Seller and staff screens are in English only.** RTL-1 covers the customer app.
 - **The mobile verification code** is delivered as a local notification, not a real SMS (an SMS service needs a paid provider). Debug builds also show it on screen for testing.
 - **BenefitPay is simulated:** the payment screen and refund flow work, but no real payment is taken.
+- **Reels can take up to about 3 seconds to start** the first time, because each video streams from Cloudinary when its reel comes on screen (there is no preloading).
+- **Demo mode keeps its data on the device.** Orders, saved offers, saved reels and vouchers are shared between the demo accounts on the same device. In live mode they belong to each account.
+- **Deleting an account leaves its daily Play & Win counts** (`campaigns/{id}/plays`) in Firestore. They hold only the user ID; everything else is deleted.
 - Three colour pairs are below the WCAG 4.5:1 contrast ratio for small text: grey text in light mode (3.9:1), white on red buttons in dark mode (4.1:1) and red text on dark cards (4.3:1). We kept the prototype's colours, as agreed in the REL-2 accessibility review.
 
 ## Sample photos and videos
@@ -258,7 +263,7 @@ Credits:
 
 - **Planning:** five one-week sprints (21 Nov – 25 Dec 2026) on a GitHub project board. Every task is an issue with requirements, acceptance criteria, a test guide, a size and *Blocked by* links. Developers, testers and reviewers for every card are in [docs/sprint-plan.md](docs/sprint-plan.md).
 - **Branches and pull requests:** each card is built on its own branch from `main` (`feature/<name>-<card>`) and merged through a pull request. Nothing is merged until the feature's **tester** has tested it and its **reviewer** has approved it. Only the group leader merges into `main`, and nobody pushes to it directly.
-- **Testing:** each feature has a test card owned by its tester; results and bugs are recorded on GitHub. The implementation and testing report is REL-3.
+- **Testing:** each feature has a test card owned by its tester; results and bugs are recorded on GitHub. The full results are in the [implementation and testing report](docs/implementation-and-testing-report.md) (REL-3).
 
 ### Working on a card
 
